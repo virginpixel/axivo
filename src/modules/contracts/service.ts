@@ -222,7 +222,10 @@ export async function linkContract(context: AuditContext, input: ContractLinkInp
   // Verify the target exists and belongs to the same company.
   const target =
     input.entityType === "application"
-      ? await db.application.findFirst({ where: { id: input.entityId, companyId: contract.companyId, deletedAt: null } })
+      ? // A shared application may sit under any property's contract.
+        await db.application.findFirst({
+          where: { id: input.entityId, deletedAt: null, OR: [{ companyId: contract.companyId }, { isShared: true }] },
+        })
       : input.entityType === "license"
         ? await db.license.findFirst({ where: { id: input.entityId, companyId: contract.companyId, deletedAt: null } })
         : await db.asset.findFirst({ where: { id: input.entityId, companyId: contract.companyId, deletedAt: null } });

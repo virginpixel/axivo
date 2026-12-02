@@ -180,6 +180,7 @@ export async function submitPublicRequest(
         where: {
           id: item.applicationId,
           isActive: true,
+          requestable: true,
           deletedAt: null,
           OR: [{ companyId: catalogueCompanyId }, { isShared: true }],
         },
@@ -226,6 +227,7 @@ export async function submitPublicRequest(
         where: {
           id: item.applicationId,
           isActive: true,
+          requestable: true,
           deletedAt: null,
           OR: [{ companyId: catalogueCompanyId }, { isShared: true }],
         },

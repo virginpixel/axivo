@@ -39,6 +39,7 @@ export function ApplicationDialog({
     allowMultipleAssignments: boolean;
     requiresLicense: boolean;
     isShared: boolean;
+    requestable: boolean;
     workflowId: string | null;
   };
 }) {
@@ -51,6 +52,7 @@ export function ApplicationDialog({
     allowMultipleAssignments: application?.allowMultipleAssignments ?? false,
     requiresLicense: application?.requiresLicense ?? false,
     isShared: application?.isShared ?? false,
+    requestable: application?.requestable ?? true,
     workflowId: application?.workflowId ?? "",
   });
 
@@ -63,6 +65,7 @@ export function ApplicationDialog({
       allowMultipleAssignments: form.allowMultipleAssignments,
       requiresLicense: form.requiresLicense,
       isShared: form.isShared,
+      requestable: form.requestable,
     };
     await run(
       () => (application ? updateApplicationAction(application.id, payload) : createApplicationAction(payload)),
@@ -101,11 +104,24 @@ export function ApplicationDialog({
             <FieldError message={fieldErrors.name} />
           </div>
           <div>
-            <Label htmlFor="app-description">Description</Label>
-            <Textarea id="app-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            <HelperText>Add a login URL and any other details as custom credential fields.</HelperText>
+            <Label htmlFor="app-description">Purpose</Label>
+            <Textarea id="app-description" value={form.description} placeholder="What it is used for" onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
-          {workflows.length > 0 ? (
+          <label className="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm">
+            <input
+              type="checkbox"
+              checked={form.requestable}
+              onChange={(e) => setForm({ ...form, requestable: e.target.checked })}
+              className="mt-0.5 h-4 w-4"
+            />
+            <span>
+              <span className="font-medium">Can be requested</span>
+              <span className="block text-xs text-muted-foreground">
+                Offered in request forms, with access roles and assignments. Leave off for a system kept in the register only.
+              </span>
+            </span>
+          </label>
+          {form.requestable && workflows.length > 0 ? (
             <div>
               <Label htmlFor="app-workflow">Approval chain</Label>
               <Select
@@ -134,8 +150,10 @@ export function ApplicationDialog({
                 onChange={(e) => setForm({ ...form, isShared: e.target.checked })}
                 className="h-4 w-4"
               />
-              Shared: can be assigned to employees of any company
+              Shared: used by every company (you can narrow this to some properties)
             </label>
+            {form.requestable ? (
+            <>
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -154,6 +172,8 @@ export function ApplicationDialog({
               />
               Allow multiple simultaneous assignments per person
             </label>
+            </>
+            ) : null}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

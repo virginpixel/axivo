@@ -27,6 +27,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
           // dedicated to one application offers only that one.
           where: {
             isActive: true,
+            requestable: true,
             deletedAt: null,
             ...(form.applicationId ? { id: form.applicationId } : {}),
             // A company-bound form filters here. An all-company form carries

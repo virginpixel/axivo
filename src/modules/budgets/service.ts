@@ -300,7 +300,11 @@ export async function loadBudget(id: string, companyId?: string, search?: string
     include: {
       lines: {
         orderBy: { sortOrder: "asc" },
-        include: { vendor: { select: { id: true, name: true } }, allocations: { include: { company: { select: { id: true, name: true } } } } },
+        include: {
+          vendor: { select: { id: true, name: true } },
+          application: { select: { id: true, name: true, deletedAt: true } },
+          allocations: { include: { company: { select: { id: true, name: true } } } },
+        },
       },
     },
   });
@@ -314,6 +318,8 @@ export async function loadBudget(id: string, companyId?: string, search?: string
       reference: line.reference,
       description: line.description,
       vendor: line.vendor,
+      // The application this line pays for, when one is linked from its page.
+      application: line.application && !line.application.deletedAt ? { id: line.application.id, name: line.application.name } : null,
       category: line.category,
       amount,
       months,

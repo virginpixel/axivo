@@ -4,10 +4,14 @@ import { db } from "@/shared/db";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
-import { Card, CardHeader, CardTitle } from "@/shared/ui/card";
 import { CompanyPill } from "@/shared/ui/filter-pill";
 import { fullName } from "@/shared/utils";
 import { LiveSearch } from "@/shared/ui/live-search";
+import { QuerySelect } from "@/shared/ui/query-select";
+import { SortableTable } from "@/shared/ui/sortable-table";
+import type { Prisma } from "@prisma/client";
+import { HOSTING_LABELS, HOSTING_TYPES, type CostPeriod, type HostingType } from "@/modules/applications/validators";
+import { costLabel, costSortValue, effectiveCost } from "@/modules/applications/register-cost";
 import {
   ApplicationDialog,
   ApplicationToggle,
@@ -19,19 +23,17 @@ import {
 export const metadata = { title: "Applications" };
 export const dynamic = "force-dynamic";
 
-/** Applications catalogue and assignment management (SDS Doc 08). */
+/** The application register: what each property uses, how it is hosted, what it costs; and who has access (SDS Doc 08). */
 export default async function ApplicationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; aq?: string; company?: string; page?: string; apage?: string }>;
+  searchParams: Promise<{ q?: string; aq?: string; company?: string; hosting?: string; access?: string; apage?: string }>;
 }) {
   const { user } = await requirePermission("applications.view");
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
   // Assignments have their own search box, independent of the applications one.
   const aq = params.aq?.trim() ?? "";
-  const page = Math.max(1, Number(params.page) || 1);
-  const pageSize = 25;
   // Assignments paginate independently of the application cards above them.
   const assignmentPage = Math.max(1, Number(params.apage) || 1);
   const assignmentPageSize = 25;
@@ -41,11 +43,36 @@ export default async function ApplicationsPage({
   const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
   const companyFilter = isGlobalAdmin && params.company ? { companyId: params.company } : {};
 
-  const applicationWhere = {
+  const hosting = HOSTING_TYPES.includes(params.hosting as HostingType) ? (params.hosting as HostingType) : undefined;
+  // Every company sees the shared applications too: they are used at its property.
+  const visible: Prisma.ApplicationWhereInput = isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { isShared: true }] };
+  // "Used at" a property: its own applications, and shared ones not narrowed to other properties.
+  const usedAtFilter: Prisma.ApplicationWhereInput = params.company
+    ? {
+        OR: [
+          { companyId: params.company },
+          { isShared: true, usedAt: { none: {} } },
+          { isShared: true, usedAt: { some: { companyId: params.company } } },
+        ],
+      }
+    : {};
+  const applicationWhere: Prisma.ApplicationWhereInput = {
     deletedAt: null,
-    ...companyScope,
-    ...companyFilter,
-    ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
+    AND: [
+      visible,
+      usedAtFilter,
+      q
+        ? {
+            OR: [
+              { name: { contains: q, mode: "insensitive" } },
+              { description: { contains: q, mode: "insensitive" } },
+              { vendor: { name: { contains: q, mode: "insensitive" } } },
+            ],
+          }
+        : {},
+    ],
+    ...(hosting ? { hostingType: hosting } : {}),
+    ...(params.access === "requestable" ? { requestable: true } : params.access === "register" ? { requestable: false } : {}),
   };
   const assignmentWhere = {
     deletedAt: null,
@@ -61,20 +88,20 @@ export default async function ApplicationsPage({
         }
       : {}),
   };
-  const [applications, total, companies, people, assignments, assignmentTotal, workflows] = await Promise.all([
+  // Every match is loaded and paged in the browser, so a column sort covers them all.
+  const [applications, companies, people, assignments, assignmentTotal, workflows] = await Promise.all([
     db.application.findMany({
       where: applicationWhere,
-      skip: (page - 1) * pageSize,
-      take: pageSize,
-      orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
+      orderBy: [{ name: "asc" }],
       include: {
         company: { select: { name: true } },
+        vendor: { select: { name: true } },
+        usedAt: { include: { company: { select: { name: true } } } },
         roles: { where: { deletedAt: null }, orderBy: { name: "asc" } },
         credentialFields: { where: { deletedAt: null }, orderBy: { displayOrder: "asc" } },
         _count: { select: { assignments: { where: { status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] } } } } },
       },
     }),
-    db.application.count({ where: applicationWhere }),
     db.company.findMany({
       where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
       orderBy: { name: "asc" },
@@ -104,6 +131,25 @@ export default async function ApplicationsPage({
     }),
   ]);
 
+  const filterHref = (next: { company?: string }) => {
+    const search = new URLSearchParams();
+    if (q) search.set("q", q);
+    const company = next.company ?? params.company;
+    if (company) search.set("company", company);
+    if (hosting) search.set("hosting", hosting);
+    if (params.access) search.set("access", params.access);
+    const query = search.toString();
+    return `/applications${query ? `?${query}` : ""}`;
+  };
+  const contractLinks = await db.contractLink.findMany({
+    where: { entityType: "application", entityId: { in: applications.map((a) => a.id) } },
+    include: { contract: { select: { name: true, cost: true, currency: true, deletedAt: true } } },
+  });
+  const contractsOf = (applicationId: string) =>
+    contractLinks
+      .filter((link) => link.entityId === applicationId && !link.contract.deletedAt)
+      .map((link) => ({ name: link.contract.name, cost: link.contract.cost !== null ? Number(link.contract.cost) : null, currency: link.contract.currency }));
+
   const peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]> = {};
   for (const person of people) {
     (peopleByCompany[person.companyId] ??= []).push({
@@ -117,53 +163,124 @@ export default async function ApplicationsPage({
     <div>
       <PageHeader
         title="Applications"
-        description="Business applications, access roles, credential fields and assignments."
+        description="The applications each property uses: what for, how they are hosted, who supports them and what they cost. Those that can be requested also hold their access roles and assignments."
         actions={canManage ? <ApplicationDialog companies={companies} workflows={workflows} /> : undefined}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {isGlobalAdmin ? (
           <nav aria-label="Filter by company" className="flex flex-wrap gap-2">
-            <CompanyPill href={`/applications${q ? `?q=${encodeURIComponent(q)}` : ""}`} label="All companies" active={!params.company} />
+            <CompanyPill href={filterHref({ company: "" })} label="All properties" active={!params.company} />
             {companies.map((company) => (
               <CompanyPill
                 key={company.id}
-                href={`/applications?company=${company.id}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
+                href={filterHref({ company: company.id })}
                 label={company.name}
                 active={params.company === company.id}
               />
             ))}
           </nav>
         ) : null}
-        <LiveSearch paramName="q" pageParam="page" placeholder="Search applications" className="w-full sm:w-64" />
+        <LiveSearch paramName="q" pageParam="page" placeholder="Search name, purpose or vendor" className="w-full sm:w-64" />
+        <QuerySelect
+          param="hosting"
+          label="Filter by hosting"
+          className="w-full sm:w-48"
+          options={[{ value: "", label: "Any hosting" }, ...HOSTING_TYPES.map((type) => ({ value: type, label: HOSTING_LABELS[type] }))]}
+        />
+        <QuerySelect
+          param="access"
+          label="Filter by access"
+          className="w-full sm:w-48"
+          options={[
+            { value: "", label: "All applications" },
+            { value: "requestable", label: "Can be requested" },
+            { value: "register", label: "Register only" },
+          ]}
+        />
       </div>
 
       {applications.length === 0 ? (
-        <EmptyState title="No applications" description="Add the business applications your employees request access to." />
+        <EmptyState
+          title={q || params.company || hosting || params.access ? "Nothing matches" : "No applications"}
+          description={q || params.company || hosting || params.access ? "Try another search or filter." : "Add the applications each property uses."}
+        />
       ) : (
-        <div className="space-y-4">
-          {applications.map((application) => (
-            <Card key={application.id}>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <CardTitle className="flex items-center gap-2">
-                      <Link href={`/applications/${application.id}`} className="hover:underline">{application.name}</Link>
-                      <span className="font-sans text-sm font-normal text-muted-foreground">
-                        {application.isShared ? "All companies" : application.company.name}
-                      </span>
-                      {application.isShared ? <Badge variant="info" className="font-sans">Shared</Badge> : null}
-                    </CardTitle>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {application._count.assignments} active assignment(s) · {application.roles.length} role(s) · {application.credentialFields.length} field(s)
-                      {application.requiresLicense ? " · requires license" : ""}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={application.isActive ? "ACTIVE" : "CANCELLED"} />
-                    <Link href={`/applications/${application.id}`} className="text-xs text-primary hover:underline">Manage</Link>
-                    {canManage ? (
-                      <>
+        <SortableTable
+          pageSize={25}
+          resetKey={JSON.stringify(params)}
+          noun="application"
+          initialSort={{ key: "name", dir: "asc" }}
+          columns={[
+            { key: "name", label: "Application" },
+            { key: "usedAt", label: "Used at" },
+            { key: "hosting", label: "Hosting" },
+            { key: "vendor", label: "Vendor" },
+            { key: "cost", label: "Cost" },
+            { key: "access", label: "Access" },
+            { key: "status", label: "Status" },
+            ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+          ]}
+          rows={applications.map((application) => {
+            const usedAt = application.isShared
+              ? application.usedAt.length > 0
+                ? application.usedAt.map((u) => u.company.name).sort().join(", ")
+                : "Every property"
+              : application.company.name;
+            const cost = effectiveCost(
+              {
+                costAmount: application.costAmount !== null ? Number(application.costAmount) : null,
+                costCurrency: application.costCurrency,
+                costPeriod: application.costPeriod as CostPeriod | null,
+              },
+              contractsOf(application.id),
+            );
+            const ownsIt = isGlobalAdmin || application.companyId === user.companyId;
+            return {
+              key: application.id,
+              cells: {
+                name: {
+                  sortValue: application.name,
+                  node: (
+                    <>
+                      <Link href={`/applications/${application.id}`} className="font-medium text-foreground hover:underline">{application.name}</Link>
+                      {application.description ? <p className="max-w-72 truncate text-xs text-muted-foreground" title={application.description}>{application.description}</p> : null}
+                    </>
+                  ),
+                },
+                usedAt: {
+                  sortValue: usedAt,
+                  className: "text-xs",
+                  node: (
+                    <>
+                      {usedAt}
+                      {application.isShared ? <Badge variant="info" className="ml-1.5">Shared</Badge> : null}
+                    </>
+                  ),
+                },
+                hosting: {
+                  sortValue: application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : null,
+                  node: application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : "Not recorded",
+                  className: "text-xs",
+                },
+                vendor: { sortValue: application.vendor?.name, node: application.vendor?.name ?? "None", className: "text-xs" },
+                cost: { sortValue: costSortValue(cost), node: costLabel(cost) ?? "Not recorded", className: "text-xs tabular-nums" },
+                access: {
+                  sortValue: application.requestable ? application._count.assignments : -1,
+                  node: application.requestable ? (
+                    <span className="text-xs">
+                      {application._count.assignments} assignment{application._count.assignments === 1 ? "" : "s"}
+                      <span className="block text-muted-foreground">{application.roles.length} role{application.roles.length === 1 ? "" : "s"}</span>
+                    </span>
+                  ) : (
+                    <Badge>Register only</Badge>
+                  ),
+                },
+                status: { sortValue: application.isActive ? 0 : 1, node: <StatusBadge status={application.isActive ? "ACTIVE" : "CANCELLED"} /> },
+                actions: {
+                  node:
+                    canManage && ownsIt ? (
+                      <div className="flex items-center justify-end">
                         <ApplicationDialog
                           workflows={workflows}
                           companies={companies}
@@ -175,34 +292,20 @@ export default async function ApplicationsPage({
                             allowMultipleAssignments: application.allowMultipleAssignments,
                             requiresLicense: application.requiresLicense,
                             isShared: application.isShared,
-                workflowId: application.workflowId,
+                            requestable: application.requestable,
+                            workflowId: application.workflowId,
                           }}
                         />
                         <ApplicationToggle id={application.id} isActive={application.isActive} />
                         <ApplicationDeleteButton id={application.id} name={application.name} />
-                      </>
-                    ) : null}
-                  </div>
-                </div>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
+                      </div>
+                    ) : null,
+                },
+              },
+            };
+          })}
+        />
       )}
-      <Pagination
-        page={page}
-        pageCount={Math.max(1, Math.ceil(total / pageSize))}
-        total={total}
-        buildHref={(next) => {
-          const search = new URLSearchParams();
-          if (q) search.set("q", q);
-          if (aq) search.set("aq", aq);
-          if (params.company) search.set("company", params.company);
-          if (assignmentPage > 1) search.set("apage", String(assignmentPage));
-          search.set("page", String(next));
-          return `/applications?${search.toString()}`;
-        }}
-      />
 
       <section aria-label="Assignments" className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -216,7 +319,7 @@ export default async function ApplicationsPage({
             />
           {canAssign ? (
             <AssignmentDialog
-              applications={applications.map((application) => ({
+              applications={applications.filter((application) => application.requestable && application.isActive).map((application) => ({
                 id: application.id,
                 name: application.name,
                 companyId: application.companyId,
@@ -267,7 +370,8 @@ export default async function ApplicationsPage({
             if (q) search.set("q", q);
             if (aq) search.set("aq", aq);
             if (params.company) search.set("company", params.company);
-            if (page > 1) search.set("page", String(page));
+            if (hosting) search.set("hosting", hosting);
+            if (params.access) search.set("access", params.access);
             search.set("apage", String(next));
             return `/applications?${search.toString()}`;
           }}

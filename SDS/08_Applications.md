@@ -6,9 +6,9 @@
 
 ### Purpose
 
-The Applications module manages all business systems that employees may access.
+The Applications module is the register of every application the properties use, and the catalogue of those employees may request access to.
 
-It centralizes application definitions, application roles, credential metadata and assignment history.
+It centralizes application definitions, where each application is used and hosted, its vendor contact, contracts and cost, and, for applications that can be requested, its roles, credential metadata and assignment history (Chapter 15).
 
 ---
 
@@ -71,11 +71,13 @@ Application Definitions store the master record for every business application.
 
 - Company
 - Application Name
-- Description
+- Purpose (stored as the description)
 - Category (optional)
 - Active Status
-- Login URL (optional)
+- Can be requested (default on)
+- Link (optional; stored as the login URL)
 - Icon (optional)
+- Register details: see Chapter 15
 
 ---
 
@@ -96,6 +98,7 @@ Each Application may have:
 
 - Application names must be unique within the Company.
 - Disabled Applications cannot be requested.
+- An Application with "Can be requested" off is kept in the register only: it is not offered in request forms, a request item or a direct assignment for it is refused, and its roles, credential fields and request fields are not shown. Its existing assignments stay visible and can still be suspended or removed; a request raised before it was switched off may still be implemented.
 - Historical assignments remain unchanged.
 
 ---
@@ -810,6 +813,39 @@ The Applications module is accepted when:
 - Workflow integration is complete.
 - Security requirements are satisfied.
 - Reporting requirements are met.
+
+## Chapter 15 - Application Register
+
+### Purpose
+
+Record, for every application the properties use, what it is for, where it is used and hosted, who supports it, the contracts behind it and what it costs. Applications that cannot be requested (a building system, a channel manager) live here too.
+
+### Register Fields
+
+- Used at: an application of one company is used at that company. A shared application lists the properties that use it; none listed means every property.
+- Hosting: Cloud / SaaS, Hosted by the vendor, On our servers, or Hybrid.
+- Servers it runs on: for On our servers and Hybrid only. These are the same links as a server's "Applications on this server" (Document 24), so each side shows the other. A company application runs on that company's servers; a shared one on any.
+- Link: the address people open (http:// or https://).
+- Vendor (from Settings, Vendors) and the vendor's support contact: name, email, phone. With no contact of its own, the page shows the first linked contract's contact, else the vendor record's, and says where it came from.
+- Cost: an amount, its currency and how often it is paid (per month, per year, one-off). Left empty, the cost shown is the total of the linked contracts' cost (Document 23), per currency, each contract for its own term. An amount typed in takes the place of the contracts' cost.
+
+### Contracts and Budget
+
+- Contracts are linked from the application's page (needs `contracts.view`). A company application links its own company's contracts; a shared application may link any property's. The contract page lists the applications it covers.
+- An OPEX budget line (Document 25) may be linked as the one that pays for the application (needs `budgets.view`); this is optional. A line pays for at most one application; the budget page names it on the line.
+
+### Pages
+
+- The Applications list shows every application with its properties, hosting, vendor, cost and access, sorts by any column and pages 25 at a time. It filters by property (an application used there, own or shared), hosting and access (Can be requested / Register only), and searches name, purpose and vendor. Every company sees the shared applications.
+- An application's page has an Overview (purpose, used at, hosting, servers, link, vendor and contact; contracts and cost; OPEX budget) and an Access tab (roles, credential fields, request fields, assignments), shown when it can be requested or still has assignments.
+
+### Rules and Audit
+
+- Only the owning company, or a System Administrator, changes an application's register details and links (`applications.manage`).
+- Every change is audited on the application: details (with the fields changed), contract linked and unlinked, budget line linked and unlinked.
+- Deleting an application removes its server, contract and budget line links.
+
+End of Chapter 15.
 
 ## End of Document 08.
 

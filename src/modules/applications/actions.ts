@@ -6,6 +6,10 @@ import { db } from "@/shared/db";
 import { ok, toActionError, ValidationError, NotFoundError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
 import * as service from "./service";
+import * as register from "./register";
+import { uuidSchema } from "@/shared/validation/common";
+import { AuthorizationError } from "@/shared/errors";
+import type { ActionContext } from "@/shared/auth/guard";
 import {
   applicationSchema,
   applicationRoleSchema,
@@ -13,6 +17,9 @@ import {
   assignmentSchema,
   updateAssignmentSchema,
   removeAssignmentSchema,
+  applicationDetailsSchema,
+  applicationContractSchema,
+  applicationBudgetLineSchema,
 } from "./validators";
 
 /** Applications server actions (SDS Doc 08). */
@@ -282,6 +289,90 @@ export async function removeAssignmentAction(raw: unknown): Promise<ActionResult
     const input = parse(removeAssignmentSchema, raw);
     await service.removeAssignment(audit, input.assignmentId, input.reason);
     revalidatePath("/applications");
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The register side (SDS Doc 08): hosting, vendor contact, contracts, cost
+// ---------------------------------------------------------------------------
+
+function registerScope(context: ActionContext): register.RegisterScope {
+  return {
+    audit: context.audit,
+    companyId: context.user.companyId,
+    isGlobalAdmin: context.user.systemRoleKey === "SYSTEM_ADMINISTRATOR",
+  };
+}
+
+function revalidateRegister() {
+  revalidatePath("/applications", "layout");
+  revalidatePath("/contracts", "layout");
+  revalidatePath("/budgets", "layout");
+  revalidatePath("/infrastructure", "layout");
+}
+
+export async function updateApplicationDetailsAction(id: string, raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    await register.updateApplicationDetails(registerScope(context), parse(uuidSchema, id), parse(applicationDetailsSchema, raw));
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function linkApplicationContractAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    if (!context.user.permissions.has("contracts.view")) {
+      throw new AuthorizationError("Linking a contract needs the right to view contracts.");
+    }
+    const input = parse(applicationContractSchema, raw);
+    await register.linkContract(registerScope(context), input.applicationId, input.contractId);
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function unlinkApplicationContractAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    const input = parse(applicationContractSchema, raw);
+    await register.unlinkContract(registerScope(context), input.applicationId, input.contractId);
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function linkApplicationBudgetLineAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    if (!context.user.permissions.has("budgets.view")) {
+      throw new AuthorizationError("Linking a budget line needs the right to view budgets.");
+    }
+    const input = parse(applicationBudgetLineSchema, raw);
+    await register.linkBudgetLine(registerScope(context), input.applicationId, input.budgetLineId);
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function unlinkApplicationBudgetLineAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    const input = parse(applicationBudgetLineSchema, raw);
+    await register.unlinkBudgetLine(registerScope(context), input.applicationId, input.budgetLineId);
+    revalidateRegister();
     return ok(undefined);
   } catch (error) {
     return toActionError(error);

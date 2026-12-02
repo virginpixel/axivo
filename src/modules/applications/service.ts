@@ -102,7 +102,7 @@ export async function updateApplication(context: AuditContext, id: string, input
         fieldChanges: diffRecords(
           existing as unknown as Record<string, unknown>,
           application as unknown as Record<string, unknown>,
-          ["name", "description", "allowMultipleAssignments", "requiresLicense", "isShared"],
+          ["name", "description", "allowMultipleAssignments", "requiresLicense", "isShared", "requestable"],
         ),
       },
       tx,
@@ -405,6 +405,10 @@ export async function deleteApplication(context: AuditContext, id: string) {
         name: `${application.name} (deleted ${id.slice(0, 8)})`,
       },
     });
+    // Nothing else points at an application that is gone: servers, contracts, budget lines.
+    await tx.infraDeviceApplication.deleteMany({ where: { applicationId: id } });
+    await tx.contractLink.deleteMany({ where: { entityType: "application", entityId: id } });
+    await tx.budgetLine.updateMany({ where: { applicationId: id }, data: { applicationId: null } });
     await recordAudit(
       { ...context, companyId: application.companyId },
       {
@@ -441,6 +445,10 @@ export async function createAssignment(
   if (!person.isActive) throw new BusinessRuleError("Only active employees may receive new assignments.");
   if (!application) throw new NotFoundError("Application not found.");
   if (!application.isActive) throw new BusinessRuleError("Disabled applications cannot be assigned.");
+  // A request raised while it was still offered may finish; a new hand-made one may not.
+  if (!application.requestable && !options.requestItemId) {
+    throw new BusinessRuleError(`"${application.name}" is kept in the register only. Turn on "Can be requested" to give people access.`);
+  }
   // Shared applications (e.g. a group-wide system) may be assigned to anyone;
   // company-scoped applications must match the employee's company.
   if (!application.isShared && person.companyId !== application.companyId) {

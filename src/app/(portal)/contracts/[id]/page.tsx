@@ -49,6 +49,13 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
     }),
     db.catalogItem.findMany({ where: { deletedAt: null, isActive: true, kind: "CONTRACT_CATEGORY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  // The applications this contract covers (linked from each application's page).
+  const appLinks = await db.contractLink.findMany({ where: { contractId: contract.id, entityType: "application" }, select: { entityId: true } });
+  const linkedApplications = await db.application.findMany({
+    where: { id: { in: appLinks.map((l) => l.entityId) }, deletedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
   const currencyItems = await db.currency.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { code: "asc" }, select: { code: true, name: true } });
 
   // Who the renewal reminder actually reaches, resolved for display only: the
@@ -135,6 +142,18 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
               />
               {contract.notes ? <Row label="Notes" value={contract.notes} /> : null}
             </dl>
+            {linkedApplications.length > 0 ? (
+              <div className="mt-4 border-t pt-3 text-sm">
+                <p className="mb-1 label-caps text-muted-foreground">Applications</p>
+                <ul className="space-y-1">
+                  {linkedApplications.map((application) => (
+                    <li key={application.id}>
+                      <Link href={`/applications/${application.id}`} className="text-foreground hover:underline">{application.name}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {contract.licenses.length > 0 ? (
               <div className="mt-4 border-t pt-3 text-sm">
                 <p className="mb-1 label-caps text-muted-foreground">Linked licenses</p>

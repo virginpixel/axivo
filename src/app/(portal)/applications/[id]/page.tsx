@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -5,7 +6,10 @@ import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
-import { fullName } from "@/shared/utils";
+import { VendorLink } from "@/shared/ui/vendor-link";
+import { cn, formatDate, fullName } from "@/shared/utils";
+import { HOSTING_LABELS, type CostPeriod, type HostingType } from "@/modules/applications/validators";
+import { costLabel, effectiveCost, formatMoney } from "@/modules/applications/register-cost";
 import {
   ApplicationDialog,
   ApplicationToggle,
@@ -17,57 +21,136 @@ import {
   CredentialFieldToggle,
   AssignmentRowActions,
 } from "../application-dialogs";
+import { ApplicationDetailsDialog, LinkBudgetLineDialog, LinkContractDialog, UnlinkButton } from "../register-dialogs";
 import { RequestFieldsCard } from "@/shared/ui/request-fields-card";
 import { listRequestFields } from "@/modules/request-fields/service";
 
 export const dynamic = "force-dynamic";
 
-/** Application detail: access roles, credential fields and its assignments (SDS Doc 08). */
-export default async function ApplicationDetailPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * One application: what it is, where it is used and hosted, who supports it,
+ * the contracts and budget behind it (Overview), and who may use it (Access).
+ * SDS Doc 08.
+ */
+export default async function ApplicationDetailPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const { user } = await requirePermission("applications.view");
   const { id } = await params;
+  const { tab } = await searchParams;
   const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const canManage = user.permissions.has("applications.manage");
   const canAssign = user.permissions.has("applications.assignments.manage");
+  const canViewContracts = user.permissions.has("contracts.view");
+  const canViewBudgets = user.permissions.has("budgets.view");
+  const canViewInfra = user.permissions.has("infrastructure.view");
 
   const application = await db.application.findFirst({
     where: { id, deletedAt: null },
     include: {
       company: { select: { name: true } },
+      vendor: { select: { id: true, name: true, contactName: true, contactEmail: true, contactPhone: true } },
+      usedAt: { include: { company: { select: { id: true, name: true } } }, orderBy: { company: { name: "asc" } } },
+      infraDevices: {
+        where: { device: { deletedAt: null } },
+        include: { device: { select: { id: true, name: true, ipAddress: true, company: { select: { name: true } } } } },
+      },
+      budgetLines: { include: { budget: { select: { id: true, year: true } } }, orderBy: { createdAt: "asc" } },
       roles: { where: { deletedAt: null }, orderBy: { name: "asc" } },
       credentialFields: { where: { deletedAt: null }, orderBy: { displayOrder: "asc" } },
     },
   });
   if (!application) notFound();
   if (!application.isShared && application.companyId !== user.companyId && !isGlobalAdmin) notFound();
+  // Only the owning company (or a System Administrator) changes it.
+  const canManage = user.permissions.has("applications.manage") && (isGlobalAdmin || application.companyId === user.companyId);
 
-  const [companies, assignments, requestFields, workflows] = await Promise.all([
-    db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
-      orderBy: { name: "asc" }, select: { id: true, name: true },
-    }),
-    db.applicationAssignment.findMany({
-      where: { deletedAt: null, applicationId: application.id },
-      orderBy: { assignedAt: "desc" },
-      include: { person: true, applicationRole: { select: { name: true } } },
-    }),
-    listRequestFields({ applicationId: id }),
-    db.workflow.findMany({
-      where: { deletedAt: null, isActive: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, companyId: true },
-    }),
-  ]);
+  const contractLinks = await db.contractLink.findMany({ where: { entityType: "application", entityId: application.id } });
+  const [companies, assignments, requestFields, workflows, contracts, vendors, currencies, serverOptions, contractOptions, lineOptions] =
+    await Promise.all([
+      db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      db.applicationAssignment.findMany({
+        where: { deletedAt: null, applicationId: application.id },
+        orderBy: { assignedAt: "desc" },
+        include: { person: true, applicationRole: { select: { name: true } } },
+      }),
+      listRequestFields({ applicationId: id }),
+      db.workflow.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
+      db.contract.findMany({
+        where: { id: { in: contractLinks.map((l) => l.contractId) }, deletedAt: null },
+        orderBy: { name: "asc" },
+        include: { vendor: { select: { id: true, name: true } }, company: { select: { name: true } } },
+      }),
+      canManage ? db.vendor.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
+      canManage ? db.currency.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { code: "asc" }, select: { code: true } }) : [],
+      canManage && canViewInfra
+        ? db.infraDevice.findMany({
+            where: { deletedAt: null, kind: "SERVER", ...(application.isShared ? {} : { companyId: application.companyId }) },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, ipAddress: true, company: { select: { name: true } } },
+          })
+        : [],
+      canManage && canViewContracts
+        ? db.contract.findMany({
+            where: {
+              deletedAt: null,
+              id: { notIn: contractLinks.map((l) => l.contractId) },
+              ...(application.isShared ? (isGlobalAdmin ? {} : { companyId: user.companyId }) : { companyId: application.companyId }),
+            },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, vendor: { select: { name: true } }, company: { select: { name: true } } },
+          })
+        : [],
+      canManage && canViewBudgets
+        ? db.budgetLine.findMany({
+            where: { applicationId: null, budget: { kind: "OPEX" } },
+            orderBy: [{ budget: { year: "desc" } }, { sortOrder: "asc" }],
+            select: { id: true, reference: true, description: true, budget: { select: { year: true } } },
+          })
+        : [],
+    ]);
+
+  const cost = effectiveCost(
+    {
+      costAmount: application.costAmount !== null ? Number(application.costAmount) : null,
+      costCurrency: application.costCurrency,
+      costPeriod: application.costPeriod as CostPeriod | null,
+    },
+    contracts.map((c) => ({ name: c.name, cost: c.cost !== null ? Number(c.cost) : null, currency: c.currency })),
+  );
+  const costText = costLabel(cost);
+  // Its own contact first; else a linked contract's; else the vendor record's.
+  const hasContact = (c: { contactName: string | null; contactEmail: string | null; contactPhone: string | null } | null | undefined) =>
+    !!c && !!(c.contactName || c.contactEmail || c.contactPhone);
+  const contractContact = contracts.find(hasContact);
+  const contact = hasContact(application)
+    ? { name: application.contactName, email: application.contactEmail, phone: application.contactPhone, from: null }
+    : contractContact
+      ? { name: contractContact.contactName, email: contractContact.contactEmail, phone: contractContact.contactPhone, from: `From contract ${contractContact.name}` }
+      : hasContact(application.vendor)
+        ? { name: application.vendor!.contactName, email: application.vendor!.contactEmail, phone: application.vendor!.contactPhone, from: "From the vendor record" }
+        : null;
+  const usedAt = application.isShared
+    ? application.usedAt.length > 0 ? application.usedAt.map((u) => u.company.name).join(", ") : "Every property"
+    : application.company.name;
+
+  const showAccess = application.requestable || assignments.length > 0;
+  const activeTab = tab === "access" && showAccess ? "access" : "overview";
+  const tabHref = (value: string) => `/applications/${application.id}${value === "overview" ? "" : `?tab=${value}`}`;
 
   return (
     <div>
       <PageHeader
         title={application.name}
         breadcrumbs={[{ label: "Applications", href: "/applications" }, { label: application.name }]}
-        description={application.isShared ? "Shared across all companies" : application.company.name}
+        description={application.description ?? (application.isShared ? "Shared across all companies" : application.company.name)}
         actions={
           <div className="flex items-center gap-2">
             {application.isShared ? <Badge variant="info">Shared</Badge> : null}
+            {application.requestable ? <Badge variant="success">Can be requested</Badge> : <Badge>Register only</Badge>}
             <StatusBadge status={application.isActive ? "ACTIVE" : "CANCELLED"} />
             {canManage ? (
               <>
@@ -82,7 +165,8 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
                     allowMultipleAssignments: application.allowMultipleAssignments,
                     requiresLicense: application.requiresLicense,
                     isShared: application.isShared,
-                workflowId: application.workflowId,
+                    requestable: application.requestable,
+                    workflowId: application.workflowId,
                   }}
                 />
                 <ApplicationToggle id={application.id} isActive={application.isActive} />
@@ -93,94 +177,358 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Access roles</CardTitle>
-              {canManage ? <AppRoleDialog applicationId={application.id} /> : null}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {application.roles.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No roles defined.</p>
-            ) : (
-              <ul className="space-y-2">
-                {application.roles.map((role) => (
-                  <li key={role.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${role.isActive ? "" : "opacity-50"}`}>
-                    <div>
-                      <p className="font-medium">{role.name}</p>
-                      {role.description ? <p className="text-xs text-muted-foreground">{role.description}</p> : null}
-                    </div>
-                    {canManage ? (
-                      <span className="flex items-center gap-1">
-                        <AppRoleDialog applicationId={application.id} role={{ id: role.id, name: role.name, description: role.description }} />
-                        <RoleToggle id={role.id} isActive={role.isActive} />
-                        <RoleDeleteButton id={role.id} name={role.name} />
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+      <nav aria-label="Application sections" className="mb-5 flex w-fit rounded-full border bg-card p-0.5 shadow-sm">
+        {[
+          { value: "overview", label: "Overview" },
+          ...(showAccess ? [{ value: "access", label: `Access (${assignments.filter((a) => a.status !== "REMOVED").length})` }] : []),
+        ].map((item) => (
+          <Link
+            key={item.value}
+            href={tabHref(item.value)}
+            aria-current={activeTab === item.value ? "page" : undefined}
+            className={cn(
+              "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
+              activeTab === item.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}
-          </CardContent>
-        </Card>
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
 
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Credential fields</CardTitle>
-              {canManage ? <CredentialFieldDialog applicationId={application.id} /> : null}
-            </div>
-          </CardHeader>
-          <CardContent>
-            {application.credentialFields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Username and temporary password only.</p>
-            ) : (
-              <ul className="space-y-2">
-                {application.credentialFields.map((field) => (
-                  <li key={field.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-50"}`}>
-                    <div>
-                      <p className="font-medium">
-                        {field.fieldName}{field.isRequired ? <span className="text-destructive"> *</span> : null}
-                      </p>
-                      {field.helpText ? <p className="text-xs text-muted-foreground">{field.helpText}</p> : null}
-                    </div>
-                    {canManage ? (
-                      <span className="flex items-center gap-1">
-                        <CredentialFieldDialog
-                          applicationId={application.id}
-                          field={{ id: field.id, fieldName: field.fieldName, fieldType: field.fieldType, isRequired: field.isRequired, helpText: field.helpText }}
-                        />
-                        <CredentialFieldToggle id={field.id} isActive={field.isActive} />
+      {activeTab === "overview" ? (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="flex-row items-center justify-between gap-3">
+              <CardTitle>About</CardTitle>
+              {canManage ? (
+                <ApplicationDetailsDialog
+                  application={{
+                    id: application.id,
+                    isShared: application.isShared,
+                    usedAtCompanyIds: application.usedAt.map((u) => u.companyId),
+                    hostingType: application.hostingType as HostingType | null,
+                    serverIds: application.infraDevices.map((link) => link.deviceId),
+                    loginUrl: application.loginUrl,
+                    vendorId: application.vendorId,
+                    contactName: application.contactName,
+                    contactEmail: application.contactEmail,
+                    contactPhone: application.contactPhone,
+                    costAmount: application.costAmount !== null ? Number(application.costAmount) : null,
+                    costCurrency: application.costCurrency,
+                    costPeriod: application.costPeriod as CostPeriod | null,
+                  }}
+                  companies={companies}
+                  servers={serverOptions.map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    hint: [s.ipAddress, application.isShared ? s.company.name : null].filter(Boolean).join(" · "),
+                  }))}
+                  vendors={vendors}
+                  currencies={currencies.map((c) => c.code)}
+                />
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              <dl className="space-y-2 text-sm">
+                <Row label="Purpose" value={application.description ?? "Not recorded"} />
+                <Row label="Used at" value={usedAt} />
+                <Row label="Hosting" value={application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : "Not recorded"} />
+                {application.infraDevices.length > 0 ? (
+                  <Row
+                    label="Runs on"
+                    value={
+                      <span className="flex flex-col items-end gap-0.5">
+                        {application.infraDevices.map((link) =>
+                          canViewInfra ? (
+                            <Link key={link.id} href={`/infrastructure/devices/${link.device.id}`} className="hover:underline">
+                              {link.device.name}
+                            </Link>
+                          ) : (
+                            <span key={link.id}>{link.device.name}</span>
+                          ),
+                        )}
                       </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+                    }
+                  />
+                ) : null}
+                <Row
+                  label="Link"
+                  value={
+                    application.loginUrl ? (
+                      <a href={application.loginUrl} target="_blank" rel="noopener noreferrer" className="break-all hover:underline">
+                        {application.loginUrl}
+                      </a>
+                    ) : "None"
+                  }
+                />
+                <Row label="Vendor" value={<VendorLink vendor={application.vendor} />} />
+                <Row
+                  label="Vendor contact"
+                  value={
+                    contact ? (
+                      <span className="flex flex-col items-end gap-0.5">
+                        {contact.name ? <span>{contact.name}</span> : null}
+                        {contact.email ? <a href={`mailto:${contact.email}`} className="hover:underline">{contact.email}</a> : null}
+                        {contact.phone ? <span>{contact.phone}</span> : null}
+                        {contact.from ? <span className="text-xs font-normal text-muted-foreground">{contact.from}</span> : null}
+                      </span>
+                    ) : "None"
+                  }
+                />
+              </dl>
+            </CardContent>
+          </Card>
 
-      <div className="mt-5">
-        <RequestFieldsCard
-          owner={{ applicationId: application.id }}
+          <div className="space-y-5">
+            <Card>
+              <CardHeader className="flex-row items-center justify-between gap-3">
+                <CardTitle>Contracts and cost</CardTitle>
+                {canManage && canViewContracts ? (
+                  <LinkContractDialog
+                    applicationId={application.id}
+                    contracts={contractOptions.map((c) => ({
+                      id: c.id,
+                      name: c.name,
+                      hint: [c.vendor.name, application.isShared ? c.company.name : null].filter(Boolean).join(" · "),
+                    }))}
+                  />
+                ) : null}
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm">
+                  <span className="font-display text-2xl tabular-nums">{costText ?? "Not recorded"}</span>
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {cost.source === "application"
+                    ? contracts.length > 0
+                      ? "Typed in on this application, in place of the linked contracts' cost."
+                      : "Typed in on this application."
+                    : cost.source === "contracts"
+                      ? "What the linked contracts cost, each for its own term. Type a cost in the details to show another figure."
+                      : "Link a contract, or type a cost in the details."}
+                </p>
+                {contracts.length > 0 ? (
+                  <ul className="mt-4 space-y-2 border-t pt-3 text-sm">
+                    {contracts.map((contract) => (
+                      <li key={contract.id} className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          {canViewContracts ? (
+                            <Link href={`/contracts/${contract.id}`} className="font-medium hover:underline">{contract.name}</Link>
+                          ) : (
+                            <span className="font-medium">{contract.name}</span>
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {[
+                              contract.vendor.name,
+                              application.isShared ? contract.company.name : null,
+                              contract.startDate || contract.endDate
+                                ? `${contract.startDate ? formatDate(contract.startDate) : "?"} to ${contract.endDate ? formatDate(contract.endDate) : "?"}`
+                                : null,
+                              contract.cost !== null ? formatMoney(Number(contract.cost), contract.currency ?? "") : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <StatusBadge status={contract.status} />
+                          {canManage ? (
+                            <UnlinkButton kind="contract" applicationId={application.id} targetId={contract.id} label={contract.name} />
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </CardContent>
+            </Card>
+
+            {canViewBudgets ? (
+              <Card>
+                <CardHeader className="flex-row items-center justify-between gap-3">
+                  <CardTitle>OPEX budget</CardTitle>
+                  {canManage ? (
+                    <LinkBudgetLineDialog
+                      applicationId={application.id}
+                      lines={lineOptions.map((l) => ({
+                        id: l.id,
+                        name: `${l.budget.year} · ${l.reference ? `${l.reference} ` : ""}${l.description}`,
+                      }))}
+                    />
+                  ) : null}
+                </CardHeader>
+                <CardContent>
+                  {application.budgetLines.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">No budget line linked. Linking one is optional.</p>
+                  ) : (
+                    <ul className="space-y-2 text-sm">
+                      {application.budgetLines.map((line) => (
+                        <li key={line.id} className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <Link href={`/budgets/${line.budget.id}`} className="font-medium hover:underline">
+                              {line.budget.year} · {line.reference ? `${line.reference} ` : ""}{line.description}
+                            </Link>
+                            <p className="text-xs text-muted-foreground">{line.budget.year} OPEX</p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-1">
+                            <span className="tabular-nums">{formatMoney(Number(line.amount), "USD")}</span>
+                            {canManage ? (
+                              <UnlinkButton
+                                kind="budget"
+                                applicationId={application.id}
+                                targetId={line.id}
+                                label={`${line.budget.year} ${line.reference ?? ""} ${line.description}`.replace(/\s+/g, " ").trim()}
+                              />
+                            ) : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        </div>
+      ) : (
+        <AccessTab
+          application={application}
+          assignments={assignments}
+          requestFields={requestFields}
           canManage={canManage}
-          description="No extra questions yet. Add the details a requester must provide when asking for this application."
-          fields={requestFields.map((field) => ({
-            id: field.id,
-            label: field.label,
-            fieldType: field.fieldType,
-            placeholder: field.placeholder,
-            helpText: field.helpText,
-            isRequired: field.isRequired,
-            options: Array.isArray(field.options) ? (field.options as string[]) : [],
-            displayOrder: field.displayOrder,
-            isActive: field.isActive,
-          }))}
+          canAssign={canAssign}
         />
-      </div>
+      )}
+    </div>
+  );
+}
+
+function AccessTab({
+  application,
+  assignments,
+  requestFields,
+  canManage,
+  canAssign,
+}: {
+  application: {
+    id: string;
+    requestable: boolean;
+    roles: { id: string; name: string; description: string | null; isActive: boolean }[];
+    credentialFields: { id: string; fieldName: string; fieldType: string; isRequired: boolean; helpText: string | null; isActive: boolean }[];
+  };
+  assignments: {
+    id: string;
+    status: string;
+    username: string | null;
+    person: { firstName: string; lastName: string };
+    applicationRole: { name: string } | null;
+  }[];
+  requestFields: Awaited<ReturnType<typeof listRequestFields>>;
+  canManage: boolean;
+  canAssign: boolean;
+}) {
+  return (
+    <div>
+      {!application.requestable ? (
+        <div className="mb-5 rounded-2xl border bg-card px-5 py-3 text-sm">
+          <span className="font-medium">Kept in the register only.</span>{" "}
+          <span className="text-muted-foreground">
+            It is not offered in request forms and nobody new can be given access. Turn on &quot;Can be requested&quot; to manage access here.
+          </span>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-5 lg:grid-cols-2">
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Access roles</CardTitle>
+                  {canManage ? <AppRoleDialog applicationId={application.id} /> : null}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {application.roles.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No roles defined.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {application.roles.map((role) => (
+                      <li key={role.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${role.isActive ? "" : "opacity-50"}`}>
+                        <div>
+                          <p className="font-medium">{role.name}</p>
+                          {role.description ? <p className="text-xs text-muted-foreground">{role.description}</p> : null}
+                        </div>
+                        {canManage ? (
+                          <span className="flex items-center gap-1">
+                            <AppRoleDialog applicationId={application.id} role={{ id: role.id, name: role.name, description: role.description }} />
+                            <RoleToggle id={role.id} isActive={role.isActive} />
+                            <RoleDeleteButton id={role.id} name={role.name} />
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>Credential fields</CardTitle>
+                  {canManage ? <CredentialFieldDialog applicationId={application.id} /> : null}
+                </div>
+              </CardHeader>
+              <CardContent>
+                {application.credentialFields.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Username and temporary password only.</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {application.credentialFields.map((field) => (
+                      <li key={field.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-50"}`}>
+                        <div>
+                          <p className="font-medium">
+                            {field.fieldName}{field.isRequired ? <span className="text-destructive"> *</span> : null}
+                          </p>
+                          {field.helpText ? <p className="text-xs text-muted-foreground">{field.helpText}</p> : null}
+                        </div>
+                        {canManage ? (
+                          <span className="flex items-center gap-1">
+                            <CredentialFieldDialog
+                              applicationId={application.id}
+                              field={{ id: field.id, fieldName: field.fieldName, fieldType: field.fieldType as never, isRequired: field.isRequired, helpText: field.helpText }}
+                            />
+                            <CredentialFieldToggle id={field.id} isActive={field.isActive} />
+                          </span>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="mt-5">
+            <RequestFieldsCard
+              owner={{ applicationId: application.id }}
+              canManage={canManage}
+              description="No extra questions yet. Add the details a requester must provide when asking for this application."
+              fields={requestFields.map((field) => ({
+                id: field.id,
+                label: field.label,
+                fieldType: field.fieldType,
+                placeholder: field.placeholder,
+                helpText: field.helpText,
+                isRequired: field.isRequired,
+                options: Array.isArray(field.options) ? (field.options as string[]) : [],
+                displayOrder: field.displayOrder,
+                isActive: field.isActive,
+              }))}
+            />
+          </div>
+        </>
+      )}
 
       <Card className="mt-5">
         <CardHeader><CardTitle>Assignments ({assignments.length})</CardTitle></CardHeader>
@@ -211,6 +559,15 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function Row({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex justify-between gap-4 border-b pb-2 last:border-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-medium">{value}</dd>
     </div>
   );
 }

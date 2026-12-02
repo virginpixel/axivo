@@ -98,7 +98,7 @@ describe("end-to-end request lifecycle", () => {
     // --- Application (Doc 08) ---
     const application = await appService.createApplication(actor, {
       companyId: company.id, name: "Email System", description: null, workflowId: null,
-      allowMultipleAssignments: false, requiresLicense: false, isShared: false,
+      allowMultipleAssignments: false, requiresLicense: false, isShared: false, requestable: true,
     });
 
     // --- Workflow: HOD approval → IT implementation (Doc 13) ---

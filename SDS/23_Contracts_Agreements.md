@@ -86,3 +86,10 @@ Read Only: View
 - Every change is audited.
 
 ## End of Document 23.
+
+## Applications
+A contract may be linked to the applications it covers, from each
+application's page (Document 08 Chapter 15). A company's contract covers
+that company's applications and any shared application. The contract page
+lists them, and an application with no cost of its own shows its linked
+contracts' cost.

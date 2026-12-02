@@ -277,6 +277,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
           where: {
             deletedAt: null,
             isActive: true,
+            requestable: true,
             OR: [{ companyId: person.companyId }, { isShared: true }],
           },
           orderBy: { name: "asc" },

@@ -297,6 +297,28 @@ Built-in network discovery remains a future module (Document 01).
 
 ------------------------------------------------------------------------
 
+# 14a. Application Register (decided 2 December 2026)
+
+Applications are one register, not two modules. Every application the
+properties use is recorded once, with its purpose, the properties using
+it, how it is hosted, its link, its vendor contact, its contracts and
+cost, and optionally the OPEX line that pays for it (Document 08
+Chapter 15). A "Can be requested" setting decides whether it is also
+offered in request forms with access roles and assignments; existing
+applications start with it on. The existing Applications page is not
+renamed.
+
+Decisions:
+
+-   One purpose per application. A property that needs its own entry
+    adds a company application instead of using the shared one.
+-   Cost comes from the linked contracts unless an amount is typed in on
+    the application, which takes its place.
+-   Contact is the vendor's support contact only.
+-   Linking an OPEX budget line is optional.
+
+------------------------------------------------------------------------
+
 # 15. Authority
 
 This document supersedes conflicting statements elsewhere in the SDS.

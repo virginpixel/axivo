@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -251,6 +252,9 @@ export default async function BudgetPage({
                 {capex ? <TD className="font-mono text-xs">{l.reference ?? ""}</TD> : null}
                 <TD className="max-w-96">
                   <span className="text-sm font-medium">{l.description}</span>
+                  {l.application ? (
+                    <Link href={`/applications/${l.application.id}`} className="ml-2 text-xs text-primary hover:underline">{l.application.name}</Link>
+                  ) : null}
                   <p className="text-xs text-muted-foreground">
                     {[
                       l.locationCode,

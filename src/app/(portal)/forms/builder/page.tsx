@@ -48,7 +48,7 @@ export default async function FormBuilderPage({
     }),
     // Offered when a form is dedicated to a single application.
     db.application.findMany({
-      where: { deletedAt: null, isActive: true },
+      where: { deletedAt: null, isActive: true, requestable: true },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true, isShared: true },
     }),

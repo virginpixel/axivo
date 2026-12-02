@@ -88,3 +88,9 @@ split) or removed, and every step with its reason.
 | budgets.view | System Admin, IT Admin |
 | budgets.manage | System Admin, IT Admin |
 | budgets.approve | System Admin |
+
+## Applications
+An OPEX line may be linked to the application it pays for, from the
+application's page (Document 08 Chapter 15). The line then shows the
+application's name. A line pays for at most one application; deleting
+the application leaves the line, unlinked.
