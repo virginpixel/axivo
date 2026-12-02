@@ -141,6 +141,10 @@ export default async function ApplicationsPage({
     const query = search.toString();
     return `/applications${query ? `?${query}` : ""}`;
   };
+  // Every property, so a shared application can be narrowed to some of them.
+  const properties = isGlobalAdmin
+    ? companies
+    : await db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const contractLinks = await db.contractLink.findMany({
     where: { entityType: "application", entityId: { in: applications.map((a) => a.id) } },
     include: { contract: { select: { name: true, cost: true, currency: true, deletedAt: true } } },
@@ -164,7 +168,7 @@ export default async function ApplicationsPage({
       <PageHeader
         title="Applications"
         description="The applications each property uses: what for, how they are hosted, who supports them and what they cost. Those that can be requested also hold their access roles and assignments."
-        actions={canManage ? <ApplicationDialog companies={companies} workflows={workflows} /> : undefined}
+        actions={canManage ? <ApplicationDialog companies={companies} properties={properties} workflows={workflows} /> : undefined}
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -284,6 +288,7 @@ export default async function ApplicationsPage({
                         <ApplicationDialog
                           workflows={workflows}
                           companies={companies}
+                          properties={properties}
                           application={{
                             id: application.id,
                             companyId: application.companyId,
@@ -293,6 +298,7 @@ export default async function ApplicationsPage({
                             requiresLicense: application.requiresLicense,
                             isShared: application.isShared,
                             requestable: application.requestable,
+                            usedAtCompanyIds: application.usedAt.map((u) => u.companyId),
                             workflowId: application.workflowId,
                           }}
                         />

@@ -24,6 +24,7 @@ let apps: typeof import("@/modules/applications/service");
 let register: typeof import("@/modules/applications/register");
 let validators: typeof import("@/modules/applications/validators");
 let cost: typeof import("@/modules/applications/register-cost");
+let integrations: typeof import("@/modules/applications/integrations");
 
 const audit = { actorLabel: "integration-test" };
 let cxr: { id: string };
@@ -36,7 +37,7 @@ const hrhUser = () => ({ audit, companyId: hrh.id, isGlobalAdmin: false });
 
 const details = (values: Record<string, unknown>) =>
   validators.applicationDetailsSchema.parse({
-    usedAtCompanyIds: [], hostingType: null, serverIds: [], loginUrl: null, vendorId: null,
+    hostingType: null, serverIds: [], loginUrl: null, vendorId: null,
     contactName: null, contactEmail: null, contactPhone: null, costAmount: null, costCurrency: null, costPeriod: null,
     ...values,
   });
@@ -44,7 +45,7 @@ const details = (values: Record<string, unknown>) =>
 async function newApp(name: string, extra: Record<string, unknown> = {}) {
   return apps.createApplication(audit, {
     companyId: cxr.id, name, description: null, workflowId: null,
-    allowMultipleAssignments: false, requiresLicense: false, isShared: false, requestable: true, ...extra,
+    allowMultipleAssignments: false, requiresLicense: false, isShared: false, requestable: true, usedAtCompanyIds: [], ...extra,
   });
 }
 
@@ -59,6 +60,7 @@ beforeAll(async () => {
   register = await import("@/modules/applications/register");
   validators = await import("@/modules/applications/validators");
   cost = await import("@/modules/applications/register-cost");
+  integrations = await import("@/modules/applications/integrations");
   cxr = await db.company.create({ data: { name: "Crossroads" } });
   hrh = await db.company.create({ data: { name: "Hard Rock Hotel" } });
   vendor = await db.vendor.create({ data: { name: "Oracle Hospitality" } });
@@ -112,19 +114,25 @@ describe("register details", () => {
     expect(details({ costAmount: "1200.555", costCurrency: "USD", costPeriod: "MONTHLY" }).costAmount).toBe(1200.56);
   });
 
-  it("keeps a shared application's properties, and only the owner changes it", async () => {
-    const m365 = await newApp("Microsoft 365", { isShared: true });
-    await register.updateApplicationDetails(admin(), m365.id, details({ usedAtCompanyIds: [cxr.id, hrh.id] }));
+  it("keeps a shared application's properties, set with the application itself, and only the owner changes it", async () => {
+    const m365 = await newApp("Microsoft 365", { isShared: true, usedAtCompanyIds: [cxr.id, hrh.id] });
     expect(await db.applicationProperty.count({ where: { applicationId: m365.id } })).toBe(2);
-    await register.updateApplicationDetails(admin(), m365.id, details({ usedAtCompanyIds: [hrh.id] }));
+    const edit = { companyId: cxr.id, name: "Microsoft 365", description: null, workflowId: null, allowMultipleAssignments: false, requiresLicense: false, isShared: true, requestable: true };
+    await apps.updateApplication(audit, m365.id, { ...edit, usedAtCompanyIds: [hrh.id] });
     expect((await db.applicationProperty.findMany({ where: { applicationId: m365.id } })).map((p) => p.companyId)).toEqual([hrh.id]);
+    const changed = await db.auditEvent.findFirstOrThrow({
+      where: { targetId: m365.id, eventType: "application.updated" },
+      include: { fieldChanges: true },
+    });
+    expect(changed.fieldChanges).toEqual(
+      expect.arrayContaining([expect.objectContaining({ field: "usedAt", previousValue: "Crossroads, Hard Rock Hotel", newValue: "Hard Rock Hotel" })]),
+    );
 
     // Hard Rock uses it but does not own it.
     await expect(register.updateApplicationDetails(hrhUser(), m365.id, details({}))).rejects.toThrow(/another company/);
 
     // An application of one company keeps no property list.
-    const local = await newApp("Key cards");
-    await register.updateApplicationDetails(admin(), local.id, details({ usedAtCompanyIds: [hrh.id] }));
+    const local = await newApp("Key cards", { usedAtCompanyIds: [hrh.id] });
     expect(await db.applicationProperty.count({ where: { applicationId: local.id } })).toBe(0);
   });
 });
@@ -177,6 +185,64 @@ describe("contracts and cost", () => {
     await expect(register.linkBudgetLine(admin(), other.id, line.id)).rejects.toThrow(/already pays for "Payroll"/);
     await register.unlinkBudgetLine(admin(), app.id, line.id);
     expect((await db.budgetLine.findUniqueOrThrow({ where: { id: line.id } })).applicationId).toBeNull();
+  });
+});
+
+describe("integrations", () => {
+  it("records one integration, shows it on both applications, and turns the direction round on the far side", async () => {
+    const opera = await newApp("Opera Cloud");
+    const pos = await newApp("Simphony");
+    const fias = await db.catalogItem.findFirstOrThrow({ where: { kind: "INTEGRATION_TYPE", name: "FIAS" } });
+    const sftp = await db.catalogItem.findFirstOrThrow({ where: { kind: "INTEGRATION_TYPE", name: "SFTP upload" } });
+    const input = (values: Record<string, unknown>) =>
+      validators.integrationSchema.parse({ targetApplicationId: null, targetName: null, description: null, ...values });
+
+    await integrations.createIntegration(
+      admin(),
+      input({ applicationId: pos.id, targetApplicationId: opera.id, typeId: fias.id, direction: "SENDS", description: "Room charges to the guest folio" }),
+    );
+    const fromPos = await integrations.listIntegrations(pos.id);
+    const fromOpera = await integrations.listIntegrations(opera.id);
+    expect(fromPos).toEqual([expect.objectContaining({ other: { id: opera.id, name: "Opera Cloud" }, typeName: "FIAS", direction: "SENDS" })]);
+    expect(fromOpera).toEqual([expect.objectContaining({ other: { id: pos.id, name: "Simphony" }, typeName: "FIAS", direction: "RECEIVES" })]);
+
+    // The same pair and kind again, from either side, is refused.
+    await expect(
+      integrations.createIntegration(admin(), input({ applicationId: opera.id, targetApplicationId: pos.id, typeId: fias.id, direction: "BOTH" })),
+    ).rejects.toThrow(/correct the highlighted/i);
+    // Something outside the register, by name.
+    await integrations.createIntegration(admin(), input({ applicationId: pos.id, targetName: "Bank SFTP", typeId: sftp.id, direction: "SENDS" }));
+    expect(() => input({ applicationId: pos.id, typeId: sftp.id, direction: "SENDS" })).toThrow(/Pick the application/);
+    expect(() => input({ applicationId: pos.id, targetApplicationId: pos.id, typeId: sftp.id, direction: "SENDS" })).toThrow(/itself/);
+
+    // Another property's own system is out of reach; a shared one is not.
+    const hrhPms = await apps.createApplication(audit, {
+      companyId: hrh.id, name: "HRH PMS", description: null, workflowId: null, allowMultipleAssignments: false,
+      requiresLicense: false, isShared: false, requestable: true, usedAtCompanyIds: [],
+    });
+    await expect(
+      integrations.createIntegration(admin(), input({ applicationId: pos.id, targetApplicationId: hrhPms.id, typeId: fias.id, direction: "BOTH" })),
+    ).rejects.toThrow(/correct the highlighted/i);
+
+    // Edited from Opera's page: stored again from Opera's side.
+    const [record] = fromOpera;
+    await integrations.updateIntegration(
+      admin(),
+      record!.id,
+      input({ applicationId: opera.id, targetApplicationId: pos.id, typeId: fias.id, direction: "BOTH", description: "Charges and room status" }),
+    );
+    expect((await integrations.listIntegrations(pos.id)).find((i) => i.typeName === "FIAS")).toMatchObject({ direction: "BOTH" });
+
+    // Each change is on both applications' history.
+    const events = await db.auditEvent.findMany({ where: { targetId: opera.id, eventType: { startsWith: "application.integration" } } });
+    expect(events.map((e) => e.eventType).sort()).toEqual(["application.integration_added", "application.integration_updated"]);
+    expect(events.find((e) => e.eventType === "application.integration_added")?.action).toBe(
+      "Added integration: Simphony sends to Opera Cloud (FIAS)",
+    );
+
+    // Deleting an application takes its integrations with it, on both sides.
+    await apps.deleteApplication(audit, opera.id);
+    expect(await integrations.listIntegrations(pos.id)).toEqual([expect.objectContaining({ other: { id: null, name: "Bank SFTP" } })]);
   });
 });
 

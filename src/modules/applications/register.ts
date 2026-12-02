@@ -56,10 +56,8 @@ const text = (value: unknown) => (value === null || value === undefined || value
 export async function updateApplicationDetails(scope: RegisterScope, id: string, input: ApplicationDetailsInput) {
   const application = await loadApplication(scope, id);
 
-  const usedAtIds = application.isShared ? [...new Set(input.usedAtCompanyIds)] : [];
   const serverIds = input.hostingType && ON_OUR_SERVERS.includes(input.hostingType) ? [...new Set(input.serverIds)] : [];
-  const [usedAt, servers, vendor] = await Promise.all([
-    db.company.findMany({ where: { id: { in: usedAtIds }, deletedAt: null }, select: { id: true, name: true } }),
+  const [servers, vendor] = await Promise.all([
     db.infraDevice.findMany({
       where: {
         id: { in: serverIds },
@@ -72,7 +70,6 @@ export async function updateApplicationDetails(scope: RegisterScope, id: string,
     }),
     input.vendorId ? db.vendor.findFirst({ where: { id: input.vendorId, deletedAt: null }, select: { id: true, name: true } }) : null,
   ]);
-  if (usedAt.length !== usedAtIds.length) throw new ValidationError(undefined, { usedAtCompanyIds: "Pick properties from the list." });
   if (servers.length !== serverIds.length) {
     throw new ValidationError(undefined, { serverIds: "Pick servers of this application's company." });
   }
@@ -82,7 +79,6 @@ export async function updateApplicationDetails(scope: RegisterScope, id: string,
     where: { id },
     include: {
       vendor: { select: { name: true } },
-      usedAt: { include: { company: { select: { name: true } } } },
       infraDevices: { where: { device: { deletedAt: null } }, include: { device: { select: { id: true, name: true } } } },
     },
   });
@@ -104,13 +100,6 @@ export async function updateApplicationDetails(scope: RegisterScope, id: string,
       },
     });
 
-    await tx.applicationProperty.deleteMany({ where: { applicationId: id, companyId: { notIn: usedAtIds } } });
-    const hadUsedAt = new Set(before.usedAt.map((u) => u.companyId));
-    const newUsedAt = usedAtIds.filter((companyId) => !hadUsedAt.has(companyId));
-    if (newUsedAt.length > 0) {
-      await tx.applicationProperty.createMany({ data: newUsedAt.map((companyId) => ({ applicationId: id, companyId })) });
-    }
-
     // The server side keeps the same links ("Applications on this server").
     await tx.infraDeviceApplication.deleteMany({ where: { applicationId: id, deviceId: { notIn: serverIds } } });
     const hadServers = new Set(before.infraDevices.map((link) => link.deviceId));
@@ -125,7 +114,6 @@ export async function updateApplicationDetails(scope: RegisterScope, id: string,
     const compare = (field: string, previous: unknown, next: unknown) => {
       if (text(previous) !== text(next)) changes.push({ field, previousValue: text(previous), newValue: text(next) });
     };
-    compare("usedAt", names(before.usedAt.map((u) => u.company)), names(usedAt));
     compare("hostingType", before.hostingType, updated.hostingType);
     compare("servers", names(before.infraDevices.map((link) => link.device)), names(servers));
     compare("loginUrl", before.loginUrl, updated.loginUrl);

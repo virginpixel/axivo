@@ -7,6 +7,7 @@ import { ok, toActionError, ValidationError, NotFoundError, type ActionResult } 
 import { parseInput as parse } from "@/shared/validation/common";
 import * as service from "./service";
 import * as register from "./register";
+import * as integrations from "./integrations";
 import { uuidSchema } from "@/shared/validation/common";
 import { AuthorizationError } from "@/shared/errors";
 import type { ActionContext } from "@/shared/auth/guard";
@@ -20,6 +21,7 @@ import {
   applicationDetailsSchema,
   applicationContractSchema,
   applicationBudgetLineSchema,
+  integrationSchema,
 } from "./validators";
 
 /** Applications server actions (SDS Doc 08). */
@@ -372,6 +374,34 @@ export async function unlinkApplicationBudgetLineAction(raw: unknown): Promise<A
     const context = await requirePermission("applications.manage");
     const input = parse(applicationBudgetLineSchema, raw);
     await register.unlinkBudgetLine(registerScope(context), input.applicationId, input.budgetLineId);
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Integrations
+// ---------------------------------------------------------------------------
+
+export async function saveIntegrationAction(raw: unknown, id?: string): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    const input = parse(integrationSchema, raw);
+    if (id) await integrations.updateIntegration(registerScope(context), parse(uuidSchema, id), input);
+    else await integrations.createIntegration(registerScope(context), input);
+    revalidateRegister();
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function deleteIntegrationAction(applicationId: string, id: string): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("applications.manage");
+    await integrations.deleteIntegration(registerScope(context), parse(uuidSchema, applicationId), parse(uuidSchema, id));
     revalidateRegister();
     return ok(undefined);
   } catch (error) {

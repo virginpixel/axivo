@@ -320,6 +320,8 @@ enum CatalogKind {
   SUPPLIER
   VENDOR
   CONTRACT_CATEGORY
+  /// How two applications talk: FIAS, OHIP, API, email, SFTP upload... (Doc 08)
+  INTEGRATION_TYPE
 }
 
 // =============================================================================
@@ -740,6 +742,8 @@ model Application {
   vendor               Vendor?                      @relation(fields: [vendorId], references: [id])
   usedAt               ApplicationProperty[]
   budgetLines          BudgetLine[]
+  integrations         ApplicationIntegration[]     @relation("integration_source")
+  integratedFrom       ApplicationIntegration[]     @relation("integration_target")
   roles                ApplicationRole[]
   credentialFields     ApplicationCredentialField[]
   assignments          ApplicationAssignment[]
@@ -783,6 +787,42 @@ model ApplicationProperty {
   @@unique([applicationId, companyId])
   @@index([companyId])
   @@map("application_properties")
+}
+
+enum IntegrationDirection {
+  /// The application sends to the other side.
+  SENDS
+  /// The application receives from the other side.
+  RECEIVES
+  BOTH
+}
+
+/// One integration between an application and another one in the register,
+/// or something outside it (a bank's SFTP server, a mailbox). Recorded once
+/// and shown on both applications, the direction turned round on the far side.
+model ApplicationIntegration {
+  id                  String               @id @default(uuid()) @db.Uuid
+  applicationId       String               @map("application_id") @db.Uuid
+  targetApplicationId String?              @map("target_application_id") @db.Uuid
+  /// The other side when it is not an application in the register.
+  targetName          String?              @map("target_name")
+  typeId              String               @map("type_id") @db.Uuid
+  direction           IntegrationDirection @default(BOTH) @map("direction")
+  /// What goes across: "Room charges to the guest folio", "Nightly payroll file".
+  description         String?              @map("description")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  createdById         String?              @map("created_by") @db.Uuid
+  updatedAt           DateTime             @updatedAt @map("updated_at")
+  updatedById         String?              @map("updated_by") @db.Uuid
+
+  application Application  @relation("integration_source", fields: [applicationId], references: [id], onDelete: Cascade)
+  target      Application? @relation("integration_target", fields: [targetApplicationId], references: [id], onDelete: Cascade)
+  type        CatalogItem  @relation(fields: [typeId], references: [id])
+
+  @@index([applicationId])
+  @@index([targetApplicationId])
+  @@index([typeId])
+  @@map("application_integrations")
 }
 
 model ApplicationRole {
@@ -2235,8 +2275,10 @@ model CatalogItem {
   updatedAt   DateTime    @updatedAt @map("updated_at")
   deletedAt   DateTime?   @map("deleted_at")
 
-  parent   CatalogItem?  @relation("catalog_parent", fields: [parentId], references: [id])
-  children CatalogItem[] @relation("catalog_parent")
+  parent       CatalogItem?             @relation("catalog_parent", fields: [parentId], references: [id])
+  children     CatalogItem[]            @relation("catalog_parent")
+  /// Integrations of this type, for INTEGRATION_TYPE entries.
+  integrations ApplicationIntegration[]
 
   @@unique([kind, name, parentId])
   @@index([kind, isActive])

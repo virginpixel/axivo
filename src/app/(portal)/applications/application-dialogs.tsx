@@ -22,14 +22,18 @@ import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
+import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
 export function ApplicationDialog({
   companies,
+  properties,
   workflows = [],
   application,
 }: {
   companies: { id: string; name: string }[];
+  /** Every property, for narrowing a shared application to some of them. */
+  properties: { id: string; name: string }[];
   workflows?: { id: string; name: string; companyId: string }[];
   application?: {
     id: string;
@@ -40,6 +44,7 @@ export function ApplicationDialog({
     requiresLicense: boolean;
     isShared: boolean;
     requestable: boolean;
+    usedAtCompanyIds: string[];
     workflowId: string | null;
   };
 }) {
@@ -53,6 +58,7 @@ export function ApplicationDialog({
     requiresLicense: application?.requiresLicense ?? false,
     isShared: application?.isShared ?? false,
     requestable: application?.requestable ?? true,
+    usedAtCompanyIds: application?.usedAtCompanyIds ?? [],
     workflowId: application?.workflowId ?? "",
   });
 
@@ -66,6 +72,7 @@ export function ApplicationDialog({
       requiresLicense: form.requiresLicense,
       isShared: form.isShared,
       requestable: form.requestable,
+      usedAtCompanyIds: form.isShared ? form.usedAtCompanyIds : [],
     };
     await run(
       () => (application ? updateApplicationAction(application.id, payload) : createApplicationAction(payload)),
@@ -150,8 +157,22 @@ export function ApplicationDialog({
                 onChange={(e) => setForm({ ...form, isShared: e.target.checked })}
                 className="h-4 w-4"
               />
-              Shared: used by every company (you can narrow this to some properties)
+              Shared: used by more than one property
             </label>
+            {form.isShared ? (
+              <div className="ml-6">
+                <Label htmlFor="app-used-at">Used at</Label>
+                <MultiSelect
+                  id="app-used-at"
+                  values={form.usedAtCompanyIds}
+                  placeholder="Every property"
+                  options={properties.map((property) => ({ value: property.id, label: property.name }))}
+                  onChange={(values) => setForm({ ...form, usedAtCompanyIds: values })}
+                />
+                <FieldError message={fieldErrors.usedAtCompanyIds} />
+                <HelperText>Pick the properties that use it. Leave empty when every property does.</HelperText>
+              </div>
+            ) : null}
             {form.requestable ? (
             <>
             <label className="flex items-center gap-2">

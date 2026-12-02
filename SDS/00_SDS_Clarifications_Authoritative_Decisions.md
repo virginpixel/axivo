@@ -316,6 +316,9 @@ Decisions:
     the application, which takes its place.
 -   Contact is the vendor's support contact only.
 -   Linking an OPEX budget line is optional.
+-   Integrations between applications (FIAS, OHIP, email, SFTP and
+    others, kept as a list in Settings) are recorded once and shown on
+    both applications.
 
 ------------------------------------------------------------------------
 

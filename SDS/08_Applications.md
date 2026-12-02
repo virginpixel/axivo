@@ -822,7 +822,7 @@ Record, for every application the properties use, what it is for, where it is us
 
 ### Register Fields
 
-- Used at: an application of one company is used at that company. A shared application lists the properties that use it; none listed means every property.
+- Used at: an application of one company is used at that company. A shared application lists the properties that use it, picked under "Shared" in the application's own form; none listed means every property.
 - Hosting: Cloud / SaaS, Hosted by the vendor, On our servers, or Hybrid.
 - Servers it runs on: for On our servers and Hybrid only. These are the same links as a server's "Applications on this server" (Document 24), so each side shows the other. A company application runs on that company's servers; a shared one on any.
 - Link: the address people open (http:// or https://).
@@ -834,10 +834,18 @@ Record, for every application the properties use, what it is for, where it is us
 - Contracts are linked from the application's page (needs `contracts.view`). A company application links its own company's contracts; a shared application may link any property's. The contract page lists the applications it covers.
 - An OPEX budget line (Document 25) may be linked as the one that pays for the application (needs `budgets.view`); this is optional. A line pays for at most one application; the budget page names it on the line.
 
+### Integrations
+
+- An integration records what an application is connected to: another application in the register, or something outside it named in words (a bank's SFTP server, a mailbox).
+- Each has a kind, from Settings, Integration Types (FIAS, OHIP, API, Email, SFTP upload, File import / export and Database link to start with; more can be added, and a kind in use is disabled rather than deleted), a direction (sends, receives, or both ways) and what goes across.
+- It is recorded once and shown on both applications, the direction turned round on the far side. Edited from either page, it is stored again from that page's side.
+- An application integrates with the same property's applications and with shared ones; a shared application with any. One integration per pair and kind.
+- Added, changed and removed integrations are audited on both applications. Deleting an application removes its integrations.
+
 ### Pages
 
 - The Applications list shows every application with its properties, hosting, vendor, cost and access, sorts by any column and pages 25 at a time. It filters by property (an application used there, own or shared), hosting and access (Can be requested / Register only), and searches name, purpose and vendor. Every company sees the shared applications.
-- An application's page has an Overview (purpose, used at, hosting, servers, link, vendor and contact; contracts and cost; OPEX budget) and an Access tab (roles, credential fields, request fields, assignments), shown when it can be requested or still has assignments.
+- An application's page has an Overview (purpose, used at, hosting, servers, link, vendor and contact; contracts and cost; OPEX budget; integrations) and an Access tab (roles, credential fields, request fields, assignments), shown when it can be requested or still has assignments.
 
 ### Rules and Audit
 

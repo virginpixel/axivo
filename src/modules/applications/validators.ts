@@ -13,6 +13,8 @@ export const applicationSchema = z
     isShared: z.boolean().default(false),
     /** Offered in request forms; off keeps it in the register only. */
     requestable: z.boolean().default(true),
+    /** Shared applications only: the properties it is used at. None means all. */
+    usedAtCompanyIds: z.array(uuidSchema).max(100).default([]),
     /** Approval chain for items requesting this app; falls back to the form's. */
     workflowId: nullableUuid(),
   })
@@ -49,8 +51,6 @@ const optionalChoice = <T extends readonly [string, ...string[]]>(values: T) =>
 
 export const applicationDetailsSchema = z
   .object({
-    /** Shared applications only: the properties it is used at. None means all. */
-    usedAtCompanyIds: z.array(uuidSchema).max(100).default([]),
     hostingType: optionalChoice(HOSTING_TYPES),
     /** Servers it runs on; kept only when it is hosted on our servers. */
     serverIds: z.array(uuidSchema).max(200).default([]),
@@ -98,6 +98,50 @@ export const applicationBudgetLineSchema = z
   .strict();
 
 export type ApplicationDetailsInput = z.infer<typeof applicationDetailsSchema>;
+
+// ---------------------------------------------------------------------------
+// Integrations: what an application talks to, and how
+// ---------------------------------------------------------------------------
+
+export const INTEGRATION_DIRECTIONS = ["SENDS", "RECEIVES", "BOTH"] as const;
+export type IntegrationDirection = (typeof INTEGRATION_DIRECTIONS)[number];
+/** Read from the application whose page it is on. */
+export const DIRECTION_LABELS: Record<IntegrationDirection, string> = {
+  SENDS: "Sends to it",
+  RECEIVES: "Receives from it",
+  BOTH: "Both ways",
+};
+/** The same integration seen from the other application. */
+export function flipDirection(direction: IntegrationDirection): IntegrationDirection {
+  return direction === "SENDS" ? "RECEIVES" : direction === "RECEIVES" ? "SENDS" : "BOTH";
+}
+
+/** Written from the point of view of `applicationId`, the page it is added on. */
+export const integrationSchema = z
+  .object({
+    applicationId: uuidSchema,
+    /** Another application in the register... */
+    targetApplicationId: nullableUuid(),
+    /** ...or something outside it: "Bank SFTP server", "Night audit mailbox". */
+    targetName: optionalText(150),
+    typeId: uuidSchema,
+    direction: z.enum(INTEGRATION_DIRECTIONS),
+    description: optionalText(1000),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!value.targetApplicationId && !value.targetName) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["targetApplicationId"], message: "Pick the application it connects to, or name what it is." });
+    }
+    if (value.targetApplicationId && value.targetName) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["targetName"], message: "Pick an application or name something else, not both." });
+    }
+    if (value.targetApplicationId && value.targetApplicationId === value.applicationId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["targetApplicationId"], message: "An application cannot integrate with itself." });
+    }
+  });
+
+export type IntegrationInput = z.infer<typeof integrationSchema>;
 
 export const applicationRoleSchema = z
   .object({

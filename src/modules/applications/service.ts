@@ -18,6 +18,16 @@ import type {
 
 const MODULE = "applications";
 
+/** A shared application's properties; an application of one company keeps none. */
+async function usedAtCompanies(input: ApplicationInput) {
+  const ids = input.isShared ? [...new Set(input.usedAtCompanyIds)] : [];
+  const companies = await db.company.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, name: true } });
+  if (companies.length !== ids.length) throw new ValidationError(undefined, { usedAtCompanyIds: "Pick properties from the list." });
+  return companies;
+}
+
+const companyNames = (rows: { name: string }[]) => rows.map((r) => r.name).sort().join(", ") || null;
+
 export async function createApplication(context: AuditContext, input: ApplicationInput) {
   const company = await db.company.findFirst({
     where: { id: input.companyId, deletedAt: null, isActive: true },
@@ -35,6 +45,8 @@ export async function createApplication(context: AuditContext, input: Applicatio
       name: "An application with this name already exists in this company.",
     });
   }
+  const usedAt = await usedAtCompanies(input);
+  const { usedAtCompanyIds: _usedAt, ...fields } = input;
   return db.$transaction(async (tx) => {
     // Free the [companyId, name] slot from any soft-deleted application so the
     // name can be re-created (covers rows deleted before name-freeing existed).
@@ -48,8 +60,11 @@ export async function createApplication(context: AuditContext, input: Applicatio
       });
     }
     const application = await tx.application.create({
-      data: { ...input, workflowId: input.workflowId ?? null, createdById: context.actorUserId ?? null },
+      data: { ...fields, workflowId: input.workflowId ?? null, createdById: context.actorUserId ?? null },
     });
+    if (usedAt.length > 0) {
+      await tx.applicationProperty.createMany({ data: usedAt.map((c) => ({ applicationId: application.id, companyId: c.id })) });
+    }
     await recordAudit(
       { ...context, companyId: input.companyId },
       {
@@ -85,11 +100,23 @@ export async function updateApplication(context: AuditContext, id: string, input
       name: "An application with this name already exists in this company.",
     });
   }
+  const usedAt = await usedAtCompanies(input);
+  const before = await db.applicationProperty.findMany({ where: { applicationId: id }, include: { company: { select: { name: true } } } });
+  const { usedAtCompanyIds: _usedAt, ...fields } = input;
   return db.$transaction(async (tx) => {
     const application = await tx.application.update({
       where: { id },
-      data: { ...input, updatedById: context.actorUserId ?? null },
+      data: { ...fields, updatedById: context.actorUserId ?? null },
     });
+    const keep = usedAt.map((c) => c.id);
+    await tx.applicationProperty.deleteMany({ where: { applicationId: id, companyId: { notIn: keep } } });
+    const had = new Set(before.map((p) => p.companyId));
+    const added = keep.filter((companyId) => !had.has(companyId));
+    if (added.length > 0) await tx.applicationProperty.createMany({ data: added.map((companyId) => ({ applicationId: id, companyId })) });
+    const usedAtChange =
+      companyNames(before.map((p) => p.company)) !== companyNames(usedAt)
+        ? [{ field: "usedAt", previousValue: companyNames(before.map((p) => p.company)), newValue: companyNames(usedAt) }]
+        : [];
     await recordAudit(
       { ...context, companyId: input.companyId },
       {
@@ -99,11 +126,14 @@ export async function updateApplication(context: AuditContext, id: string, input
         targetType: "application",
         targetId: id,
         targetLabel: application.name,
-        fieldChanges: diffRecords(
-          existing as unknown as Record<string, unknown>,
-          application as unknown as Record<string, unknown>,
-          ["name", "description", "allowMultipleAssignments", "requiresLicense", "isShared", "requestable"],
-        ),
+        fieldChanges: [
+          ...diffRecords(
+            existing as unknown as Record<string, unknown>,
+            application as unknown as Record<string, unknown>,
+            ["name", "description", "allowMultipleAssignments", "requiresLicense", "isShared", "requestable"],
+          ),
+          ...usedAtChange,
+        ],
       },
       tx,
     );
@@ -409,6 +439,7 @@ export async function deleteApplication(context: AuditContext, id: string) {
     await tx.infraDeviceApplication.deleteMany({ where: { applicationId: id } });
     await tx.contractLink.deleteMany({ where: { entityType: "application", entityId: id } });
     await tx.budgetLine.updateMany({ where: { applicationId: id }, data: { applicationId: null } });
+    await tx.applicationIntegration.deleteMany({ where: { OR: [{ applicationId: id }, { targetApplicationId: id }] } });
     await recordAudit(
       { ...context, companyId: application.companyId },
       {

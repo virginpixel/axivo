@@ -223,7 +223,7 @@ export async function saveUploadSettingsAction(raw: unknown): Promise<ActionResu
 
 // --- Catalogs (Settings → Catalogs): dropdown sources across the platform ---
 
-const CATALOG_KINDS = ["MANUFACTURER", "ASSET_MODEL", "SUPPLIER", "VENDOR", "CONTRACT_CATEGORY"] as const;
+const CATALOG_KINDS = ["MANUFACTURER", "ASSET_MODEL", "SUPPLIER", "VENDOR", "CONTRACT_CATEGORY", "INTEGRATION_TYPE"] as const;
 
 const catalogItemSchema = z
   .object({
@@ -336,6 +336,12 @@ export async function deleteCatalogItemAction(id: string): Promise<ActionResult<
     const { audit } = await requirePermission("settings.manage");
     const item = await db.catalogItem.findFirst({ where: { id, deletedAt: null } });
     if (!item) throw new BusinessRuleError("Catalog entry not found.");
+    if (item.kind === "INTEGRATION_TYPE") {
+      const inUse = await db.applicationIntegration.count({ where: { typeId: item.id, application: { deletedAt: null } } });
+      if (inUse > 0) {
+        throw new BusinessRuleError(`"${item.name}" is used by ${inUse} integration(s). Disable it instead.`);
+      }
+    }
     if (item.kind === "CONTRACT_CATEGORY") {
       const inUse = await db.contract.count({ where: { category: item.name, deletedAt: null } });
       if (inUse > 0) {

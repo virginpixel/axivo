@@ -8,7 +8,9 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { VendorLink } from "@/shared/ui/vendor-link";
 import { cn, formatDate, fullName } from "@/shared/utils";
-import { HOSTING_LABELS, type CostPeriod, type HostingType } from "@/modules/applications/validators";
+import { DIRECTION_LABELS, HOSTING_LABELS, type CostPeriod, type HostingType } from "@/modules/applications/validators";
+import { listIntegrations } from "@/modules/applications/integrations";
+import { SortableTable } from "@/shared/ui/sortable-table";
 import { costLabel, effectiveCost, formatMoney } from "@/modules/applications/register-cost";
 import {
   ApplicationDialog,
@@ -21,7 +23,14 @@ import {
   CredentialFieldToggle,
   AssignmentRowActions,
 } from "../application-dialogs";
-import { ApplicationDetailsDialog, LinkBudgetLineDialog, LinkContractDialog, UnlinkButton } from "../register-dialogs";
+import {
+  ApplicationDetailsDialog,
+  IntegrationDialog,
+  LinkBudgetLineDialog,
+  LinkContractDialog,
+  RemoveIntegrationButton,
+  UnlinkButton,
+} from "../register-dialogs";
 import { RequestFieldsCard } from "@/shared/ui/request-fields-card";
 import { listRequestFields } from "@/modules/request-fields/service";
 
@@ -69,6 +78,24 @@ export default async function ApplicationDetailPage({
   const canManage = user.permissions.has("applications.manage") && (isGlobalAdmin || application.companyId === user.companyId);
 
   const contractLinks = await db.contractLink.findMany({ where: { entityType: "application", entityId: application.id } });
+  const [integrations, integrationTypes, integrationTargets] = await Promise.all([
+    listIntegrations(application.id),
+    canManage
+      ? db.catalogItem.findMany({ where: { kind: "INTEGRATION_TYPE", deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
+      : [],
+    // The same property's applications and shared ones; a shared one may talk to any.
+    canManage
+      ? db.application.findMany({
+          where: {
+            deletedAt: null,
+            id: { not: application.id },
+            ...(application.isShared ? {} : { OR: [{ companyId: application.companyId }, { isShared: true }] }),
+          },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, isShared: true, company: { select: { name: true } } },
+        })
+      : [],
+  ]);
   const [companies, assignments, requestFields, workflows, contracts, vendors, currencies, serverOptions, contractOptions, lineOptions] =
     await Promise.all([
       db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -157,6 +184,7 @@ export default async function ApplicationDetailPage({
                 <ApplicationDialog
                   workflows={workflows}
                   companies={companies}
+                  properties={companies}
                   application={{
                     id: application.id,
                     companyId: application.companyId,
@@ -166,6 +194,7 @@ export default async function ApplicationDetailPage({
                     requiresLicense: application.requiresLicense,
                     isShared: application.isShared,
                     requestable: application.requestable,
+                    usedAtCompanyIds: application.usedAt.map((u) => u.companyId),
                     workflowId: application.workflowId,
                   }}
                 />
@@ -205,8 +234,6 @@ export default async function ApplicationDetailPage({
                 <ApplicationDetailsDialog
                   application={{
                     id: application.id,
-                    isShared: application.isShared,
-                    usedAtCompanyIds: application.usedAt.map((u) => u.companyId),
                     hostingType: application.hostingType as HostingType | null,
                     serverIds: application.infraDevices.map((link) => link.deviceId),
                     loginUrl: application.loginUrl,
@@ -218,7 +245,6 @@ export default async function ApplicationDetailPage({
                     costCurrency: application.costCurrency,
                     costPeriod: application.costPeriod as CostPeriod | null,
                   }}
-                  companies={companies}
                   servers={serverOptions.map((s) => ({
                     id: s.id,
                     name: s.name,
@@ -390,6 +416,74 @@ export default async function ApplicationDetailPage({
               </Card>
             ) : null}
           </div>
+
+          <Card className="lg:col-span-2">
+            <CardHeader className="flex-row items-center justify-between gap-3">
+              <CardTitle>Integrations</CardTitle>
+              {canManage ? (
+                <IntegrationDialog
+                  application={{ id: application.id, name: application.name }}
+                  applications={integrationTargets.map((a) => ({ id: a.id, name: a.name, hint: a.isShared ? "Shared" : a.company.name }))}
+                  types={integrationTypes}
+                />
+              ) : null}
+            </CardHeader>
+            <CardContent>
+              {integrations.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank&apos;s SFTP server.
+                </p>
+              ) : (
+                <SortableTable
+                  pageSize={25}
+                  noun="integration"
+                  initialSort={{ key: "other", dir: "asc" }}
+                  columns={[
+                    { key: "other", label: "Connects to" },
+                    { key: "type", label: "Kind" },
+                    { key: "direction", label: "Direction" },
+                    { key: "description", label: "What goes across" },
+                    ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+                  ]}
+                  rows={integrations.map((integration) => ({
+                    key: integration.id,
+                    cells: {
+                      other: {
+                        sortValue: integration.other.name,
+                        node: integration.other.id ? (
+                          <Link href={`/applications/${integration.other.id}`} className="font-medium hover:underline">{integration.other.name}</Link>
+                        ) : (
+                          <span className="font-medium">{integration.other.name}</span>
+                        ),
+                      },
+                      type: { sortValue: integration.typeName, node: <Badge>{integration.typeName}</Badge> },
+                      direction: { sortValue: integration.direction, node: DIRECTION_LABELS[integration.direction], className: "text-xs" },
+                      description: { sortValue: integration.description, node: integration.description ?? "", className: "max-w-96 text-xs text-muted-foreground" },
+                      actions: {
+                        node: canManage ? (
+                          <div className="flex justify-end">
+                            <IntegrationDialog
+                              application={{ id: application.id, name: application.name }}
+                              applications={integrationTargets.map((a) => ({ id: a.id, name: a.name, hint: a.isShared ? "Shared" : a.company.name }))}
+                              types={integrationTypes}
+                              integration={{
+                                id: integration.id,
+                                other: integration.other,
+                                typeId: integration.typeId,
+                                direction: integration.direction,
+                                description: integration.description,
+                              }}
+                            />
+                            <RemoveIntegrationButton applicationId={application.id} integrationId={integration.id} label={integration.other.name} />
+                          </div>
+                        ) : null,
+                      },
+                    },
+                  }))}
+                />
+              )}
+            </CardContent>
+          </Card>
         </div>
       ) : (
         <AccessTab

@@ -49,6 +49,7 @@ const TABS = [
   { key: "asset-categories", label: "Asset Categories" },
   { key: "locations", label: "Asset Locations" },
   { key: "contract-categories", label: "Contract Categories" },
+  { key: "integration-types", label: "Integration Types" },
   { key: "currencies", label: "Currencies" },
   { key: "device-types", label: "Device Types" },
   { key: "security", label: "Security" },
@@ -103,6 +104,7 @@ export default async function SettingsPage({
           {tab === "asset-categories" ? <AssetCategoriesTab canManage={canManage} /> : null}
           {tab === "locations" ? <LocationsTab canManage={canManage} isGlobalAdmin={user.systemRoleKey === "SYSTEM_ADMINISTRATOR"} companyId={user.companyId} /> : null}
           {tab === "contract-categories" ? <ContractCategoriesTab canManage={canManage} /> : null}
+          {tab === "integration-types" ? <IntegrationTypesTab /> : null}
           {tab === "currencies" ? <CurrenciesTab canManage={canManage} /> : null}
           {tab === "device-types" ? <DeviceTypesTab canManage={canManage} /> : null}
           {tab === "security" ? <SecurityTab canManage={canSecurity} /> : null}
@@ -369,6 +371,23 @@ async function ContractCategoriesTab({ canManage }: { canManage: boolean }) {
       kind="CONTRACT_CATEGORY"
       title="Contract categories"
       description="Selectable when creating contracts."
+      items={items}
+    />
+  );
+}
+
+/** How applications talk to each other: FIAS, OHIP, API, email, SFTP upload... (Doc 08). */
+async function IntegrationTypesTab() {
+  const items = await db.catalogItem.findMany({
+    where: { deletedAt: null, kind: "INTEGRATION_TYPE" },
+    orderBy: { name: "asc" },
+    select: { id: true, kind: true, name: true, parentId: true, isActive: true },
+  });
+  return (
+    <CatalogSection
+      kind="INTEGRATION_TYPE"
+      title="Integration types"
+      description="How one application talks to another. Picked when recording an application's integrations."
       items={items}
     />
   );
