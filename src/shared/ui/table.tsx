@@ -84,7 +84,7 @@ export function EmptyState({
           />
         </svg>
       </div>
-      <h3 className="font-display text-base font-semibold">{title}</h3>
+      <h3 className="text-base font-semibold">{title}</h3>
       {description ? (
         <p className="max-w-sm text-balance text-sm text-muted-foreground">{description}</p>
       ) : null}

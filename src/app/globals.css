@@ -65,11 +65,13 @@
 
   /* Dark theme (toggled via the .dark class on <html>). */
   .dark {
-    --background: 240 8% 8%;
+    /* The page sits a step above the rail (5%), so the rail still reads as
+       the frame it is in light mode; the rail also gets an edge (rail-border). */
+    --background: 240 8% 10%;
     --foreground: 240 20% 96%;
-    --card: 240 8% 11%;
+    --card: 240 8% 13%;
     --card-foreground: 240 20% 96%;
-    --popover: 240 8% 11%;
+    --popover: 240 8% 13%;
     --popover-foreground: 240 20% 96%;
 
     /* Filled: white on it reads at 5.3:1. As text it would be too dark on the
@@ -80,7 +82,7 @@
     --secondary: 240 8% 26%;
     --secondary-foreground: 240 20% 96%;
 
-    --muted: 240 8% 16%;
+    --muted: 240 8% 17%;
     --muted-foreground: 240 6% 64%;
     --accent: 231 30% 22%;
     --accent-foreground: 231 70% 82%;
@@ -94,15 +96,15 @@
     --info: 191 55% 55%;
     --info-foreground: 200 40% 10%;
 
-    --border: 240 6% 22%;
-    --input: 240 6% 26%;
+    --border: 240 6% 23%;
+    --input: 240 6% 27%;
     --ring: 240 55% 66%;
 
     /* Rail goes darker still on a dark ground. */
     --rail: 240 10% 5%;
     --rail-foreground: 240 20% 94%;
     --rail-muted: 240 6% 58%;
-    --rail-border: 240 6% 16%;
+    --rail-border: 240 6% 20%;
     --rail-active: 240 8% 13%;
   }
 
@@ -115,19 +117,17 @@
     text-rendering: optimizeLegibility;
   }
 
-  /* Only the top-level page title carries the Caprasimo display face by default;
-     it ships one display weight, so it renders at 400 (never synthetic-bold).
-     Smaller section headings (h2-h4) stay in the readable interface sans unless
-     a component opts back into font-display (card/dialog titles do). */
+  /* Titles are Figtree too, set bold and a little tighter: page titles (h1)
+     everywhere, the public and approval pages included, and the few large
+     figures and names that opt in with font-display. A weight class on the
+     element (font-semibold) still wins. */
   h1 {
     @apply font-display;
-    font-weight: 400;
-    letter-spacing: -0.015em;
     text-wrap: balance;
   }
-  /* Guard: Caprasimo must never be synthetic-bolded, wherever it is applied. */
   .font-display {
-    font-weight: 400 !important;
+    font-weight: 700;
+    letter-spacing: -0.02em;
   }
 
   /* Digits line up in every table in this application. */

@@ -162,7 +162,7 @@ export function Sidebar({
       </DialogPrimitive.Root>
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col bg-rail text-rail-foreground md:flex">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-rail-border bg-rail text-rail-foreground md:flex">
         <div className="flex h-16 items-center px-5">
           <Link href="/dashboard" className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
             <Wordmark systemName={systemName} />

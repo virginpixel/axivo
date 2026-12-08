@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
-import { Figtree, Caprasimo, IBM_Plex_Mono } from "next/font/google";
+import { Figtree, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
 /*
- * Type roles: Figtree for the interface, Caprasimo (a display serif) for
- * headings, mono for the register (asset tags, request numbers, employee IDs).
+ * Type roles: Figtree for the interface and, in bold, for titles (decided
+ * 8 Dec 2026, replacing the Caprasimo display face, which read as cartoonish
+ * on the public, approval and acknowledgement pages); mono for the register
+ * (asset tags, request numbers, employee IDs).
  * Self-hosted by next/font at build time, so no request ever leaves the
  * deployment.
  */
@@ -12,13 +14,6 @@ const sans = Figtree({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
-  display: "swap",
-});
-
-const display = Caprasimo({
-  subsets: ["latin"],
-  weight: ["400"],
-  variable: "--font-display",
   display: "swap",
 });
 
@@ -48,7 +43,7 @@ export const dynamic = "force-dynamic";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

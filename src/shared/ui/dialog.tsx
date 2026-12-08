@@ -34,7 +34,7 @@ export function DialogContent({
         {...props}
       >
         <div className="mb-5 pr-6">
-          <DialogPrimitive.Title className="font-display text-xl font-normal tracking-tight">
+          <DialogPrimitive.Title className="text-lg font-semibold tracking-tight">
             {title}
           </DialogPrimitive.Title>
           {description ? (

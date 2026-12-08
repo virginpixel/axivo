@@ -85,7 +85,7 @@ export default async function DashboardPage() {
 
       <section className="mb-6 mt-2 rounded-3xl border border-primary/15 bg-accent/50 p-6 sm:p-8">
         <div className="flex items-baseline gap-3">
-          <h2 className="font-display text-2xl font-normal">Waiting on you</h2>
+          <h2 className="font-display text-2xl">Waiting on you</h2>
           <Link href="/requests" className="text-sm font-medium text-link hover:underline">
             Open the queue
           </Link>

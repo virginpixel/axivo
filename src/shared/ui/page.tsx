@@ -44,7 +44,7 @@ export function PageHeader({
             <ArrowLeft className="h-4 w-4" aria-hidden /> Back to {derived.label}
           </Link>
         ) : null}
-        <h1 className="font-display text-4xl font-normal tracking-tight">{title}</h1>
+        <h1 className="font-display text-4xl tracking-tight">{title}</h1>
         {description ? (
           <p className="mt-2 max-w-[72ch] text-base leading-relaxed text-muted-foreground">{description}</p>
         ) : null}
@@ -134,7 +134,7 @@ export function StatCard({
   return (
     <div className="group h-full rounded-2xl border bg-card px-5 py-4 transition-colors hover:border-primary/40">
       <p className="label-caps text-muted-foreground transition-colors group-hover:text-foreground">{label}</p>
-      <p className={cn("mt-2 font-display text-4xl font-normal tabular-nums leading-none", toneClass)}>
+      <p className={cn("mt-2 font-display text-4xl tabular-nums leading-none", toneClass)}>
         {value}
       </p>
       {hint ? <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p> : null}

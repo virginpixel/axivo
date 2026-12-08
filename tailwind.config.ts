@@ -81,10 +81,11 @@ const config: Config = {
         sm: "calc(var(--radius) - 3px)",
       },
       fontFamily: {
-        // Three roles from one superfamily: condensed display, sans interface,
-        // mono register. Loaded and self-hosted in app/layout.tsx.
+        // Figtree for the interface and, bold, for titles ("display" is the
+        // title role, same family); mono for the register. Self-hosted in
+        // app/layout.tsx.
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["var(--font-display)", "var(--font-sans)", "ui-sans-serif", "sans-serif"],
+        display: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],
         mono: ["var(--font-mono)", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       fontSize: {
