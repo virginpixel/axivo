@@ -321,7 +321,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
             {asset.notes ? <p className="mt-3 border-t pt-3 text-sm">{asset.notes}</p> : null}
             {asset.disposal ? (
               <div className="mt-4 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                <p className="font-semibold text-destructive">Disposed {formatDate(asset.disposal.disposalDate)}</p>
+                <p className="font-semibold text-danger">Disposed {formatDate(asset.disposal.disposalDate)}</p>
                 <p className="mt-1">{asset.disposal.method}: {asset.disposal.reason}</p>
               </div>
             ) : null}

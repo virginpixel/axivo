@@ -106,7 +106,7 @@ export function FormRowActions({
           run(() => deleteFormAction(formId), { successMessage: "Form deleted." });
         }}
       >
-        <Trash2 className="h-4 w-4 text-destructive" />
+        <Trash2 className="h-4 w-4 text-danger" />
       </Button>
     </div>
   );

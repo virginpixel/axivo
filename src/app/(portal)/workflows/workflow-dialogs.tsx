@@ -275,7 +275,7 @@ export function WorkflowDialog({
                         disabled={steps.length <= 1}
                         onClick={() => setSteps((current) => current.filter((_, i) => i !== index))}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-4 w-4 text-danger" />
                       </Button>
                     </div>
                   </div>
@@ -330,7 +330,7 @@ export function WorkflowDeleteButton({ id, name }: { id: string; name: string })
   return (
     <>
       <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} title="Delete" onClick={() => setOpen(true)}>
-        <Trash2 className="h-4 w-4 text-destructive" />
+        <Trash2 className="h-4 w-4 text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent

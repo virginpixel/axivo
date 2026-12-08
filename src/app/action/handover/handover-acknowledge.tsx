@@ -69,7 +69,7 @@ export function HandoverAcknowledge({ token, signerName }: { token: string; sign
         />
       </div>
       {error ? (
-        <p className="rounded-md bg-destructive/10 px-4 py-2 text-sm text-destructive">{error}</p>
+        <p className="rounded-md bg-destructive/10 px-4 py-2 text-sm text-danger">{error}</p>
       ) : null}
       <Button className="w-full" size="lg" disabled={!ready} loading={loading} onClick={acknowledge}>
         Acknowledge receipt

@@ -124,7 +124,7 @@ function DecisionButton({
   const toneClasses = {
     success: selected ? "border-success bg-success/10 text-success" : "hover:border-success/60",
     warning: selected ? "border-warning bg-warning/10 text-warning" : "hover:border-warning/60",
-    destructive: selected ? "border-destructive bg-destructive/10 text-destructive" : "hover:border-destructive/60",
+    destructive: selected ? "border-destructive bg-destructive/10 text-danger" : "hover:border-destructive/60",
   }[tone];
   return (
     <button

@@ -226,7 +226,7 @@ export function MultiSelect({
                   type="button"
                   onClick={() => remove(option.value)}
                   aria-label={`Remove ${option.label}`}
-                  className="rounded-full hover:text-destructive"
+                  className="rounded-full hover:text-danger"
                 >
                   <X className="h-3 w-3" aria-hidden />
                 </button>

@@ -119,7 +119,7 @@ export function SetupForm({ timezones }: { timezones: string[] }) {
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-md border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+        <p role="alert" className="rounded-md border border-destructive/25 bg-destructive/10 px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}

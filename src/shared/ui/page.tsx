@@ -128,7 +128,7 @@ export function StatCard({
     default: "text-foreground",
     success: "text-success",
     warning: "text-warning",
-    destructive: "text-destructive",
+    destructive: "text-danger",
     info: "text-info",
   }[tone];
   return (

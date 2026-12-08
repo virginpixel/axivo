@@ -339,11 +339,11 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     return {
                       key: link.id,
                       cells: {
-                        port: { sortValue: port, node: port ?? "?", className: loop ? "font-mono text-xs text-destructive" : "font-mono text-xs" },
+                        port: { sortValue: port, node: port ?? "?", className: loop ? "font-mono text-xs text-danger" : "font-mono text-xs" },
                         other: {
                           sortValue: loop ? "" : other.name,
                           node: loop ? (
-                            <span className="text-xs font-medium text-destructive">Loop back to this device</span>
+                            <span className="text-xs font-medium text-danger">Loop back to this device</span>
                           ) : isGlobalAdmin || other.companyId === user.companyId ? (
                             <Link href={`/infrastructure/devices/${other.id}`} className="font-medium hover:underline">{other.name}</Link>
                           ) : (
@@ -431,7 +431,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                               ) : (
                                 <span className="font-mono">
                                   <span className="text-success">+{config.linesAdded}</span>{" "}
-                                  <span className="text-destructive">-{config.linesRemoved}</span>
+                                  <span className="text-danger">-{config.linesRemoved}</span>
                                 </span>
                               ),
                             },
@@ -611,7 +611,7 @@ function BackupStatusLine({
   if (!checkedAt) {
     return <p className="text-sm text-muted-foreground">Not backed up yet. The nightly backup will try it.</p>;
   }
-  const tone = status === "OK" ? "text-success" : status === "FAILED" ? "text-destructive" : "text-warning";
+  const tone = status === "OK" ? "text-success" : status === "FAILED" ? "text-danger" : "text-warning";
   const word = status === "OK" ? "Saved" : status === "FAILED" ? "Failed" : "Not set up";
   return (
     <div className="text-sm">

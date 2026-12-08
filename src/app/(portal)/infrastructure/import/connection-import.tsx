@@ -193,7 +193,7 @@ export function ConnectionImport() {
           </div>
           {counts.loops > 0 ? (
             <p className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs">
-              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
+              <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger" />
               {counts.loops} cable{counts.loops === 1 ? " goes" : "s go"} from a switch back to itself. They are recorded and shown in red on the map.
             </p>
           ) : null}
@@ -272,7 +272,7 @@ export function ConnectionImport() {
                 <TR key={row.key}>
                   <TD className="font-medium">{row.a.name}</TD>
                   <TD className="font-mono text-xs">{row.portA ?? "?"}</TD>
-                  <TD>{row.loop ? <span className="text-xs font-medium text-destructive">Back to itself</span> : row.b.name}</TD>
+                  <TD>{row.loop ? <span className="text-xs font-medium text-danger">Back to itself</span> : row.b.name}</TD>
                   <TD className="font-mono text-xs">{row.portB ?? "?"}</TD>
                   <TD className="text-xs text-muted-foreground">{row.loop ? "Itself" : row.seenFromBothEnds ? "Both ends" : "One end"}</TD>
                   <TD>

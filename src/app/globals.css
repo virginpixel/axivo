@@ -42,6 +42,8 @@
 
     /* State, each off the accent hue so it reads as meaning, not chrome. */
     --destructive: 4 68% 48%;
+    /* Red as text: the same red, 5.1:1 on white. */
+    --danger: 4 68% 48%;
     --destructive-foreground: 228 40% 98%;
     --success: 154 48% 32%;
     --success-foreground: 228 40% 98%;
@@ -88,6 +90,8 @@
     --accent-foreground: 231 70% 82%;
 
     --destructive: 4 62% 55%;
+    /* Red as text on the dark ground: lighter than the filled red, 5.5:1 on cards. */
+    --danger: 4 72% 70%;
     --destructive-foreground: 240 20% 96%;
     --success: 154 40% 52%;
     --success-foreground: 200 40% 10%;

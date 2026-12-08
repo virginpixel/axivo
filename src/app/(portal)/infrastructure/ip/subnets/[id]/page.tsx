@@ -149,7 +149,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
             />
             {subnet.arpCheckedAt ? (
               <p className="border-t pt-3 text-xs">
-                <span className={cn("font-medium", subnet.arpStatus === "OK" ? "text-success" : subnet.arpStatus === "FAILED" ? "text-destructive" : "text-warning")}>
+                <span className={cn("font-medium", subnet.arpStatus === "OK" ? "text-success" : subnet.arpStatus === "FAILED" ? "text-danger" : "text-warning")}>
                   {subnet.arpStatus === "OK" ? "Read" : subnet.arpStatus === "FAILED" ? "Failed" : "Not read"}
                 </span>
                 <span className="text-muted-foreground"> · {formatDateTime(subnet.arpCheckedAt)}</span>

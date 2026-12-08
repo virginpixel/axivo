@@ -5,6 +5,7 @@ import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ToastProvider } from "@/shared/ui/toast";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
+import { NavigationPendingProvider, PendingArea } from "./navigation-pending";
 
 /**
  * Authenticated portal shell (SDS Doc 03 Ch3/7): persistent left sidebar on
@@ -38,6 +39,7 @@ export default async function PortalLayout({ children }: { children: React.React
 
   return (
     <ToastProvider>
+      <NavigationPendingProvider>
       <div className="flex h-screen overflow-hidden">
         <Sidebar
           permissions={Array.from(user.permissions)}
@@ -61,10 +63,11 @@ export default async function PortalLayout({ children }: { children: React.React
             maintenanceEnabled={maintenance.enabled}
           />
           <main className="flex-1 overflow-y-auto px-5 py-6 md:px-11 md:py-9">
-            <div className="w-full">{children}</div>
+            <PendingArea>{children}</PendingArea>
           </main>
         </div>
       </div>
+      </NavigationPendingProvider>
     </ToastProvider>
   );
 }

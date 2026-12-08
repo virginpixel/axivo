@@ -283,7 +283,7 @@ async function DepartmentsSection({
                 sortValue: department.departmentHeads.length,
                 node:
                   department.departmentHeads.length === 0 ? (
-                    <span className="text-xs text-destructive">None (approvals cannot resolve)</span>
+                    <span className="text-xs text-danger">None (approvals cannot resolve)</span>
                   ) : (
                     department.departmentHeads.map((head) => fullName(head.person)).join(", ")
                   ),

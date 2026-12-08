@@ -61,7 +61,7 @@ export function DocumentDelete({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Delete ${documentName}`} title="Delete document">
-          <Trash2 className="h-4 w-4 text-destructive" />
+          <Trash2 className="h-4 w-4 text-danger" />
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -71,7 +71,7 @@ export function DocumentDelete({
         <div className="space-y-3">
           {warnings.length > 0 ? (
             <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3">
-              <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
+              <p className="flex items-center gap-2 text-sm font-semibold text-danger">
                 <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
                 This document is signed evidence
               </p>
@@ -153,7 +153,7 @@ export function DocumentPurge({
           aria-label={`Permanently delete ${documentName}`}
           title="Delete permanently"
         >
-          <ShieldAlert className="h-4 w-4 text-destructive" />
+          <ShieldAlert className="h-4 w-4 text-danger" />
         </Button>
       </DialogTrigger>
       <DialogContent
@@ -162,7 +162,7 @@ export function DocumentPurge({
       >
         <div className="space-y-3">
           <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm">
-            <p className="flex items-center gap-2 font-semibold text-destructive">
+            <p className="flex items-center gap-2 font-semibold text-danger">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
               The file and its history will be destroyed
             </p>

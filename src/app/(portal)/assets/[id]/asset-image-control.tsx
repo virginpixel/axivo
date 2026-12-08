@@ -40,7 +40,7 @@ export function AssetImageControl({
           variant="ghost" size="icon" loading={loading} aria-label="Remove override" title="Remove override image"
           onClick={() => run(() => removeAssetImageAction(assetId), { successMessage: "Override removed." })}
         >
-          <Trash2 className="h-4 w-4 text-destructive" />
+          <Trash2 className="h-4 w-4 text-danger" />
         </Button>
       ) : null}
       {!hasOverride && hasModelImage ? (

@@ -189,7 +189,7 @@ function SplitEditor({
             + Add a company
           </button>
         ) : <span />}
-        <span className={cn("tabular-nums", complete ? "text-muted-foreground" : "font-medium text-destructive")}>
+        <span className={cn("tabular-nums", complete ? "text-muted-foreground" : "font-medium text-danger")}>
           {Math.round(total * 100) / 100}% of 100%
         </span>
       </div>

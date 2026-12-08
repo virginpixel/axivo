@@ -70,7 +70,7 @@ export function Label({
     >
       {children}
       {required ? (
-        <span className="ml-0.5 text-destructive" aria-hidden>
+        <span className="ml-0.5 text-danger" aria-hidden>
           *
         </span>
       ) : null}
@@ -81,7 +81,7 @@ export function Label({
 export function FieldError({ message }: { message?: string }) {
   if (!message) return null;
   return (
-    <p role="alert" className="mt-1 text-xs text-destructive">
+    <p role="alert" className="mt-1 text-xs text-danger">
       {message}
     </p>
   );

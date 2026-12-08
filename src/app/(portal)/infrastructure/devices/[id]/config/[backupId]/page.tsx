@@ -160,7 +160,7 @@ function DiffView({ diff }: { diff: DiffLine[] }) {
       <p className="border-b px-4 py-2 text-sm">
         <span className="font-medium text-success">{added} added</span>
         <span className="text-muted-foreground"> · </span>
-        <span className="font-medium text-destructive">{removed} removed</span>
+        <span className="font-medium text-danger">{removed} removed</span>
       </p>
       <pre className="max-h-[calc(100dvh-18rem)] min-h-64 overflow-auto py-2 font-mono text-[12px] leading-[1.55]">
         {blocks.map((block, index) =>
@@ -183,7 +183,7 @@ function DiffView({ diff }: { diff: DiffLine[] }) {
                 className={cn(
                   "w-5 shrink-0 select-none text-center",
                   block.line.kind === "added" && "text-success",
-                  block.line.kind === "removed" && "text-destructive",
+                  block.line.kind === "removed" && "text-danger",
                 )}
               >
                 {block.line.kind === "added" ? "+" : block.line.kind === "removed" ? "-" : ""}

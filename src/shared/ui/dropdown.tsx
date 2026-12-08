@@ -72,7 +72,7 @@ export function ActionMenuItem({
       className={cn(
         "flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors",
         tone === "destructive"
-          ? "text-destructive focus:bg-destructive/10 data-[highlighted]:bg-destructive/10"
+          ? "text-danger focus:bg-destructive/10 data-[highlighted]:bg-destructive/10"
           : "focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",
       )}
     >

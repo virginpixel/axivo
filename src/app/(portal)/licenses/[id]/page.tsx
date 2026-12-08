@@ -138,7 +138,7 @@ export default async function LicenseDetailPage({
       />
 
       {availability.over > 0 ? (
-        <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-danger">
           <strong>{availability.over} seat(s) over.</strong> {availability.assigned} assigned against{" "}
           {availability.purchased} currently paid for. This can happen without anybody doing
           anything - a term ends and the seats it covered stop counting. Release seats or record a

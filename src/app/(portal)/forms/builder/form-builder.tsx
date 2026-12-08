@@ -508,7 +508,7 @@ export function FormBuilder({
                     aria-label="Remove field"
                     onClick={() => setFields((current) => current.filter((_, i) => i !== index))}
                   >
-                    <Trash2 className="h-4 w-4 text-destructive" />
+                    <Trash2 className="h-4 w-4 text-danger" />
                   </Button>
                 </div>
               </div>
@@ -576,7 +576,7 @@ function VisibilityRuleEditor({
           </Select>
           of the conditions match:
         </div>
-        <button type="button" className="text-xs text-destructive hover:underline" onClick={() => onChange(null)}>
+        <button type="button" className="text-xs text-danger hover:underline" onClick={() => onChange(null)}>
           Remove rules
         </button>
       </div>
@@ -637,7 +637,7 @@ function VisibilityRuleEditor({
             <button
               type="button"
               aria-label="Remove condition"
-              className="text-muted-foreground hover:text-destructive"
+              className="text-muted-foreground hover:text-danger"
               onClick={() =>
                 onChange(
                   rules.conditions.length === 1

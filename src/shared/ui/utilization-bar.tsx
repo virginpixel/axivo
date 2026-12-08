@@ -31,7 +31,7 @@ export function UtilizationBar({
         <p
           className={cn(
             "mt-1 text-micro font-medium",
-            stranded ? "text-destructive" : "text-muted-foreground",
+            stranded ? "text-danger" : "text-muted-foreground",
           )}
         >
           {stranded ? `${used} assigned · no seats in force` : "No seats purchased"}
@@ -58,7 +58,7 @@ export function UtilizationBar({
   const textClass = {
     primary: "text-muted-foreground",
     warning: "text-warning",
-    destructive: "text-destructive",
+    destructive: "text-danger",
   }[tone];
 
   return (

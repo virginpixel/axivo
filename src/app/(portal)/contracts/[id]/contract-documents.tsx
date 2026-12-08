@@ -71,7 +71,7 @@ export function ContractDocuments({
                         variant="ghost" size="icon" loading={removing} aria-label="Remove PDF" title="Remove"
                         onClick={() => runRemove(() => removeContractPdfAction(contractId, document.id), { successMessage: "Document removed." })}
                       >
-                        <Trash2 className="h-4 w-4 text-destructive" />
+                        <Trash2 className="h-4 w-4 text-danger" />
                       </Button>
                     ) : null}
                   </div>

@@ -29,6 +29,9 @@ const config: Config = {
         // Text in the accent: links and accent icons. A shade of its own, so a
         // link on a dark card and a filled button can both stay readable.
         link: "hsl(var(--link))",
+        // Red as text (errors, required marks, loops, removals). Its own shade
+        // for the same reason as link: filled red buttons need the darker one.
+        danger: "hsl(var(--danger))",
         secondary: {
           DEFAULT: "hsl(var(--secondary))",
           foreground: "hsl(var(--secondary-foreground))",

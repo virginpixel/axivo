@@ -58,7 +58,7 @@ export function CredentialsReveal({
             first login.
           </p>
           {error ? (
-            <p className="mx-auto mt-4 max-w-md rounded-md bg-destructive/10 px-4 py-2 text-sm text-destructive">
+            <p className="mx-auto mt-4 max-w-md rounded-md bg-destructive/10 px-4 py-2 text-sm text-danger">
               {error}
             </p>
           ) : null}

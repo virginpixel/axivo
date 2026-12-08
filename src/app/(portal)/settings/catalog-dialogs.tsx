@@ -217,7 +217,7 @@ export function VendorLogoControl({ vendorId, hasLogo }: { vendorId: string; has
       {hasLogo ? (
         <Button variant="ghost" size="icon" loading={loading} aria-label="Remove logo" title="Remove logo"
           onClick={() => run(() => removeVendorLogoAction(vendorId), { successMessage: "Logo removed." })}>
-          <Trash2 className="h-4 w-4 text-destructive" />
+          <Trash2 className="h-4 w-4 text-danger" />
         </Button>
       ) : null}
     </div>
@@ -345,7 +345,7 @@ export function ModelImageControl({ modelId, hasImage }: { modelId: string; hasI
           variant="ghost" size="icon" loading={loading} aria-label="Remove image" title="Remove image"
           onClick={() => run(() => removeAssetModelImageAction(modelId), { successMessage: "Image removed." })}
         >
-          <Trash2 className="h-4 w-4 text-destructive" />
+          <Trash2 className="h-4 w-4 text-danger" />
         </Button>
       ) : null}
     </div>
@@ -524,7 +524,7 @@ export function FieldSetDialog({
                       Required
                     </label>
                     <Button variant="ghost" size="icon" aria-label="Remove field" onClick={() => setRows((current) => current.filter((_, i) => i !== index))}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 className="h-4 w-4 text-danger" />
                     </Button>
                   </li>
                 ))}

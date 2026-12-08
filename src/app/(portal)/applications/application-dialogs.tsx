@@ -233,7 +233,7 @@ export function ApplicationDeleteButton({ id, name }: { id: string; name: string
   return (
     <>
       <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} title="Delete" onClick={() => setOpen(true)}>
-        <Trash2 className="h-4 w-4 text-destructive" />
+        <Trash2 className="h-4 w-4 text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -356,7 +356,7 @@ export function RoleDeleteButton({ id, name }: { id: string; name: string }) {
         type="button"
         aria-label={`Delete ${name}`}
         title="Delete role"
-        className="text-muted-foreground hover:text-destructive"
+        className="text-muted-foreground hover:text-danger"
         onClick={() => setOpen(true)}
       >
         <Trash2 className="h-3 w-3" />
@@ -635,7 +635,7 @@ export function AssignmentRowActions({ assignmentId, status }: { assignmentId: s
       <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <DialogTrigger asChild>
           <Button variant="ghost" size="icon" aria-label="Remove access" title="Remove access">
-            <Trash2 className="h-4 w-4 text-destructive" />
+            <Trash2 className="h-4 w-4 text-danger" />
           </Button>
         </DialogTrigger>
         <DialogContent title="Remove access" description="History is preserved; the removal reason is recorded.">

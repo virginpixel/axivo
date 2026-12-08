@@ -38,7 +38,7 @@ export function NotificationRowActions({
           variant="ghost" size="icon" loading={loading} aria-label="Cancel notification" title="Cancel"
           onClick={() => run(() => cancelNotificationAction(notificationId), { successMessage: "Notification cancelled." })}
         >
-          <XCircle className="h-4 w-4 text-destructive" />
+          <XCircle className="h-4 w-4 text-danger" />
         </Button>
       ) : null}
     </div>

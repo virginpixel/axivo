@@ -410,7 +410,7 @@ export function ContractRowActions({
               run(() => setContractStatusAction(contract.id, "TERMINATED"), { successMessage: "Contract terminated." })
             }
           >
-            <Ban className="h-4 w-4 text-destructive" />
+            <Ban className="h-4 w-4 text-danger" />
           </Button>
         </>
       ) : null}

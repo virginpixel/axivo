@@ -90,7 +90,7 @@ export function RequestFieldsCard({
                 <div className="min-w-0">
                   <p className="font-medium">
                     {field.label}
-                    {field.isRequired ? <span className="text-destructive"> *</span> : null}
+                    {field.isRequired ? <span className="text-danger"> *</span> : null}
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {typeLabel(field.fieldType)}
@@ -130,7 +130,7 @@ export function RequestFieldsCard({
                         })
                       }
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 className="h-4 w-4 text-danger" />
                     </Button>
                   </span>
                 ) : null}

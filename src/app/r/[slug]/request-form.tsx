@@ -967,7 +967,7 @@ export function PublicRequestForm({
                   <button
                     type="button"
                     onClick={() => setItems((current) => current.filter((_, i) => i !== index))}
-                    className="mt-6 text-muted-foreground hover:text-destructive"
+                    className="mt-6 text-muted-foreground hover:text-danger"
                     aria-label={`Remove item ${index + 1}`}
                   >
                     <Trash2 className="h-4 w-4" />

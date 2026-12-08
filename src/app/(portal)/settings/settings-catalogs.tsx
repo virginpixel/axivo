@@ -192,7 +192,7 @@ export function CatalogSection({
                             run(() => deleteCatalogItemAction(item.id), { successMessage: "Deleted." });
                           }}
                         >
-                          <Trash2 className="h-4 w-4 text-destructive" />
+                          <Trash2 className="h-4 w-4 text-danger" />
                         </Button>
                       </div>
                     </TD>
@@ -362,7 +362,7 @@ function LogoSlot({
         {hasLogo && onRemove ? (
           <Button variant="ghost" size="icon" loading={loading} aria-label="Remove logo" title="Remove"
             onClick={() => run(() => onRemove(), { successMessage: "Logo removed." })}>
-            <Trash2 className="h-4 w-4 text-destructive" />
+            <Trash2 className="h-4 w-4 text-danger" />
           </Button>
         ) : null}
       </div>

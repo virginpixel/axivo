@@ -231,7 +231,7 @@ export function DeletePurchaseButton({
         title="Delete this purchase"
         onClick={() => setOpen(true)}
       >
-        <Trash2 className="h-4 w-4 text-destructive" />
+        <Trash2 className="h-4 w-4 text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -485,7 +485,7 @@ export function LicenseDeleteButton({ id, name }: { id: string; name: string }) 
   return (
     <>
       <Button variant="ghost" size="icon" aria-label={`Delete ${name}`} title="Delete license" onClick={() => setOpen(true)}>
-        <Trash2 className="h-4 w-4 text-destructive" />
+        <Trash2 className="h-4 w-4 text-danger" />
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -529,7 +529,7 @@ export function LicenseAssignmentActions({ assignmentId, status }: { assignmentI
         })
       }
     >
-      <Trash2 className="h-4 w-4 text-destructive" />
+      <Trash2 className="h-4 w-4 text-danger" />
     </Button>
   );
 }

@@ -43,7 +43,7 @@ export function DeleteButton({
           type="button"
           aria-label={`Delete ${entityLabel}`}
           title="Delete"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-destructive transition-colors hover:bg-destructive/10"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-danger transition-colors hover:bg-destructive/10"
           onClick={() => setOpen(true)}
         >
           <Trash2 className="h-4 w-4" />
@@ -51,7 +51,7 @@ export function DeleteButton({
       ) : (
         <button
           type="button"
-          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-input px-4 text-sm font-medium text-destructive transition-colors hover:bg-destructive/10"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full border border-input px-4 text-sm font-medium text-danger transition-colors hover:bg-destructive/10"
           onClick={() => setOpen(true)}
         >
           <Trash2 className="h-4 w-4" /> Delete

@@ -100,7 +100,7 @@ export function ApprovalActionPanel({ stepInstanceId }: { stepInstanceId: string
           <Button
             variant="outline"
             size="sm"
-            className="text-destructive hover:text-destructive"
+            className="text-danger hover:text-danger"
             onClick={() => setMode("REJECTED")}
           >
             <Ban className="h-4 w-4" /> Reject
@@ -322,7 +322,7 @@ export function ImplementationPanel({
                 ) : licenses.length === 0 ? (
                   <>
                     <Label>License to assign</Label>
-                    <p className="text-sm text-destructive">
+                    <p className="text-sm text-danger">
                       This application requires a license but none is linked to it in this company.
                       Link one on the application page before implementing.
                     </p>

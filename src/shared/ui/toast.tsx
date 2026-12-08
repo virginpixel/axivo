@@ -31,7 +31,7 @@ const ICONS: Record<ToastKind, React.ReactNode> = {
   success: <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />,
   info: <Info className="h-4 w-4 text-info" aria-hidden />,
   warning: <AlertTriangle className="h-4 w-4 text-warning" aria-hidden />,
-  error: <XCircle className="h-4 w-4 text-destructive" aria-hidden />,
+  error: <XCircle className="h-4 w-4 text-danger" aria-hidden />,
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {

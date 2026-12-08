@@ -365,7 +365,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                               // design (permission-gated), so no warning there.
                               if (step.status === "ACTIVE" && step.stepType !== "IT_IMPLEMENTATION") {
                                 return (
-                                  <p className="mt-0.5 text-xs text-destructive">
+                                  <p className="mt-0.5 text-xs text-danger">
                                     No approvers resolved for this step.{" "}
                                     <a href="/organization" className="underline">
                                       Assign people to its approval role

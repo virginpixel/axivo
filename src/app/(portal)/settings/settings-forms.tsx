@@ -524,7 +524,7 @@ export function ForceLogoutButton({ sessionId }: { sessionId: string }) {
       title="Force logout"
       onClick={() => run(() => forceLogoutSessionAction(sessionId), { successMessage: "Session revoked." })}
     >
-      <LogOut className="h-4 w-4 text-destructive" />
+      <LogOut className="h-4 w-4 text-danger" />
     </Button>
   );
 }

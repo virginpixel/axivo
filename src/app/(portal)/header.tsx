@@ -157,7 +157,7 @@ export function Header({
               <button
                 type="button"
                 onClick={() => logoutAction()}
-                className="flex w-full cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm font-medium text-destructive outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
+                className="flex w-full cursor-pointer items-center gap-2 rounded px-3 py-2 text-sm font-medium text-danger outline-none transition-colors hover:bg-destructive/10 focus-visible:bg-destructive/10"
               >
                 <LogOut className="h-4 w-4" /> Sign out
               </button>

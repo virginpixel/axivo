@@ -586,7 +586,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                         </TD>
                         <TD>{leaveTypeLabel(checkout.leaveType)}</TD>
                         <TD>
-                          <span className={overdue ? "text-destructive" : undefined}>
+                          <span className={overdue ? "text-danger" : undefined}>
                             {formatDate(checkout.endDate)}
                           </span>
                           {overdue ? <Badge variant="destructive" className="ml-2">Overdue</Badge> : null}

@@ -26,11 +26,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { LinkPendingReporter } from "./navigation-pending";
 
 /** Permission-filtered primary navigation (SDS Doc 03 Ch7). */
 
 interface NavItem {
   href: string;
+  /** The path that makes the item active, when it differs from href. */
+  match?: string;
   label: string;
   icon: React.ReactNode;
   permission: string;
@@ -59,7 +62,9 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/licenses", label: "Licenses", icon: <KeyRound className="h-4 w-4" />, permission: "licenses.view" },
   { href: "/assets", label: "Assets", icon: <Monitor className="h-4 w-4" />, permission: "assets.view" },
   { href: "/contracts", label: "Contracts", icon: <FileSignature className="h-4 w-4" />, permission: "contracts.view" },
-  { href: "/infrastructure", label: "Infrastructure", icon: <Server className="h-4 w-4" />, permission: "infrastructure.view" },
+  // Straight to the first tab: /infrastructure only redirects there, and a
+  // redirect cuts the link's loading skeleton short.
+  { href: "/infrastructure/network", match: "/infrastructure", label: "Infrastructure", icon: <Server className="h-4 w-4" />, permission: "infrastructure.view" },
   { href: "/budgets", label: "Budgets", icon: <Wallet className="h-4 w-4" />, permission: "budgets.view" },
   { href: "/forms", label: "Forms", icon: <FormInput className="h-4 w-4" />, permission: "forms.view" },
   { href: "/workflows", label: "Workflows", icon: <GitBranch className="h-4 w-4" />, permission: "workflows.view" },
@@ -91,7 +96,8 @@ export function Sidebar({
   const nav = (
     <nav aria-label="Primary" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4 scrollbar-thin">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const base = item.match ?? item.href;
+        const active = pathname === base || pathname.startsWith(`${base}/`);
         const heading = sectionFor.get(item.href);
         return (
           <div key={item.href}>
@@ -118,6 +124,7 @@ export function Sidebar({
                 {item.icon}
               </span>
               {item.label}
+              <LinkPendingReporter />
             </Link>
           </div>
         );

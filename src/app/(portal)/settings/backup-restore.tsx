@@ -79,7 +79,7 @@ export function BackupRestore({ canRestore }: { canRestore: boolean }) {
 
         {canRestore ? (
           <div className="space-y-3 rounded-md border border-destructive/30 bg-destructive/5 p-3">
-            <p className="flex items-start gap-2 text-sm font-medium text-destructive">
+            <p className="flex items-start gap-2 text-sm font-medium text-danger">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               Restoring replaces all current data with the backup&apos;s contents. This cannot be
               undone.

@@ -115,7 +115,7 @@ export default async function NotificationsPage({
                   <TD className="max-w-72">
                     <span className="block truncate font-medium">{notification.subject}</span>
                     {notification.lastError ? (
-                      <span className="block truncate text-xs text-destructive">{notification.lastError}</span>
+                      <span className="block truncate text-xs text-danger">{notification.lastError}</span>
                     ) : null}
                   </TD>
                   <TD className="text-xs">{notification.eventType}</TD>

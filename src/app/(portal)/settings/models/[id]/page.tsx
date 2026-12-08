@@ -59,7 +59,7 @@ export default async function AssetModelDetailPage({ params }: { params: Promise
                   <ul className="space-y-1">
                     {model.fieldSet.fields.map((field) => (
                       <li key={field.id} className="flex items-center justify-between">
-                        <span>{field.customField.name}{field.required ? <span className="text-destructive"> *</span> : null}</span>
+                        <span>{field.customField.name}{field.required ? <span className="text-danger"> *</span> : null}</span>
                         <span className="text-xs text-muted-foreground">{CUSTOM_FIELD_FORMAT_LABELS[field.customField.format as CustomFieldFormat]}</span>
                       </li>
                     ))}

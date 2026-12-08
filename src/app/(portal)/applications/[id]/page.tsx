@@ -582,7 +582,7 @@ function AccessTab({
                       <li key={field.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-50"}`}>
                         <div>
                           <p className="font-medium">
-                            {field.fieldName}{field.isRequired ? <span className="text-destructive"> *</span> : null}
+                            {field.fieldName}{field.isRequired ? <span className="text-danger"> *</span> : null}
                           </p>
                           {field.helpText ? <p className="text-xs text-muted-foreground">{field.helpText}</p> : null}
                         </div>

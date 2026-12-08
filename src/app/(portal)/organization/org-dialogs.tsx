@@ -557,7 +557,7 @@ export function RemoveAssignmentButton({ assignmentId }: { assignmentId: string 
         run(() => removeApprovalRoleAssignmentAction(assignmentId), { successMessage: "Assignment removed." })
       }
     >
-      <Trash2 className="h-4 w-4 text-destructive" />
+      <Trash2 className="h-4 w-4 text-danger" />
     </Button>
   );
 }
@@ -648,7 +648,7 @@ export function RemoveHeadButton({ assignmentId }: { assignmentId: string }) {
       title="Remove Department Head"
       onClick={() => run(() => removeDepartmentHeadAction(assignmentId), { successMessage: "Assignment removed." })}
     >
-      <Trash2 className="h-4 w-4 text-destructive" />
+      <Trash2 className="h-4 w-4 text-danger" />
     </Button>
   );
 }

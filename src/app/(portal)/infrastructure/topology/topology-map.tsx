@@ -132,7 +132,7 @@ function DeviceNode({ data }: NodeProps<DeviceNodeType>) {
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold" title={node.name}>{node.name}</span>
         {loops.length > 0 ? (
           <span
-            className="flex shrink-0 items-center gap-0.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive"
+            className="flex shrink-0 items-center gap-0.5 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-danger"
             title={`Loop: ${loops.map((l) => `${portText(l.portA)} and ${portText(l.portB)}`).join(", ")}`}
           >
             <TriangleAlert className="h-3 w-3" aria-hidden /> Loop
@@ -522,10 +522,10 @@ function DevicePanel({
         <ul className="divide-y">
           {rows.map((row) => (
             <li key={row.linkId} className="flex items-baseline gap-2 py-1.5">
-              <span className={cn("w-20 shrink-0 font-mono text-xs", row.loop && "text-destructive")}>{portText(row.port)}</span>
+              <span className={cn("w-20 shrink-0 font-mono text-xs", row.loop && "text-danger")}>{portText(row.port)}</span>
               <span className="min-w-0 flex-1">
                 {row.loop ? (
-                  <span className="text-xs font-medium text-destructive">Loop back to {portText(row.otherPort)}</span>
+                  <span className="text-xs font-medium text-danger">Loop back to {portText(row.otherPort)}</span>
                 ) : row.other ? (
                   <button type="button" onClick={() => onSelect(row.other!.id)} className="block w-full truncate text-left hover:underline" title={row.other.name}>
                     {row.other.name}
@@ -599,7 +599,7 @@ function CableList({ nodes, links, canManage, devices }: Pick<Props, "nodes" | "
               port: { sortValue: link.portA, node: portText(link.portA), className: "font-mono text-xs" },
               other: {
                 sortValue: loop ? "" : b?.name,
-                node: loop ? <span className="text-xs font-medium text-destructive">Loop back to itself</span> : <DeviceName node={b} />,
+                node: loop ? <span className="text-xs font-medium text-danger">Loop back to itself</span> : <DeviceName node={b} />,
               },
               otherPort: { sortValue: link.portB, node: portText(link.portB), className: "font-mono text-xs" },
               recorded: { sortValue: recorded, node: recorded, className: "text-xs text-muted-foreground" },
