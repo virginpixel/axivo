@@ -7,6 +7,8 @@ import { formatDateTime, cn } from "@/shared/utils";
 import { NotFoundError } from "@/shared/errors";
 import { readBackup } from "@/modules/infrastructure/config-backup";
 import type { DiffLine } from "@/modules/infrastructure/config-parse";
+import { DeleteButton } from "@/shared/ui/delete-button";
+import { deleteConfigBackupAction } from "@/modules/infrastructure/actions";
 import { CopyConfigButton } from "../../../../backup-controls";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +45,7 @@ export default async function ConfigVersionPage({
   const { device, backup, previousId, nextId, content, diff } = result;
   const base = `/infrastructure/devices/${device.id}/config`;
   const lines = content.split("\n");
+  const canDelete = context.user.permissions.has("infrastructure.manage");
 
   return (
     <div>
@@ -64,6 +67,17 @@ export default async function ConfigVersionPage({
             >
               <Download className="h-4 w-4" /> Download
             </a>
+            {canDelete ? (
+              <DeleteButton
+                variant="button"
+                action={deleteConfigBackupAction}
+                id={backup.id}
+                entityLabel="this saved copy"
+                message={`The copy saved ${formatDateTime(backup.takenAt)} is deleted for good. This cannot be undone. The copies before and after it stay.`}
+                successMessage="Saved copy deleted."
+                redirectTo={`/infrastructure/devices/${device.id}`}
+              />
+            ) : null}
           </div>
         }
       />

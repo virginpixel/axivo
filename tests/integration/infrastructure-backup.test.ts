@@ -375,6 +375,29 @@ describe("the backup pass", () => {
       '"Old SSH": Login refused for the old one. "Switch SSH": Login refused for the new one.',
     );
   }, 60_000);
+
+  it("deletes a wrong copy and compares the next one with the copy before it", async () => {
+    // A third copy, one more line than the second.
+    const third = [...iosSwitch.config];
+    third.splice(6, 0, " description Second uplink");
+    const collect = async () => ({ family: "ios" as const, prompt: "SW-TEST#", outputs: {}, config: third.join("\n") });
+    await runner.runConfigBackup({ trigger: "MANUAL", deviceIds: [deviceId] }, collect);
+    const before = await db.infraConfigBackup.findMany({ where: { deviceId }, orderBy: { takenAt: "asc" } });
+    expect(before).toHaveLength(3);
+    expect(before[2]).toMatchObject({ linesAdded: 1, linesRemoved: 0 });
+
+    // Delete the middle copy: the newest is now two lines on from the first.
+    await backups.deleteBackup(admin(), before[1]!.id);
+    const after = await db.infraConfigBackup.findMany({ where: { deviceId }, orderBy: { takenAt: "asc" } });
+    expect(after.map((c) => c.id)).toEqual([before[0]!.id, before[2]!.id]);
+    expect(after[1]).toMatchObject({ linesAdded: 2, linesRemoved: 0 });
+    expect(await db.auditEvent.count({ where: { targetId: deviceId, eventType: "config.deleted" } })).toBe(1);
+
+    // Deleting the first copy leaves the next one with nothing to compare.
+    await backups.deleteBackup(admin(), before[0]!.id);
+    expect(await db.infraConfigBackup.findUniqueOrThrow({ where: { id: before[2]!.id } })).toMatchObject({ linesAdded: 0, linesRemoved: 0 });
+    await expect(backups.deleteBackup(admin(), before[0]!.id)).rejects.toThrow(/not found/i);
+  }, 60_000);
 });
 
 describe("reading a subnet's ARP table", () => {

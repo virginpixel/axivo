@@ -471,6 +471,18 @@ export async function setBackupIncludedAction(deviceId: string, included: boolea
   }
 }
 
+export async function deleteConfigBackupAction(backupId: string): Promise<ActionResult<undefined>> {
+  try {
+    const context = await requirePermission("infrastructure.manage");
+    const { deviceId } = await backups.deleteBackup(scopeOf(context), parse(uuidSchema, backupId));
+    revalidateInfrastructure();
+    revalidatePath(`/infrastructure/devices/${deviceId}`);
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
 export async function saveBackupSettingsAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
     // The schedule is one for every company.

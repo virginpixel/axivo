@@ -5,7 +5,7 @@ import { getSetting, setSetting, SETTING_KEYS } from "@/shared/settings/settings
 import { enqueueConfigBackup } from "@/shared/queue/queue";
 import { BusinessRuleError, NotFoundError } from "@/shared/errors";
 import { assertCompanyAccess, companyFilter, type Scope } from "./service";
-import { diffLines, comparable, type DiffLine } from "./config-parse";
+import { diffLines, diffCounts, comparable, type DiffLine } from "./config-parse";
 
 /**
  * Configuration backups, the web side (SDS Doc 24): what the backups page and
@@ -211,4 +211,53 @@ export async function readBackup(scope: Scope, deviceId: string, backupId: strin
     content,
     diff,
   };
+}
+
+/**
+ * Delete one saved copy, for a copy that is wrong (another command's output
+ * saved as the configuration). The copy after it is then compared with the
+ * one before it, so its added/removed counts are worked out again. Recorded in
+ * the device's history; the text itself is gone for good.
+ */
+export async function deleteBackup(scope: Scope, backupId: string) {
+  const backup = await db.infraConfigBackup.findFirst({
+    where: { id: backupId },
+    include: { device: { select: { id: true, name: true, companyId: true } } },
+  });
+  if (!backup) throw new NotFoundError("Saved configuration not found.");
+  assertCompanyAccess(scope, backup.device.companyId);
+  const deviceId = backup.deviceId;
+  await db.$transaction(async (tx) => {
+    const previous = await tx.infraConfigBackup.findFirst({
+      where: { deviceId, takenAt: { lt: backup.takenAt } },
+      orderBy: { takenAt: "desc" },
+    });
+    const next = await tx.infraConfigBackup.findFirst({
+      where: { deviceId, takenAt: { gt: backup.takenAt } },
+      orderBy: { takenAt: "asc" },
+    });
+    await tx.infraConfigBackup.delete({ where: { id: backup.id } });
+    if (next) {
+      const counts = previous
+        ? diffCounts(comparable(decryptSecret(previous.contentCiphertext)), comparable(decryptSecret(next.contentCiphertext)))
+        : { added: 0, removed: 0 };
+      await tx.infraConfigBackup.update({
+        where: { id: next.id },
+        data: { linesAdded: counts.added, linesRemoved: counts.removed },
+      });
+    }
+    await recordAudit(
+      { ...scope.audit, companyId: backup.device.companyId },
+      {
+        module: MODULE,
+        eventType: "config.deleted",
+        action: `Deleted the configuration of "${backup.device.name}" saved ${backup.takenAt.toISOString().slice(0, 16).replace("T", " ")} UTC`,
+        targetType: "infra_device",
+        targetId: backup.device.id,
+        targetLabel: backup.device.name,
+      },
+      tx,
+    );
+  });
+  return { deviceId };
 }
