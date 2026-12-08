@@ -136,6 +136,7 @@ export default async function IpPlanPage({
         <>
           {vlans.length > 0 ? (
             <SortableTable
+          syncUrl
               pageSize={50}
               resetKey={`${q}|${show}|${params.company ?? ""}`}
               noun="VLAN"
@@ -219,6 +220,7 @@ export default async function IpPlanPage({
             <div className="mt-6">
               <h2 className="mb-2 text-sm font-semibold">Subnets without a VLAN</h2>
               <SortableTable
+          syncUrl={"subnets"}
                 pageSize={50}
                 resetKey={`${q}|${show}|${params.company ?? ""}`}
                 noun="subnet"

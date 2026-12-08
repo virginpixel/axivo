@@ -50,7 +50,7 @@ export function CredentialsReveal({
     return (
       <Card>
         <CardContent className="p-8 text-center">
-          <ShieldCheck className="mx-auto h-10 w-10 text-primary" aria-hidden />
+          <ShieldCheck className="mx-auto h-10 w-10 text-link" aria-hidden />
           <h2 className="mt-3 text-lg font-semibold">Acknowledge receipt to view your credentials</h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
             By continuing you confirm receipt of your {applicationName} access. The temporary
@@ -82,7 +82,7 @@ export function CredentialsReveal({
             label="Login URL"
             value={revealed.loginUrl}
             action={
-              <a href={revealed.loginUrl} target="_blank" rel="noreferrer" className="text-xs text-primary underline">
+              <a href={revealed.loginUrl} target="_blank" rel="noreferrer" className="text-xs text-link underline">
                 Open
               </a>
             }

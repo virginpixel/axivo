@@ -6,7 +6,7 @@ import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 import { formatDateTime } from "@/shared/utils";
-import { Input, Select } from "@/shared/ui/input";
+import { QuerySelect } from "@/shared/ui/query-select";
 import { AutoRefresh } from "@/shared/ui/auto-refresh";
 import type { Prisma, RequestStatus } from "@prisma/client";
 
@@ -24,6 +24,15 @@ const REQUEST_STATUSES: RequestStatus[] = [
   "REJECTED",
   "CANCELLED",
 ];
+
+/** "PENDING_APPROVAL" as the status badge writes it: "Pending Approval". */
+function statusLabel(status: string) {
+  return status
+    .toLowerCase()
+    .split("_")
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(" ");
+}
 
 /** Requests administration list (SDS Doc 09 Ch10). */
 export default async function RequestsPage({
@@ -102,57 +111,53 @@ export default async function RequestsPage({
       <AutoRefresh />
       <PageHeader title="Requests" description="All business requests and their workflow progress." />
 
-      <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
+      {/* Each filter applies as soon as it changes, like the other lists. */}
+      <div className="mb-4 flex flex-wrap items-end gap-2">
         <LiveSearch placeholder="Search number, requester, employee" className="w-full sm:w-64" />
-        <input type="hidden" name="q" value={params.q ?? ""} />
-        <Select name="status" defaultValue={params.status ?? ""} className="w-full sm:w-52" aria-label="Filter by status">
-          <option value="">All statuses</option>
-          {REQUEST_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {status.replace(/_/g, " ")}
-            </option>
-          ))}
-        </Select>
+        <QuerySelect
+          param="status"
+          label="Filter by status"
+          className="w-full sm:w-52"
+          // The same words as the status badges in the list.
+          options={[{ value: "", label: "All statuses" }, ...REQUEST_STATUSES.map((status) => ({ value: status, label: statusLabel(status) }))]}
+        />
         {companies.length > 0 ? (
-          <Select name="company" defaultValue={params.company ?? ""} className="w-full sm:w-52" aria-label="Filter by company">
-            <option value="">All companies</option>
-            {companies.map((company) => (
-              <option key={company.id} value={company.id}>
-                {company.name}
-              </option>
-            ))}
-          </Select>
+          <QuerySelect
+            param="company"
+            label="Filter by company"
+            className="w-full sm:w-52"
+            options={[{ value: "", label: "All companies" }, ...companies.map((company) => ({ value: company.id, label: company.name }))]}
+          />
         ) : null}
         {forms.length > 0 ? (
-          <Select name="form" defaultValue={params.form ?? ""} className="w-full sm:w-52" aria-label="Filter by form">
-            <option value="">All forms</option>
-            {forms.map((form) => (
-              <option key={form.id} value={form.id}>
-                {form.name}
-              </option>
-            ))}
-          </Select>
+          <QuerySelect
+            param="form"
+            label="Filter by form"
+            className="w-full sm:w-52"
+            options={[{ value: "", label: "All forms" }, ...forms.map((form) => ({ value: form.id, label: form.name }))]}
+          />
         ) : null}
-        <button type="submit" className="h-9 rounded-full border border-input bg-card px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
-          Filter
-        </button>
-      </form>
+      </div>
 
       {rows.length === 0 ? (
         <EmptyState
           title="No requests found"
-          description="Requests submitted through public forms appear here with their approval progress."
+          description={
+            params.q || params.status || params.company || params.form
+              ? "Nothing matches this search or filter."
+              : "Requests submitted through public forms appear here with their approval progress."
+          }
         />
       ) : (
         <>
-          <Table>
+          {/* Tighter cells than the default, so every column, Status last, fits a 1280 screen. */}
+          <Table className="[&_td]:px-3 [&_th]:px-3">
             <THead>
               <TR>
                 <TH>Request</TH>
                 <TH>Requested for</TH>
                 <TH>Form</TH>
                 <TH>Company</TH>
-                <TH>Items</TH>
                 <TH>Submitted</TH>
                 <TH>Status</TH>
               </TR>
@@ -160,21 +165,26 @@ export default async function RequestsPage({
             <TBody>
               {rows.map((request) => (
                 <TR key={request.id}>
-                  <TD>
+                  <TD className="whitespace-nowrap">
                     <Link href={`/requests/${request.id}`} className="font-medium text-foreground hover:underline">
                       <span className="font-register">{request.requestNumber}</span>
                     </Link>
-                    <p className="text-xs text-muted-foreground">by {request.requesterName}</p>
+                    {/* The item count rides on this line, so the status stays in view at 1280. */}
+                    <p className="max-w-44 truncate text-xs text-muted-foreground" title={`by ${request.requesterName}`}>
+                      by {request.requesterName} · {request.items.length} {request.items.length === 1 ? "item" : "items"}
+                    </p>
                   </TD>
                   <TD>
                     <p>{request.requestedForName}</p>
-                    <p className="text-xs text-muted-foreground">{request.requestedForEmail}</p>
+                    <p className="max-w-48 truncate text-xs text-muted-foreground" title={request.requestedForEmail ?? undefined}>{request.requestedForEmail}</p>
                   </TD>
-                  <TD className="max-w-40 truncate">{request.form.name}</TD>
+                  <TD className="max-w-44">
+                    {/* Two lines at most, and the whole name on hover. */}
+                    <span className="line-clamp-2" title={request.form.name}>{request.form.name}</span>
+                  </TD>
                   <TD>{request.company.name}</TD>
-                  <TD>{request.items.length}</TD>
                   <TD className="whitespace-nowrap text-xs">{formatDateTime(request.submittedAt)}</TD>
-                  <TD>
+                  <TD className="whitespace-nowrap">
                     <StatusBadge status={request.status} />
                   </TD>
                 </TR>

@@ -17,7 +17,7 @@ export function ActionShell({
     <main className="min-h-screen bg-background py-8">
       <div className={`mx-auto w-full px-4 ${wide ? "max-w-4xl" : "max-w-2xl"}`}>
         <div className="mb-6 text-center">
-          <p className="label-caps text-primary">Axivo</p>
+          <p className="label-caps text-link">Axivo</p>
           <h1 className="mt-1.5 text-3xl font-semibold">{title}</h1>
           {subtitle ? <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p> : null}
         </div>

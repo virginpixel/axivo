@@ -168,6 +168,7 @@ export async function DeviceRegister({
         />
       ) : (
         <SortableTable
+          syncUrl
           pageSize={PAGE_SIZE}
           resetKey={JSON.stringify(params)}
           noun="device"
@@ -205,7 +206,7 @@ export async function DeviceRegister({
                         </Link>
                       ) : null}
                       {"services" in device && device.services.length > 0 ? (
-                        <p className="max-w-64 text-xs text-primary">
+                        <p className="max-w-64 text-xs text-link">
                           {device.services.length === 1 ? "Service: " : "Services: "}
                           {device.services.map((service) => (service.ports ? `${service.name} (${service.ports})` : service.name)).join(", ")}
                         </p>

@@ -133,7 +133,7 @@ export function TunnelAccessForm({ status }: { status: TunnelStatus }) {
                     href="https://one.dash.cloudflare.com/"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline"
+                    className="text-link underline"
                   >
                     Zero Trust → Networks → Tunnels
                   </a>
@@ -147,7 +147,7 @@ export function TunnelAccessForm({ status }: { status: TunnelStatus }) {
                     href="https://dash.cloudflare.com/profile/api-tokens"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline"
+                    className="text-link underline"
                   >
                     API token
                   </a>{" "}

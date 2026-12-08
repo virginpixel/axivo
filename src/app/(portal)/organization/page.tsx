@@ -109,7 +109,7 @@ export default async function OrganizationPage({
             className={cn(
               "border-b-2 px-4 py-2 text-sm font-medium",
               tab === entry.key
-                ? "border-primary text-primary"
+                ? "border-primary text-link"
                 : "border-transparent text-muted-foreground hover:text-foreground",
             )}
           >

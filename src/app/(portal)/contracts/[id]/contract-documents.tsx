@@ -61,7 +61,7 @@ export function ContractDocuments({
                 <TD className="text-right">
                   <div className="flex justify-end gap-2">
                     <a href={`/api/documents/${document.id}/download?inline=1`} target="_blank" rel="noreferrer" className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent" aria-label="View PDF" title="View">
-                      <Eye className="h-4 w-4 text-primary" />
+                      <Eye className="h-4 w-4 text-link" />
                     </a>
                     <a href={`/api/documents/${document.id}/download`} className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent" aria-label="Download PDF" title="Download">
                       <Download className="h-4 w-4" />

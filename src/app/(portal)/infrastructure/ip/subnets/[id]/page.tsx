@@ -194,6 +194,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
             <p className="text-sm text-muted-foreground">Nothing recorded in this subnet yet.</p>
           ) : (
             <SortableTable
+          syncUrl
               pageSize={50}
               noun="address"
               initialSort={{ key: "address", dir: "asc" }}

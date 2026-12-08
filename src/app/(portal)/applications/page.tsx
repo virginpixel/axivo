@@ -211,6 +211,9 @@ export default async function ApplicationsPage({
         />
       ) : (
         <SortableTable
+          syncUrl
+          // Tighter cells than the default, so the actions stay in view at 1280.
+          className="[&_td]:px-3 [&_th]:px-3"
           pageSize={25}
           resetKey={JSON.stringify(params)}
           noun="application"
@@ -264,15 +267,15 @@ export default async function ApplicationsPage({
                 },
                 hosting: {
                   sortValue: application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : null,
-                  node: application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : "Not recorded",
-                  className: "text-xs",
+                  node: application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : <Blank />,
+                  className: "whitespace-nowrap text-xs",
                 },
-                vendor: { sortValue: application.vendor?.name, node: application.vendor?.name ?? "None", className: "text-xs" },
-                cost: { sortValue: costSortValue(cost), node: costLabel(cost) ?? "Not recorded", className: "text-xs tabular-nums" },
+                vendor: { sortValue: application.vendor?.name, node: application.vendor?.name ?? <Blank />, className: "text-xs" },
+                cost: { sortValue: costSortValue(cost), node: costLabel(cost) ?? <Blank />, className: "whitespace-nowrap text-xs tabular-nums" },
                 access: {
                   sortValue: application.requestable ? application._count.assignments : -1,
                   node: application.requestable ? (
-                    <span className="text-xs">
+                    <span className="whitespace-nowrap text-xs">
                       {application._count.assignments} assignment{application._count.assignments === 1 ? "" : "s"}
                       <span className="block text-muted-foreground">{application.roles.length} role{application.roles.length === 1 ? "" : "s"}</span>
                     </span>
@@ -384,5 +387,14 @@ export default async function ApplicationsPage({
         />
       </section>
     </div>
+  );
+}
+
+/** Nothing recorded: a quiet dash, so the values that are there stand out. */
+function Blank() {
+  return (
+    <span className="text-muted-foreground" aria-label="Not recorded" title="Not recorded">
+      –
+    </span>
   );
 }

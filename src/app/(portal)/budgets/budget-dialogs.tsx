@@ -185,7 +185,7 @@ function SplitEditor({
       </div>
       <div className="mt-1.5 flex items-center justify-between text-xs">
         {unused.length > 0 ? (
-          <button type="button" className="font-medium text-primary hover:underline" onClick={() => onChange([...value, { companyId: unused[0]!.id, percent: "" }])}>
+          <button type="button" className="font-medium text-link hover:underline" onClick={() => onChange([...value, { companyId: unused[0]!.id, percent: "" }])}>
             + Add a company
           </button>
         ) : <span />}
@@ -415,7 +415,7 @@ export function LineDialog({
                       }}
                       className={cn(
                         "rounded-full border px-3 py-1.5 text-xs",
-                        form.phasing === value ? "border-primary bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-accent",
+                        form.phasing === value ? "border-primary bg-primary/10 font-medium text-link" : "text-muted-foreground hover:bg-accent",
                       )}
                     >
                       {text}

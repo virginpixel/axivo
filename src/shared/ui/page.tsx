@@ -39,7 +39,7 @@ export function PageHeader({
         {derived ? (
           <Link
             href={derived.href}
-            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"
+            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-link"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden /> Back to {derived.label}
           </Link>

@@ -30,6 +30,8 @@
        state, focus. */
     --primary: 231 57% 52%;
     --primary-foreground: 0 0% 100%;
+    /* Accent as text (links, accent icons): the brand indigo itself, 6.3:1 on white. */
+    --link: 231 57% 52%;
     --secondary: 231 14% 28%;
     --secondary-foreground: 228 40% 98%;
 
@@ -70,8 +72,11 @@
     --popover: 240 8% 11%;
     --popover-foreground: 240 20% 96%;
 
-    --primary: 231 57% 60%;
+    /* Filled: white on it reads at 5.3:1. As text it would be too dark on the
+       dark cards, so links take the lighter --link (5.7:1 or better). */
+    --primary: 231 57% 56%;
     --primary-foreground: 0 0% 100%;
+    --link: 231 70% 72%;
     --secondary: 240 8% 26%;
     --secondary-foreground: 240 20% 96%;
 

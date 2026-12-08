@@ -218,7 +218,7 @@ export function Combobox({
                   <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>
                 ) : null}
               </span>
-              {option.value === value ? <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden /> : null}
+              {option.value === value ? <Check className="h-4 w-4 shrink-0 text-link" aria-hidden /> : null}
             </button>
           </li>
         ))
@@ -230,7 +230,7 @@ export function Combobox({
             onClick={() => void create()}
             disabled={creating}
             className={cn(
-              "flex w-full items-center gap-2 rounded px-3 text-left text-sm text-primary hover:bg-accent",
+              "flex w-full items-center gap-2 rounded px-3 text-left text-sm text-link hover:bg-accent",
               isMobile ? "py-3" : "py-2",
             )}
           >
@@ -265,7 +265,7 @@ export function Combobox({
             <div className="flex items-center gap-2 border-b px-3">
               <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
               {searchInput}
-              <DialogPrimitive.Close className="shrink-0 rounded px-2 py-1 text-sm font-medium text-primary">
+              <DialogPrimitive.Close className="shrink-0 rounded px-2 py-1 text-sm font-medium text-link">
                 Done
               </DialogPrimitive.Close>
             </div>

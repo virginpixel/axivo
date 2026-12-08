@@ -546,7 +546,7 @@ function VisibilityRuleEditor({
     return (
       <button
         type="button"
-        className="mt-3 text-xs text-primary underline-offset-2 hover:underline"
+        className="mt-3 text-xs text-link underline-offset-2 hover:underline"
         onClick={() =>
           onChange({
             logic: "AND",
@@ -652,7 +652,7 @@ function VisibilityRuleEditor({
         ))}
         <button
           type="button"
-          className="text-xs text-primary hover:underline"
+          className="text-xs text-link hover:underline"
           onClick={() =>
             onChange({
               ...rules,

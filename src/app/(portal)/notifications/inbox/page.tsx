@@ -49,7 +49,7 @@ export default async function InboxPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(notification.createdAt)}</p>
                 </div>
                 {notification.link ? (
-                  <Link href={notification.link} className="shrink-0 text-sm text-primary hover:underline">
+                  <Link href={notification.link} className="shrink-0 text-sm text-link hover:underline">
                     Open
                   </Link>
                 ) : null}

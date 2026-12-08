@@ -70,7 +70,7 @@ export default async function VendorDetailPage({
                 aria-current={view === key ? "page" : undefined}
                 className={cn(
                   "-mb-px border-b-2 px-4 py-2 text-sm font-medium capitalize",
-                  view === key ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground",
+                  view === key ? "border-primary text-link" : "border-transparent text-muted-foreground hover:text-foreground",
                 )}
               >
                 {key} ({key === "assets" ? assets.length : contracts.length})

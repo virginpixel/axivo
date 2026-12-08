@@ -179,7 +179,7 @@ export function SoftwareUpdateForm({
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="text-primary underline"
+                  className="text-link underline"
                 >
                   reload
                 </button>{" "}
@@ -200,7 +200,7 @@ export function SoftwareUpdateForm({
                       href={status.releaseUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-primary hover:underline"
+                      className="text-link hover:underline"
                     >
                       Release notes
                     </a>

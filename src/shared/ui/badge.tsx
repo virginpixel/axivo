@@ -12,7 +12,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "bg-muted text-muted-foreground",
-        primary: "bg-primary/15 text-primary",
+        primary: "bg-primary/15 text-link",
         success: "bg-success/20 text-success",
         warning: "bg-warning/20 text-warning",
         destructive: "bg-destructive/15 text-destructive",

@@ -46,14 +46,19 @@ export function StatusDonut({
   const total = nonEmpty.reduce((sum, slice) => sum + slice.value, 0);
 
   return (
-    <div className="relative h-56 w-full" role="img" aria-label={ariaLabel}>
+    // A screen reader hears the figures, not only the title.
+    <div
+      className="relative h-56 w-full"
+      role="img"
+      aria-label={`${ariaLabel}: ${nonEmpty.map((slice) => `${slice.value} ${slice.name}`).join(", ")}`}
+    >
       {/* The hole in a donut is free space; the total belongs in it. */}
       <div className="pointer-events-none absolute inset-x-0 top-[38%] -translate-y-1/2 text-center">
         <p className="text-3xl font-bold tabular-nums leading-none tracking-tight">{total}</p>
         {totalLabel ? <p className="label-caps mt-1 text-muted-foreground">{totalLabel}</p> : null}
       </div>
       <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
+        <PieChart accessibilityLayer={false}>
           <Pie
             data={nonEmpty}
             dataKey="value"
@@ -63,6 +68,8 @@ export function StatusDonut({
             paddingAngle={4}
             cornerRadius={10}
             strokeWidth={0}
+            // The wrapper is one labelled image; the ring is not a keyboard stop.
+            rootTabIndex={-1}
           >
             {nonEmpty.map((slice, index) => (
               <Cell key={slice.name} fill={CATEGORICAL[index % CATEGORICAL.length]} />

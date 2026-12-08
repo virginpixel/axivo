@@ -165,7 +165,7 @@ export default async function WorkflowsPage({
                         <span
                           className={`rounded-full border px-3 py-1 text-xs font-medium ${
                             step.stepType === "IT_IMPLEMENTATION"
-                              ? "border-primary/40 bg-primary/10 text-primary"
+                              ? "border-primary/40 bg-primary/10 text-link"
                               : "bg-card"
                           }`}
                         >

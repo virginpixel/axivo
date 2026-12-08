@@ -186,7 +186,7 @@ export function MultiSelect({
               <div className="flex items-center gap-2 border-b px-3">
                 <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                 {searchInput}
-                <DialogPrimitive.Close className="shrink-0 rounded px-2 py-1 text-sm font-medium text-primary">
+                <DialogPrimitive.Close className="shrink-0 rounded px-2 py-1 text-sm font-medium text-link">
                   Done
                 </DialogPrimitive.Close>
               </div>

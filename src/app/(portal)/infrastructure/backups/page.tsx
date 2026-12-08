@@ -132,6 +132,7 @@ export default async function ConfigBackupsPage({ searchParams }: { searchParams
         />
       ) : (
         <SortableTable
+          syncUrl
           pageSize={50}
           resetKey={`${show}|${q}`}
           noun="device"

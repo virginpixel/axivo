@@ -367,7 +367,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                   <TD className="font-medium">{link.document.name}</TD>
                   <TD>{formatDate(link.createdAt)}</TD>
                   <TD className="text-right">
-                    <a href={`/api/documents/${link.document.id}/download`} className="text-primary hover:underline">
+                    <a href={`/api/documents/${link.document.id}/download`} className="text-link hover:underline">
                       Open
                     </a>
                   </TD>

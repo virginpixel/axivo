@@ -81,11 +81,12 @@ export default async function DashboardPage() {
   return (
     <div>
       <AutoRefresh />
+      <h1 className="sr-only">Dashboard</h1>
 
       <section className="mb-6 mt-2 rounded-3xl border border-primary/15 bg-accent/50 p-6 sm:p-8">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl font-normal">Waiting on you</h2>
-          <Link href="/requests" className="text-sm font-medium text-primary hover:underline">
+          <Link href="/requests" className="text-sm font-medium text-link hover:underline">
             Open the queue
           </Link>
         </div>
@@ -93,13 +94,13 @@ export default async function DashboardPage() {
           {queues.map((queue) => (
             <div key={queue.label} className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm">
               <div className="flex items-center gap-3">
-                <span className="font-display text-4xl leading-none text-primary">{queue.count}</span>
+                <span className="font-display text-4xl leading-none text-link">{queue.count}</span>
                 <span className="text-sm font-medium leading-tight">{queue.label}</span>
               </div>
               <p className="min-h-[2.5rem] text-sm text-muted-foreground">{queue.hint}</p>
               <Link
                 href={queue.href}
-                className="self-start rounded-full border border-input px-4 py-1.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent"
+                className="self-start rounded-full border border-input px-4 py-1.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {queue.action}
               </Link>
@@ -165,7 +166,7 @@ export default async function DashboardPage() {
       <Card className="mt-6">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle>Recent requests</CardTitle>
-          <Link href="/requests" className="text-xs font-medium text-primary hover:underline">
+          <Link href="/requests" className="text-xs font-medium text-link hover:underline">
             View all
           </Link>
         </CardHeader>
@@ -189,7 +190,7 @@ export default async function DashboardPage() {
                       {request.requestNumber}
                     </Link>
                     <p className="truncate text-xs text-muted-foreground">
-                      For {request.requestedForName} · {request.items.length} item(s) ·{" "}
+                      For {request.requestedForName} · {request.items.length} {request.items.length === 1 ? "item" : "items"} ·{" "}
                       {formatDateTime(request.submittedAt)}
                     </p>
                   </div>

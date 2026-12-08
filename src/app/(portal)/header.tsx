@@ -70,7 +70,7 @@ export function Header({
           >
             <div className="flex items-center justify-between px-3 py-2">
               <span className="label-caps text-muted-foreground">Notifications</span>
-              <Link href="/notifications/inbox" className="text-xs text-primary hover:underline">
+              <Link href="/notifications/inbox" className="text-xs text-link hover:underline">
                 View all
               </Link>
             </div>

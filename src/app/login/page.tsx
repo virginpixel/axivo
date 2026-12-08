@@ -65,7 +65,7 @@ export default async function LoginPage() {
           </p>
         </div>
 
-        <p className="relative text-micro uppercase tracking-[0.14em] text-rail-muted/70">
+        <p className="relative text-micro uppercase tracking-[0.14em] text-rail-muted">
           Internal system
         </p>
       </section>
@@ -82,7 +82,13 @@ export default async function LoginPage() {
                 className="mb-6 max-h-14 w-auto max-w-[220px] object-contain dark:brightness-0 dark:invert"
               />
             ) : (
-              <span className="mb-6 block h-6 w-[3px] rounded-full bg-primary" aria-hidden />
+              // The product's own mark. On phones the ink panel is hidden, so
+              // this is the only place the name shows before signing in.
+              <span className="mb-6 flex items-center gap-2 lg:hidden">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/axivo-icon.png" alt="" className="h-7 w-auto" />
+                <span className="font-display text-2xl leading-none tracking-tight">{systemName}</span>
+              </span>
             )}
             <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
             <p className="mt-1.5 text-sm text-muted-foreground">

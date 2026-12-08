@@ -209,7 +209,7 @@ export function ContractDialog({
             <FieldError message={fieldErrors.alertEmails} />
             <HelperText>
               Separate addresses with commas. Leave blank to use the default recipients set in{" "}
-              <Link href="/settings?tab=notifications" className="text-primary hover:underline">
+              <Link href="/settings?tab=notifications" className="text-link hover:underline">
                 Settings
               </Link>
               .
@@ -338,7 +338,7 @@ export function ContractRowActions({
           aria-label="View contract"
           title="View contract & documents"
         >
-          <Eye className="h-4 w-4 text-primary" />
+          <Eye className="h-4 w-4 text-link" />
         </Link>
       ) : null}
       <ContractDialog companies={companies} catalogs={catalogs} contract={contract} />

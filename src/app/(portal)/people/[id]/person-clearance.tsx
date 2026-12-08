@@ -160,7 +160,7 @@ export function GenerateHandoverButton({
           <div className="mt-4 flex justify-between gap-2">
             <button
               type="button"
-              className="text-xs text-primary hover:underline"
+              className="text-xs text-link hover:underline"
               onClick={() =>
                 setSelected(selected.length === assets.length ? [] : assets.map((asset) => asset.assignmentId))
               }
@@ -204,7 +204,7 @@ export function GenerateHandoverButton({
                     href={`/api/people/${personId}/handover-preview?assignments=${preview.join(",")}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="text-primary underline"
+                    className="text-link underline"
                   >
                     Open the form in a new tab
                   </a>
@@ -214,7 +214,7 @@ export function GenerateHandoverButton({
                 href={`/api/people/${personId}/handover-preview?assignments=${preview.join(",")}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-block text-xs text-primary hover:underline"
+                className="mt-2 inline-block text-xs text-link hover:underline"
               >
                 Open in a new tab
               </a>

@@ -337,7 +337,7 @@ function AssetChoice({
             onClick={() => set("assetMode", choice.mode)}
             className={
               mode === choice.mode
-                ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs font-medium text-primary"
+                ? "rounded-full border border-primary bg-primary/10 px-3 py-1 text-xs font-medium text-link"
                 : "rounded-full border px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             }
           >

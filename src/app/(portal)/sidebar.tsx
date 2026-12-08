@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -95,7 +96,7 @@ export function Sidebar({
         return (
           <div key={item.href}>
             {heading ? (
-              <p className="px-2.5 pb-1 pt-4 text-micro font-semibold uppercase tracking-[0.11em] text-rail-muted/70">
+              <p className="px-2.5 pb-1 pt-4 text-micro font-semibold uppercase tracking-[0.11em] text-rail-muted">
                 {heading}
               </p>
             ) : null}
@@ -105,6 +106,7 @@ export function Sidebar({
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-foreground/80",
                 // The active item is a solid accent pill; everything else is a
                 // quiet shift in surface and ink.
                 active
@@ -125,40 +127,39 @@ export function Sidebar({
 
   return (
     <>
-      {/* Mobile toggle */}
-      <button
-        type="button"
-        className="fixed left-3 top-3 z-40 rounded-md border border-input bg-card p-2 shadow-pop md:hidden"
-        onClick={() => setMobileOpen(true)}
-        aria-label="Open navigation"
-      >
-        <Menu className="h-5 w-5" />
-      </button>
-
-      {/* Mobile drawer */}
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 md:hidden">
-          <div
-            className="absolute inset-0 bg-rail/70 backdrop-blur-[2px]"
-            onClick={() => setMobileOpen(false)}
-            aria-hidden
-          />
-          <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-rail text-rail-foreground">
+      {/* Phone and zoomed-in navigation. A dialog, so focus moves into it,
+          stays inside while it is open, Escape closes it, and focus returns
+          to the menu button. */}
+      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        <DialogPrimitive.Trigger asChild>
+          <button
+            type="button"
+            className="fixed left-3 top-3 z-40 rounded-md border border-input bg-card p-2 shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+            aria-label="Open navigation"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
+        </DialogPrimitive.Trigger>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-rail/70 backdrop-blur-[2px] md:hidden" />
+          <DialogPrimitive.Content
+            aria-describedby={undefined}
+            className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-rail text-rail-foreground focus:outline-none md:hidden"
+          >
+            <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
             <div className="flex items-center justify-between border-b border-rail-border px-4 py-3.5">
               <Wordmark systemName={systemName} />
-              <button
-                type="button"
-                onClick={() => setMobileOpen(false)}
-                className="rounded-md p-1 text-rail-muted transition-colors hover:bg-rail-active hover:text-rail-foreground"
+              <DialogPrimitive.Close
+                className="rounded-md p-1 text-rail-muted transition-colors hover:bg-rail-active hover:text-rail-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-foreground/80"
                 aria-label="Close navigation"
               >
                 <X className="h-5 w-5" />
-              </button>
+              </DialogPrimitive.Close>
             </div>
             {nav}
-          </aside>
-        </div>
-      ) : null}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 flex-col bg-rail text-rail-foreground md:flex">
@@ -169,7 +170,7 @@ export function Sidebar({
         </div>
         {nav}
         <div className="px-5 py-3.5">
-          <span className="text-micro uppercase tracking-[0.11em] text-rail-muted/60">
+          <span className="text-micro uppercase tracking-[0.11em] text-rail-muted">
             {systemName} {version}
           </span>
         </div>

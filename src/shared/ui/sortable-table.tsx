@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Table, THead, TBody, TR, TH, TD } from "./table";
@@ -12,7 +13,8 @@ import { Button } from "./button";
  * pre-rendered cell nodes plus a primitive `sortValue`; clicking a header
  * toggles ascending/descending sort without a round-trip. With `pageSize`
  * the sorted rows are paged locally, so sorting always covers every row,
- * not only the page on screen.
+ * not only the page on screen. With `syncUrl` the sort and the page live in
+ * the address, so Back, a refresh and a shared link keep them.
  */
 
 export interface SortableColumn {
@@ -55,6 +57,7 @@ export function SortableTable({
   resetKey,
   emptyMessage,
   noun = "record",
+  syncUrl,
 }: {
   columns: SortableColumn[];
   rows: SortableRow[];
@@ -68,11 +71,21 @@ export function SortableTable({
   emptyMessage?: string;
   /** What the count under the table calls a row. */
   noun?: string;
+  /**
+   * Keep the sort and page in the URL: `true` uses ?sort=&dir=&page=, a string
+   * prefixes them (?subnets-sort=) for a second list on the same page. The
+   * page's own filters then reset the page by dropping the parameter.
+   */
+  syncUrl?: boolean | string;
 }) {
-  const [sort, setSort] = useState<Sort | null>(initialSort ?? null);
-  const [page, setPage] = useState(1);
+  const state = useTableState(syncUrl, initialSort ?? null, columns);
+  const { sort, page } = state;
 
-  useEffect(() => setPage(1), [resetKey]);
+  // A list kept in component state goes back to page 1 when its filters change.
+  useEffect(() => {
+    if (!syncUrl) state.setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resetKey]);
 
   const sorted = useMemo(() => {
     if (!sort) return rows;
@@ -85,13 +98,10 @@ export function SortableTable({
   const visible = pageSize ? sorted.slice((current - 1) * pageSize, current * pageSize) : sorted;
 
   function toggle(key: string) {
-    setPage(1);
-    setSort((now) => {
-      if (now?.key !== key) return { key, dir: "asc" };
-      if (now.dir === "asc") return { key, dir: "desc" };
-      return null;
-    });
+    const next: Sort | null = sort?.key !== key ? { key, dir: "asc" } : sort.dir === "asc" ? { key, dir: "desc" } : null;
+    state.setSortAndPage(next, 1);
   }
+  const setPage = (next: number) => state.setPage(next);
 
   return (
     <div>
@@ -112,7 +122,8 @@ export function SortableTable({
                       type="button"
                       onClick={() => toggle(column.key)}
                       className={cn(
-                        "inline-flex items-center gap-1 font-semibold uppercase tracking-[0.07em] hover:text-foreground",
+                        "inline-flex items-center gap-1 rounded font-semibold uppercase tracking-[0.07em] hover:text-foreground",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                         column.align === "right" && "flex-row-reverse",
                         active ? "text-foreground" : "text-muted-foreground",
                       )}
@@ -179,4 +190,64 @@ export function SortableTable({
       ) : null}
     </div>
   );
+}
+
+/** Sort and page, held in component state or in the URL. */
+function useTableState(syncUrl: boolean | string | undefined, initialSort: Sort | null, columns: SortableColumn[]) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [localSort, setLocalSort] = useState<Sort | null>(initialSort);
+  const [localPage, setLocalPage] = useState(1);
+
+  if (!syncUrl) {
+    return {
+      sort: localSort,
+      page: localPage,
+      setPage: setLocalPage,
+      setSortAndPage: (sort: Sort | null, page: number) => {
+        setLocalSort(sort);
+        setLocalPage(page);
+      },
+    };
+  }
+
+  const prefix = typeof syncUrl === "string" ? `${syncUrl}-` : "";
+  const names = { sort: `${prefix}sort`, dir: `${prefix}dir`, page: `${prefix}page` };
+  const key = params.get(names.sort);
+  const known = (k: string) => columns.some((c) => c.key === k && c.sortable !== false);
+  // "none" records that the reader switched sorting off, so the default does not come back.
+  const sort: Sort | null =
+    key === "none" ? null : key && known(key) ? { key, dir: params.get(names.dir) === "desc" ? "desc" : "asc" } : initialSort;
+  const page = Math.max(1, Number(params.get(names.page)) || 1);
+
+  const write = (sortValue: Sort | null | undefined, pageValue: number) => {
+    const next = new URLSearchParams(Array.from(params.entries()));
+    if (sortValue !== undefined) {
+      const isDefault =
+        (sortValue === null && initialSort === null) ||
+        (sortValue !== null && initialSort !== null && sortValue.key === initialSort.key && sortValue.dir === initialSort.dir);
+      if (isDefault) {
+        next.delete(names.sort);
+        next.delete(names.dir);
+      } else if (sortValue === null) {
+        next.set(names.sort, "none");
+        next.delete(names.dir);
+      } else {
+        next.set(names.sort, sortValue.key);
+        next.set(names.dir, sortValue.dir);
+      }
+    }
+    if (pageValue > 1) next.set(names.page, String(pageValue));
+    else next.delete(names.page);
+    const query = next.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  };
+
+  return {
+    sort,
+    page,
+    setPage: (next: number) => write(undefined, next),
+    setSortAndPage: (sortValue: Sort | null, pageValue: number) => write(sortValue, pageValue),
+  };
 }

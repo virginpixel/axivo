@@ -154,7 +154,7 @@ export default async function AuditPage({
                     <span className="block">{event.action}</span>
                     {event.fieldChanges.length > 0 ? (
                       <details className="mt-1">
-                        <summary className="cursor-pointer text-xs text-primary">
+                        <summary className="cursor-pointer text-xs text-link">
                           {event.fieldChanges.length} field change(s)
                         </summary>
                         <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">

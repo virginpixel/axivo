@@ -253,7 +253,7 @@ export default async function BudgetPage({
                 <TD className="max-w-96">
                   <span className="text-sm font-medium">{l.description}</span>
                   {l.application ? (
-                    <Link href={`/applications/${l.application.id}`} className="ml-2 text-xs text-primary hover:underline">{l.application.name}</Link>
+                    <Link href={`/applications/${l.application.id}`} className="ml-2 text-xs text-link hover:underline">{l.application.name}</Link>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
                     {[

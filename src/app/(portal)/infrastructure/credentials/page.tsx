@@ -102,6 +102,7 @@ export default async function CredentialVaultPage({
         />
       ) : (
         <SortableTable
+          syncUrl
           pageSize={PAGE_SIZE}
           resetKey={JSON.stringify(params)}
           noun="credential set"

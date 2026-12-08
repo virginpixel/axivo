@@ -20,7 +20,7 @@ export default async function NotFound() {
           // eslint-disable-next-line @next/next/no-img-element
           <img src="/api/branding/logo" alt="" className="mx-auto mb-4 max-h-16 w-auto dark:brightness-0 dark:invert" />
         ) : null}
-        <p className="text-sm font-semibold uppercase tracking-wide text-primary">
+        <p className="text-sm font-semibold uppercase tracking-wide text-link">
           {branding.systemName ?? "Axivo"}
         </p>
         <h1 className="mt-2 text-3xl font-semibold">This page does not exist</h1>

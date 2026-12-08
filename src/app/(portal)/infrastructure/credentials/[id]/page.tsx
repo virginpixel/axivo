@@ -152,6 +152,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                 <p className="text-sm text-muted-foreground">No device uses this login yet.</p>
               ) : (
                 <SortableTable
+          syncUrl
                   pageSize={25}
                   noun="device"
                   initialSort={{ key: "device", dir: "asc" }}
