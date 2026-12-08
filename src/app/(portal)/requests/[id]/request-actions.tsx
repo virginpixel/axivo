@@ -154,7 +154,7 @@ export function StepAdminControls({
         </DialogTrigger>
         <DialogContent
           title="Transfer approval step"
-          description="Pending approvers are replaced; the new approver receives a fresh secure approval email. Completed decisions remain in the history."
+          description="The new approver gets a new approval email. Past decisions stay in the history."
         >
           <Label htmlFor={`transfer-person-${stepInstanceId}`} required>New approver</Label>
           <Select

@@ -88,7 +88,7 @@ export default async function PeoplePage({
     <div>
       <PageHeader
         title="People"
-        description="Central employee directory referenced by every module."
+        description="The employee directory."
         actions={canManage ? <PersonDialog orgData={orgData} /> : undefined}
       />
 

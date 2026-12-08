@@ -83,9 +83,7 @@ export function IpamImport() {
         <CardHeader>
           <CardTitle>Choose a VLAN plan or an address list</CardTitle>
           <CardDescription>
-            The discovery workbooks work as they are: &ldquo;2 VLANs and IP ranges&rdquo; (its VLAN plan sheet), then &ldquo;3 Live
-            devices&rdquo;. Import the VLAN plan first: an address is only kept when it falls inside a known subnet, which also decides its
-            company.
+            The discovery workbooks work as they are: &ldquo;2 VLANs and IP ranges&rdquo; first, then &ldquo;3 Live devices&rdquo;. An address is only kept if it is inside a known subnet.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

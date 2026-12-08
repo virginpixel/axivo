@@ -109,7 +109,7 @@ export default async function RequestsPage({
   return (
     <div>
       <AutoRefresh />
-      <PageHeader title="Requests" description="All business requests and their workflow progress." />
+      <PageHeader title="Requests" description="All requests and where they are in approval." />
 
       {/* Each filter applies as soon as it changes, like the other lists. */}
       <div className="mb-4 flex flex-wrap items-end gap-2">

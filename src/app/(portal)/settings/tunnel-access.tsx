@@ -67,10 +67,7 @@ export function TunnelAccessForm({ status }: { status: TunnelStatus }) {
           <Globe className="h-4 w-4" /> Remote access
         </CardTitle>
         <CardDescription>
-          Reach Axivo from the internet through a Cloudflare Tunnel so approvers can act from
-          anywhere. When on, the site is served over HTTPS with a trusted certificate (issued via
-          Cloudflare DNS) — no port forwarding, no certificate warnings. When off, Axivo stays on
-          your local network over HTTP.
+          Reach Axivo from the internet through a Cloudflare Tunnel, so approvers can act from anywhere. On: HTTPS with a trusted certificate and no port forwarding. Off: local network only, over HTTP.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -104,8 +101,7 @@ export function TunnelAccessForm({ status }: { status: TunnelStatus }) {
             </p>
             {started ? (
               <p className="text-xs text-muted-foreground">
-                Applying the change on the server — it may take a minute for the certificate to
-                issue and the tunnel to connect.
+                Applying the change. The tunnel may take a minute to connect.
               </p>
             ) : null}
             <Button variant="outline" size="sm" onClick={disable} loading={busy}>

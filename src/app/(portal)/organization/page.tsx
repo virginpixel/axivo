@@ -97,7 +97,7 @@ export default async function OrganizationPage({
     <div>
       <PageHeader
         title="Organization"
-        description="Companies, departments, positions and approval routing. Department Heads are set on each department."
+        description="Companies, departments, positions and who approves what."
       />
 
       <nav className="mb-5 flex flex-wrap gap-1 border-b" aria-label="Organization sections">
@@ -211,10 +211,7 @@ export default async function OrganizationPage({
       {tab === "approval-roles" ? (
         <section aria-label="Approval roles" className="space-y-6">
           <div className="rounded-lg border bg-muted/30 p-4 text-sm text-muted-foreground">
-            <strong className="text-foreground">How approval routing works:</strong> Department Head
-            steps always route to the heads configured on the Requested For employee&apos;s
-            department (Departments tab). The assignments below are only for company-wide roles
-            such as HR, General Manager and IT Implementation.
+            <strong className="text-foreground">How approval routing works:</strong> Department Head steps go to the heads of the employee&apos;s department (Departments tab). The roles below are company-wide, such as HR, General Manager and IT Implementation.
           </div>
           <div className="flex justify-end">{canManageRoles ? <ApprovalRoleDialog /> : null}</div>
           <ApprovalRolesTable canManage={canManageRoles} showInactive={showInactive} />

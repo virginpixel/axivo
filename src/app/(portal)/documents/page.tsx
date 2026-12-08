@@ -83,7 +83,7 @@ export default async function DocumentsPage({
     <div>
       <PageHeader
         title="Documents"
-        description="Generated and uploaded documents with immutable version history and record links."
+        description="Generated and uploaded documents, with their versions."
         actions={
           canManage ? (
             <UploadDocumentDialog

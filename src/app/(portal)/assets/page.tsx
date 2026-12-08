@@ -183,7 +183,7 @@ export default async function AssetsPage({
     <div>
       <PageHeader
         title="Assets"
-        description="Company assets across their full lifecycle. Categories, manufacturers, models and suppliers are managed in Settings."
+        description="Company assets. Categories, models and suppliers are set in Settings."
         actions={
           canManage ? (
             <AssetDialog

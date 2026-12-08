@@ -85,7 +85,7 @@ export default async function WorkflowsPage({
     <div>
       <PageHeader
         title="Workflows"
-        description="Configurable approval chains. Editing an active workflow creates a new version; running instances continue on their original version."
+        description="Approval chains. Requests already under way keep the version they started on."
         actions={canManage ? <WorkflowDialog companies={companies} approvalRoles={approvalRoles} /> : undefined}
       />
 
@@ -200,7 +200,7 @@ export default async function WorkflowsPage({
         {delegations.length === 0 ? (
           <EmptyState
             title="No delegations"
-            description="Delegations let another person approve on behalf of an approver during a configured period."
+            description="Let someone approve for an approver between two dates."
           />
         ) : (
           <Table>

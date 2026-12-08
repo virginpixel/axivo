@@ -121,7 +121,7 @@ export function SmtpSettingsForm({
       <CardHeader>
         <CardTitle>Outgoing email (SMTP)</CardTitle>
         <CardDescription>
-          Used for approvals, credential deliveries and reminders. The password is stored encrypted and never displayed.
+          Used for approvals, credentials and reminders. The password is stored encrypted.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -234,7 +234,7 @@ export function BrandingForm({
     <Card>
       <CardHeader>
         <CardTitle>Branding</CardTitle>
-        <CardDescription>Brand changes propagate across the application, emails and future generated PDFs.</CardDescription>
+        <CardDescription>Applies to the app, emails and new PDFs.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
@@ -332,8 +332,7 @@ export function NotificationSettingsForm({
             <Input id="not-impl" type="number" value={form.reminderImplementationHours} readOnly={readOnly}
               onChange={(e) => setForm({ ...form, reminderImplementationHours: Number(e.target.value) })} />
             <HelperText>
-              Once a request is fully approved, IT has this many hours to fulfil it before the assigned implementer is
-              reminded to complete the work.
+              Hours after approval before the implementer is reminded.
             </HelperText>
           </div>
           <div>
@@ -341,8 +340,7 @@ export function NotificationSettingsForm({
             <Input id="not-ack" type="number" value={form.reminderAckHours} readOnly={readOnly}
               onChange={(e) => setForm({ ...form, reminderAckHours: Number(e.target.value) })} />
             <HelperText>
-              After credentials are delivered, the recipient has this many hours to acknowledge receipt before they are
-              reminded to do so.
+              Hours after delivery before the recipient is reminded to acknowledge.
             </HelperText>
           </div>
           <div>
@@ -431,7 +429,7 @@ export function MaintenanceForm({
       <CardHeader>
         <CardTitle>Maintenance mode</CardTitle>
         <CardDescription>
-          Blocks standard users while System Administrators retain access. Fully audited.
+          Blocks everyone except System Administrators.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

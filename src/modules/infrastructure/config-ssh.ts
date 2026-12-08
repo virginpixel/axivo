@@ -63,6 +63,14 @@ class Shell {
   private listeners = new Set<() => void>();
   /** Where to look for the next pager prompt, so each one is answered once. */
   private pagerFrom = 0;
+  /**
+   * The command just sent, until its echo comes back. A prompt seen before the
+   * echo is a late one left over from the command before (ProCurve prints a
+   * second prompt after `no page`), not the end of this command's output.
+   * Taking it as the end put every later read one command behind, so the
+   * running configuration came back holding `show system`.
+   */
+  private awaitingEcho: string | null = null;
 
   constructor(private stream: ClientChannel, private eol: string) {
     stream.on("data", (chunk: Buffer) => {
@@ -95,12 +103,14 @@ class Shell {
   send(command: string, secret = false) {
     if (!secret && !ALLOWED.test(command)) throw new Error(`Refusing to send "${command}"`);
     this.mark = this.buffer.length;
+    this.awaitingEcho = secret ? null : command;
     this.stream.write(command + this.eol);
   }
 
   /** Raw keystroke for the login prompts and "press any key". */
   type(text: string) {
     this.mark = this.buffer.length;
+    this.awaitingEcho = null;
     this.stream.write(text);
   }
 
@@ -121,7 +131,8 @@ class Shell {
       const check = () => {
         const quiet = Date.now() - this.lastData;
         if (this.closed) return finish();
-        if (done(this.lastLine()) && quiet >= 250) return finish();
+        if (this.awaitingEcho && plain(this.fresh()).includes(this.awaitingEcho)) this.awaitingEcho = null;
+        if (!this.awaitingEcho && done(this.lastLine()) && quiet >= 250) return finish();
         if (quiet >= idleMs || Date.now() - start >= totalMs) return finish();
       };
       const timer = setInterval(check, 100);
@@ -276,6 +287,10 @@ async function session(input: CollectInput, mode: Mode): Promise<CollectResult> 
     shell.send("show running-config");
     const raw = await shell.read(atPrompt, 120_000, 8000);
     if (!atPrompt(lastOf(raw))) throw new CollectError("The configuration did not finish printing in time.");
+    // Never keep another command's output as the configuration.
+    if (!plain(raw).includes("show running-config")) {
+      throw new CollectError("The switch's answers got out of step, so nothing was saved. Try again.");
+    }
     const config = cleanConfig(raw, "show running-config", prompt);
 
     if (!shell.isClosed) shell.send("exit");

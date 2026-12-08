@@ -73,6 +73,13 @@ describe("config backup: the configuration text", () => {
     expect(plain("\x1b[0mabc\x1b[K")).toBe("abc");
   });
 
+  it("reads ProCurve's ESC E line breaks and cursor saves", () => {
+    expect(plain('show running-config\x1bE\r\n; J9773A Configuration Editor\x1bEhostname "SW1"')).toBe(
+      'show running-config\n; J9773A Configuration Editor\nhostname "SW1"',
+    );
+    expect(plain("\x1b7SW1# \x1b8")).toBe("SW1# ");
+  });
+
   it("ignores clocks when deciding whether anything changed", () => {
     const a = "!\n! Last configuration change at 02:00:01 MVT Mon Nov 17 2026 by admin\nhostname SW1\nntp clock-period 36028797\nend";
     const b = "!\n! Last configuration change at 09:15:44 MVT Tue Nov 18 2026 by admin\nhostname SW1\nntp clock-period 36028811\nend";

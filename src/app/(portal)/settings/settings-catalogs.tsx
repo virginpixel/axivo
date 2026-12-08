@@ -213,9 +213,7 @@ export function LogoUploadForm({ hasLogo }: { hasLogo: boolean }) {
       <CardHeader>
         <CardTitle>Brand logo</CardTitle>
         <CardDescription>
-          Shown on the sign-in screen, on the public request portal, and at the top of every email
-          Axivo sends. PNG, JPG, SVG or WEBP up to 2 MB. Generated documents and request forms use
-          their own logos below.
+          Shown on the sign-in screen, the request portal and every email. PNG, JPG, SVG or WEBP up to 2 MB. Documents and forms use their own logos below.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -291,7 +289,7 @@ export function RequestFormLogosForm({ present }: { present: { left: boolean; ce
       <CardHeader>
         <CardTitle>Request form logos</CardTitle>
         <CardDescription>
-          Shown across the top of every public request form (left, center, right). Set once here rather than per form.
+          Shown across the top of every public request form.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -398,7 +396,7 @@ export function TimezoneForm({ current, timezones }: { current: string; timezone
             onChange={setTimezone}
             placeholder="Select timezone…"
           />
-          <HelperText>All timestamps are stored in UTC; this controls display defaults.</HelperText>
+          <HelperText>Times are stored in UTC. This sets how they are shown.</HelperText>
         </div>
         <div className="mt-4 flex justify-start">
           <Button

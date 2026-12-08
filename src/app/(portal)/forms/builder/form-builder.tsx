@@ -290,9 +290,7 @@ export function FormBuilder({
               <span>
                 Allow third-party requests
                 <span className="block text-xs text-muted-foreground">
-                  Adds a &quot;this is for a third party&quot; option to the form, for contractors and
-                  tenants who are not your employees. They name the company they work for instead of
-                  picking a department, and their requests follow the chain chosen below.
+                  For contractors and tenants. They name their company instead of a department, and their requests follow the chain below.
                 </span>
               </span>
             </label>
@@ -311,9 +309,7 @@ export function FormBuilder({
                 ))}
               </Select>
               <HelperText>
-                Used only for third-party requests, in place of the chain above and of any chain set
-                on the application or asset itself. It must not contain a Department Head step: pick
-                one that approves through a company-wide role, such as a Tenant Manager.
+                Used for third-party requests instead of any other chain. It must not have a Department Head step. Use a company-wide role such as Tenant Manager.
               </HelperText>
             </div>
           ) : null}

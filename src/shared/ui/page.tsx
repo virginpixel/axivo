@@ -59,11 +59,14 @@ export function Pagination({
   pageCount,
   total,
   buildHref,
+  scroll = true,
 }: {
   page: number;
   pageCount: number;
   total: number;
   buildHref: (page: number) => string;
+  /** False keeps the scroll position, for a list lower down the page. */
+  scroll?: boolean;
 }) {
   if (pageCount <= 1) {
     return <p className="mt-3 text-xs tabular-nums text-muted-foreground">{total} record(s)</p>;
@@ -74,10 +77,10 @@ export function Pagination({
         Page {page} of {pageCount} · {total} record(s)
       </p>
       <div className="flex gap-1">
-        <PaginationLink href={buildHref(page - 1)} disabled={page <= 1}>
+        <PaginationLink href={buildHref(page - 1)} disabled={page <= 1} scroll={scroll}>
           Previous
         </PaginationLink>
-        <PaginationLink href={buildHref(page + 1)} disabled={page >= pageCount}>
+        <PaginationLink href={buildHref(page + 1)} disabled={page >= pageCount} scroll={scroll}>
           Next
         </PaginationLink>
       </div>
@@ -88,10 +91,12 @@ export function Pagination({
 function PaginationLink({
   href,
   disabled,
+  scroll,
   children,
 }: {
   href: string;
   disabled?: boolean;
+  scroll?: boolean;
   children: React.ReactNode;
 }) {
   if (disabled) {
@@ -104,6 +109,7 @@ function PaginationLink({
   return (
     <Link
       href={href}
+      scroll={scroll}
       className="rounded-full border border-input bg-card px-4 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
     >
       {children}

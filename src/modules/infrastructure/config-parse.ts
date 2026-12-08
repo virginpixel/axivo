@@ -41,9 +41,12 @@ export const IDENTITY_COMMANDS: Record<ConfigFamily, string[]> = {
 
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
 
-/** Strip colour codes, pager leftovers and backspaces; normalise line ends. */
+/** Strip colour codes, cursor moves, pager leftovers and backspaces; normalise line ends. */
 export function plain(text: string): string {
   let out = text.replace(ANSI, "");
+  // HP/Aruba ProCurve also breaks lines with ESC E (next line), sometimes right
+  // before an ordinary line end, and saves and restores the cursor (ESC 7/8).
+  out = out.replace(/\x1bE(?=\r?\n)/g, "").replace(/\x1bE/g, "\n").replace(/\x1b[78=>DMc]/g, "");
   // A pager erases its "--More--" with backspaces; drop each with what it erased.
   while (/[^\x08]\x08/.test(out)) out = out.replace(/[^\x08]\x08/g, "");
   out = out.replace(/\x08/g, "");

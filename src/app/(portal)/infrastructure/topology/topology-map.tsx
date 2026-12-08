@@ -116,9 +116,12 @@ function DeviceNode({ data }: NodeProps<DeviceNodeType>) {
     <div
       style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}
       className={cn(
-        "flex flex-col justify-center rounded-xl border bg-card px-3 text-card-foreground shadow-sm transition-[opacity,border-color,box-shadow] duration-200",
+        "flex flex-col justify-center rounded-xl border-2 bg-card px-3 dark:border text-card-foreground shadow-sm transition-[opacity,border-color,box-shadow] duration-200",
+        // On the light canvas a white card needs a visible edge; in dark mode
+        // the card's own shade already sets it apart.
+        !selected && loops.length === 0 && "border-muted-foreground/45 dark:border-border",
         selected && "border-primary ring-2 ring-primary/30",
-        !selected && "hover:border-success hover:ring-2 hover:ring-success/30",
+        !selected && "hover:border-success hover:ring-2 hover:ring-success/30 dark:hover:border-success",
         !selected && loops.length > 0 && "border-destructive/70",
         !node.accessible && "border-dashed bg-muted/60",
         dim && "opacity-25",

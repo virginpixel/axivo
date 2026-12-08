@@ -132,8 +132,7 @@ export function SoftwareUpdateForm({
       <CardHeader>
         <CardTitle>Software update</CardTitle>
         <CardDescription>
-          Update Axivo in place. Your data is preserved and a database backup is taken automatically
-          before each update.
+          Update Axivo in place. The database is backed up before each update.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

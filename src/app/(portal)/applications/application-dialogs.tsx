@@ -540,7 +540,7 @@ export function AssignmentDialog({
           <Plus className="h-4 w-4" /> New assignment
         </Button>
       </DialogTrigger>
-      <DialogContent title="Assign application access" description="Direct administrative assignment. Requests submitted through forms create assignments automatically at implementation.">
+      <DialogContent title="Assign application access" description="Give access directly. Requests add their own assignments when implemented.">
         <div className="space-y-3">
           <div>
             <Label htmlFor="asg-application" required>Application</Label>

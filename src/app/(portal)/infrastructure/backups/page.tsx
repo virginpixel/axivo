@@ -79,7 +79,7 @@ export default async function ConfigBackupsPage({ searchParams }: { searchParams
       {running ? <AutoRefresh intervalMs={10_000} /> : null}
       <PageHeader
         title="Config backups"
-        description="Each night Axivo logs in to every network device with an SSH login linked, reads its running configuration and keeps a copy whenever it changes. Model, serial number and firmware are updated from what the device reports."
+        description="A nightly copy of each device's running configuration, kept only when something changed."
         actions={
           canManage || canSchedule ? (
             <div className="flex flex-wrap items-center gap-2">

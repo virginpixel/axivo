@@ -72,7 +72,7 @@ export default async function CredentialVaultPage({
     <div>
       <PageHeader
         title="Credential vault"
-        description={`The logins used to manage your network devices and servers. Passwords are stored encrypted and ${canReveal ? "every reveal is recorded in the audit log" : "only shown to people allowed to reveal them"}.`}
+        description={`Logins for network devices and servers, stored encrypted.${canReveal ? " Every reveal is recorded." : ""}`}
         actions={canManage ? <CredentialSetDialog companies={companies} canShare={isGlobalAdmin} /> : undefined}
       />
 

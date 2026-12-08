@@ -87,7 +87,7 @@ export default async function IpPlanPage({
     <div>
       <PageHeader
         title="IP & VLANs"
-        description="Each company's VLANs and subnets, and which subnets overlap. Search an IP address to see which subnet and VLAN it belongs to."
+        description="VLANs and subnets per company. Search an IP to find its subnet."
         actions={
           canManage ? (
             <div className="flex flex-wrap items-center gap-2">

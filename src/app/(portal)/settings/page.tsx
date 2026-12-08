@@ -73,7 +73,7 @@ export default async function SettingsPage({
 
   return (
     <div>
-      <PageHeader title="Settings" description="Platform configuration. Every change is versioned and audited." />
+      <PageHeader title="Settings" description="Every change here is recorded in the audit log." />
       <div className="flex flex-col gap-6 lg:flex-row">
         <nav
           aria-label="Settings sections"
@@ -138,7 +138,7 @@ async function ManufacturersTab({ canManage }: { canManage: boolean }) {
   return (
     <section aria-label="Manufacturers">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Selectable when registering assets. Click a manufacturer to see its assets.</p>
+        <p className="text-sm text-muted-foreground">Click a manufacturer to see its assets.</p>
         {canManage ? <ManufacturerDialog /> : null}
       </div>
       <Table>
@@ -187,7 +187,7 @@ async function ModelsTab({ canManage }: { canManage: boolean }) {
   return (
     <section aria-label="Asset models">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Models carry a fieldset and a default image. Click a model to see its assets.</p>
+        <p className="text-sm text-muted-foreground">Click a model to see its assets.</p>
         {canManage ? <AssetModelDialog manufacturers={manufacturers} fieldSets={fieldSets} /> : null}
       </div>
       <Table>
@@ -235,7 +235,7 @@ async function VendorsTab({ canManage }: { canManage: boolean }) {
   return (
     <section aria-label="Vendors">
       <div className="mb-3 flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">Suppliers of assets and contracts. Click a vendor for details, assets and contracts.</p>
+        <p className="text-sm text-muted-foreground">Suppliers of assets and contracts.</p>
         {canManage ? <VendorDialog /> : null}
       </div>
       <Table>
@@ -294,7 +294,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold">Custom fields</h2>
-            <p className="text-sm text-muted-foreground">Reusable fields (MAC, IMEI, extension) grouped into fieldsets and attached to models.</p>
+            <p className="text-sm text-muted-foreground">Extra fields for assets, such as MAC, IMEI or extension.</p>
           </div>
           {canManage ? <CustomFieldDialog /> : null}
         </div>
@@ -325,7 +325,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
         <div className="mb-3 flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold">Fieldsets</h2>
-            <p className="text-sm text-muted-foreground">Group custom fields, then attach a fieldset to an asset model to collect those fields.</p>
+            <p className="text-sm text-muted-foreground">Groups of custom fields. Attach one to an asset model.</p>
           </div>
           {canManage ? <FieldSetDialog customFields={activeFields} /> : null}
         </div>
@@ -387,7 +387,7 @@ async function IntegrationTypesTab() {
     <CatalogSection
       kind="INTEGRATION_TYPE"
       title="Integration types"
-      description="How one application talks to another. Picked when recording an application's integrations."
+      description="How one application talks to another, such as FIAS or SFTP."
       items={items}
     />
   );
@@ -405,7 +405,7 @@ async function DeviceTypesTab({ canManage }: { canManage: boolean }) {
       <div className="mb-3 flex items-center justify-between">
         <div>
           <h2 className="text-base font-semibold">Device types</h2>
-          <p className="text-sm text-muted-foreground">What a network device or server can be. Each type is listed under one of the two Infrastructure registers.</p>
+          <p className="text-sm text-muted-foreground">Kinds of network devices and servers.</p>
         </div>
         {canManage ? <DeviceTypeDialog /> : null}
       </div>
@@ -586,7 +586,7 @@ async function LocationsTab({
   return (
     <section aria-label="Asset locations">
       <p className="mb-3 text-sm text-muted-foreground">
-        Locations record where assets are placed (offices, floors, warehouses).
+        Where assets are kept, such as offices and stores.
       </p>
       <div className="mb-3 flex justify-end">
         {canManage ? <OrgEntityDialog entity="location" companies={companies} parents={parentOptions} /> : null}

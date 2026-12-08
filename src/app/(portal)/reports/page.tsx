@@ -30,7 +30,7 @@ export default async function ReportsPage({
     const categories = Array.from(new Set(STANDARD_REPORTS.map((report) => report.category)));
     return (
       <div>
-        <PageHeader title="Reports" description="Standard operational and compliance reports using live data." />
+        <PageHeader title="Reports" description="Reports from live data." />
         <div className="space-y-6">
           {categories.map((category) => (
             <section key={category} aria-label={category}>

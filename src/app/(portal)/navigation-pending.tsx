@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
 import { useLinkStatus } from "next/link";
+import { usePathname } from "next/navigation";
 
 /**
  * A skeleton while the console moves to another page from the sidebar.
@@ -10,7 +11,9 @@ import { useLinkStatus } from "next/link";
  * change of the search string (a filter, a sort, a page number) stalled until
  * the next click in this Next.js version. Here each sidebar link reports, via
  * useLinkStatus, that its navigation is under way, and the content area shows
- * the shape of a page until it lands. Filters and sorting are untouched.
+ * the shape of a page until it lands. Links inside pages (a table row, a
+ * record's name) are caught by one click listener instead, so no page has to
+ * wire its own. Filters and sorting are untouched.
  */
 
 type Report = (id: string, pending: boolean) => void;
@@ -23,11 +26,53 @@ export function NavigationPendingProvider({ children }: { children: React.ReactN
   const report = useCallback<Report>((id, pending) => {
     setPendingIds((ids) => (pending ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((x) => x !== id)));
   }, []);
+  const linkPending = useInPageLinkPending();
   return (
     <ReportContext.Provider value={report}>
-      <PendingContext.Provider value={pendingIds.length > 0}>{children}</PendingContext.Provider>
+      <PendingContext.Provider value={pendingIds.length > 0 || linkPending}>{children}</PendingContext.Provider>
     </ReportContext.Provider>
   );
+}
+
+/**
+ * True from a click on an in-app link to another page until that page is
+ * showing. Only clicks Next.js took over count (it cancels the browser's own
+ * navigation), so downloads, new tabs and plain anchors are left alone. A
+ * move that never lands gives up after 15 seconds rather than hiding the page.
+ */
+function useInPageLinkPending(): boolean {
+  const pathname = usePathname();
+  const [target, setTarget] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTarget(null);
+  }, [pathname]);
+
+  useEffect(() => {
+    const onClick = (event: MouseEvent) => {
+      if (!event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const anchor = (event.target as Element | null)?.closest?.("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement) || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+      // The sidebar's links report through useLinkStatus already.
+      if (anchor.closest("nav[aria-label=Primary]")) return;
+      const url = new URL(anchor.href, location.href);
+      if (url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+      // Same page with another query is a filter or a sort: no skeleton.
+      if (url.pathname === location.pathname) return;
+      setTarget(url.pathname);
+    };
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
+  }, []);
+
+  useEffect(() => {
+    if (!target) return;
+    const timer = setTimeout(() => setTarget(null), 15_000);
+    return () => clearTimeout(timer);
+  }, [target]);
+
+  return target !== null;
 }
 
 /** Put inside a <Link>: tells the content area that this link's page is loading. */

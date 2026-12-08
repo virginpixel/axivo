@@ -69,7 +69,7 @@ export default async function FormsPage({
     <div>
       <PageHeader
         title="Forms"
-        description={`Public request forms. Each published form is linked to exactly one workflow. Requesters can browse all published forms at ${baseUrl}/r.`}
+        description={`Public request forms, each with its own workflow. Requesters find them at ${baseUrl}/r.`}
         actions={
           canManage ? (
             <Link href="/forms/builder">

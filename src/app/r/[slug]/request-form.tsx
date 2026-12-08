@@ -462,8 +462,7 @@ export function PublicRequestForm({
             {done.requestNumber}
           </p>
           <p className="mt-4 text-xs text-muted-foreground">
-            Keep this reference number. We will email you once the request has been fully approved
-            or if it is rejected. You will not be emailed at each individual approval step.
+            Keep this reference number. We will email you when the request is approved or rejected.
           </p>
           <p className="mt-5">
             <Link

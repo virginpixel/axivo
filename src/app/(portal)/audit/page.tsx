@@ -84,7 +84,7 @@ export default async function AuditPage({
     <div>
       <PageHeader
         title="Audit & Activity Logs"
-        description="Immutable record of every significant action. Records cannot be edited or deleted."
+        description="Every important action. Entries cannot be edited or deleted."
         actions={
           canExport ? (
             <div className="flex gap-2">

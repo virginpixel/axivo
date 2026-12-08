@@ -20,8 +20,7 @@ export default function PortalError({ error, reset }: { error: Error & { digest?
     <div className="mx-auto max-w-lg py-16">
       <h1 className="font-display text-3xl">This page did not load</h1>
       <p className="mt-3 text-sm text-muted-foreground">
-        Something went wrong on the server while this page was loading. Try again in a moment; if it
-        keeps failing, the server log has the details under the reference below.
+        Something went wrong on the server. Try again. If it keeps failing, the server log has details under the reference below.
       </p>
       {error.digest ? (
         <p className="mt-3 text-xs text-muted-foreground">

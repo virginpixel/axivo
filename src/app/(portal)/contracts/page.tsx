@@ -120,7 +120,7 @@ export default async function ContractsPage({
     <div>
       <PageHeader
         title="Contracts"
-        description="Vendor contracts, subscriptions, warranties and renewals with automatic reminders."
+        description="Vendor contracts, subscriptions and warranties, with renewal reminders."
         actions={
           canManage ? (
             <ContractDialog companies={companies} catalogs={catalogs} />

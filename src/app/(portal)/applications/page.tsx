@@ -34,9 +34,10 @@ export default async function ApplicationsPage({
   const q = params.q?.trim() ?? "";
   // Assignments have their own search box, independent of the applications one.
   const aq = params.aq?.trim() ?? "";
-  // Assignments paginate independently of the application cards above them.
+  // Assignments paginate independently of the applications above them, a few
+  // at a time, so the page stays about applications.
   const assignmentPage = Math.max(1, Number(params.apage) || 1);
-  const assignmentPageSize = 25;
+  const assignmentPageSize = 5;
   const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
   const canManage = user.permissions.has("applications.manage");
   const canAssign = user.permissions.has("applications.assignments.manage");
@@ -167,7 +168,7 @@ export default async function ApplicationsPage({
     <div>
       <PageHeader
         title="Applications"
-        description="The applications each property uses: what for, how they are hosted, who supports them and what they cost. Those that can be requested also hold their access roles and assignments."
+        description="The applications each property uses, how they are hosted and what they cost."
         actions={canManage ? <ApplicationDialog companies={companies} properties={properties} workflows={workflows} /> : undefined}
       />
 
@@ -215,7 +216,9 @@ export default async function ApplicationsPage({
           // Tighter cells than the default, so the actions stay in view at 1280.
           className="[&_td]:px-3 [&_th]:px-3"
           pageSize={25}
-          resetKey={JSON.stringify(params)}
+          // Only the applications' own filters: paging the assignments below
+          // must not send this table back to its first page.
+          resetKey={JSON.stringify({ q, company: params.company, hosting, access: params.access })}
           noun="application"
           initialSort={{ key: "name", dir: "asc" }}
           columns={[
@@ -374,6 +377,7 @@ export default async function ApplicationsPage({
           page={assignmentPage}
           pageCount={Math.max(1, Math.ceil(assignmentTotal / assignmentPageSize))}
           total={assignmentTotal}
+          scroll={false}
           buildHref={(next) => {
             const search = new URLSearchParams();
             if (q) search.set("q", q);

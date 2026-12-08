@@ -126,8 +126,7 @@ export function ConnectionImport() {
         <CardHeader>
           <CardTitle>Choose a neighbour table</CardTitle>
           <CardDescription>
-            One row per cable a switch sees: the switch, its port, the neighbour and the neighbour&rsquo;s port. The Neighbours sheet of the
-            discovery workbook works as it is. Import the devices first; cables are only recorded between devices in the register.
+            One row per cable: switch, port, neighbour and neighbour&rsquo;s port. The Neighbours sheet of the discovery workbook works as it is. Import the devices first.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">

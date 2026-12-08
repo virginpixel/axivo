@@ -72,8 +72,7 @@ export function BackupRestore({ canRestore }: { canRestore: boolean }) {
             <Download className="h-4 w-4" /> Download backup (.axivo)
           </Button>
           <p className="text-xs text-muted-foreground">
-            The backup does not include security keys, so encrypted values (such as the SMTP
-            password) must be re-entered after restoring onto a new installation.
+            The backup has no security keys. On a new installation, enter encrypted values such as the SMTP password again.
           </p>
         </div>
 

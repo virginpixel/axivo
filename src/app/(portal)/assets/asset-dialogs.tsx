@@ -161,9 +161,7 @@ export function CategoryDialog({
               ))}
             </Select>
             <HelperText>
-              Set this so requests for this kind of asset route to their own approvers, even from
-              an all-in-one form. Choose a chain that actually contains the approval steps you
-              expect: a chain with only an implementation step sends requests straight to IT.
+              Requests for this kind of asset go to this chain, even from an all-in-one form. A chain with only an implementation step sends them straight to IT.
             </HelperText>
           </div>
           <label className="flex items-center gap-2 text-sm">
@@ -756,7 +754,7 @@ export function AssetRowActions({
 
       {permissions.canAssign && canAssignNow ? (
         <Dialog open={assignOpen} onOpenChange={setAssignOpen}>
-          <DialogContent title={`Assign ${asset.name}`} description="Assigning does not send anything. Once the equipment is collected, generate the handover form from the holder's profile to get it acknowledged.">
+          <DialogContent title={`Assign ${asset.name}`} description="Nothing is sent. Once the equipment is collected, send the handover form from the holder's profile.">
             {/* Shared equipment usually goes to a whole shift at once, so all of
                 its holders are chosen in one pass rather than a dialog each. */}
             <HolderKindToggle
@@ -780,9 +778,7 @@ export function AssetRowActions({
                   onChange={setDepartmentId}
                 />
                 <HelperText>
-                  The department holds it on its own — no individual may hold it at the same time. Its
-                  head acknowledges the handover from their own profile. A department of another
-                  company may hold it, the same way an employee of another company may.
+                  Only the department holds it, not a person as well. Its head acknowledges the handover. A department of another company can hold it too.
                 </HelperText>
               </>
             ) : asset.isShared ? (
@@ -965,7 +961,7 @@ export function StartClearanceDialog({
       </DialogTrigger>
       <DialogContent
         title="Start asset clearance"
-        description="All assets actively assigned to the employee are identified automatically for verification."
+        description="Lists every asset assigned to the employee, to check off."
       >
         <div className="space-y-3">
           <div>

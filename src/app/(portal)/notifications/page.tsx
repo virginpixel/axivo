@@ -70,7 +70,7 @@ export default async function NotificationsPage({
     <div>
       <PageHeader
         title="Notifications"
-        description="Email delivery queue, history and templates. Delivery history is immutable."
+        description="Emails Axivo sends: the queue, the history and the templates."
         actions={
           canManage && (counts.FAILED ?? 0) > 0 ? <ClearFailedButton /> : undefined
         }

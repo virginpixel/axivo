@@ -106,7 +106,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
     <div>
       <PageHeader
         title="Licenses"
-        description="Software licenses, purchases, renewals and seat availability."
+        description="Software licenses, renewals and free seats."
         actions={
           canManage ? (
             <LicenseDialog companies={companies} applications={applications} contracts={contracts} />

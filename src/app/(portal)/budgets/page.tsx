@@ -23,7 +23,7 @@ export default async function BudgetsPage() {
     <div>
       <PageHeader
         title="Budgets"
-        description="Each year's IT running costs (OPEX) and purchases (CAPEX), in USD. Shared lines are split between companies, and each company's total counts only its share."
+        description="Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Shared lines are split between companies."
         actions={canManage ? <NewBudgetDialog earlier={budgets.map((b) => ({ id: b.id, kind: b.kind, year: b.year }))} /> : undefined}
       />
       {budgets.length === 0 ? (

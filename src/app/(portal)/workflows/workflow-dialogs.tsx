@@ -380,7 +380,7 @@ export function DelegationDialog({
           <Plus className="h-4 w-4" /> New delegation
         </Button>
       </DialogTrigger>
-      <DialogContent title="New delegation" description="The delegate acts on behalf of the approver within the date range. Both users are recorded on every action.">
+      <DialogContent title="New delegation" description="The delegate approves for the approver between these dates. Both names are recorded.">
         <div className="space-y-3">
           <div>
             <Label htmlFor="del-company" required>Company</Label>
