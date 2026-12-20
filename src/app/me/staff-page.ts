@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/shared/auth/session";
 import { loadRuntimeConfig } from "@/shared/settings/runtime";
 
 /**
- * Every /my page signs the visitor in first and comes back to the same page
+ * Every /me page signs the visitor in first and comes back to the same page
  * afterwards, so a link in a ticket email lands where it points (Doc 26).
  */
 export async function staffPageUser(path: string) {

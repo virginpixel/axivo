@@ -34,7 +34,7 @@ function photosFrom(formData: FormData): File[] {
 
 function refresh(ticketId?: string) {
   revalidatePath("/tickets");
-  revalidatePath("/my", "layout");
+  revalidatePath("/me", "layout");
   if (ticketId) revalidatePath(`/tickets/${ticketId}`);
 }
 

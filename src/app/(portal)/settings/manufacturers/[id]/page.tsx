@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { AssetListCard } from "../../asset-list-card";
 
@@ -31,10 +31,8 @@ export default async function ManufacturerDetailPage({ params }: { params: Promi
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=manufacturers" }, { label: "Manufacturers", href: "/settings?tab=manufacturers" }, { label: manufacturer.name }]}
         description={`${manufacturer.models.length} model(s) · ${assets.length} asset(s)`}
       />
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card>
-          <CardHeader><CardTitle>Models</CardTitle></CardHeader>
-          <CardContent>
+      <div className="space-y-8">
+        <Section title="Models">
             {manufacturer.models.length === 0 ? (
               <EmptyState title="No models" description="No models recorded for this manufacturer." />
             ) : (
@@ -50,8 +48,7 @@ export default async function ManufacturerDetailPage({ params }: { params: Promi
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
         <div className="lg:col-span-2">
           <AssetListCard
             title="Assets"

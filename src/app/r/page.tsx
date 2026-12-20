@@ -2,7 +2,7 @@ import Link from "next/link";
 import { db } from "@/shared/db";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ChevronRight, ArrowLeft, Building2 } from "lucide-react";
-import { staffPageUser } from "@/app/my/staff-page";
+import { staffPageUser } from "@/app/me/staff-page";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Submit a request" };

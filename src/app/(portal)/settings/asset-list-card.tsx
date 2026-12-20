@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 
@@ -16,9 +16,7 @@ export interface AssetListRow {
 /** Reusable card that lists assets for a catalog drill-down (manufacturer/model/vendor/category/location). */
 export function AssetListCard({ title, assets }: { title: string; assets: AssetListRow[] }) {
   return (
-    <Card>
-      <CardHeader><CardTitle>{title} ({assets.length})</CardTitle></CardHeader>
-      <CardContent>
+    <Section title={<>{title} ({assets.length})</>}>
         {assets.length === 0 ? (
           <EmptyState title="No assets" description="No assets are recorded for this entry yet." />
         ) : (
@@ -41,7 +39,6 @@ export function AssetListCard({ title, assets }: { title: string; assets: AssetL
             </TBody>
           </Table>
         )}
-      </CardContent>
-    </Card>
+    </Section>
   );
 }

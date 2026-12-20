@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
 import { formatDate, formatDateTime, formatDateTimeWithZone, fullName } from "@/shared/utils";
@@ -362,7 +362,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         }
         actions={
           canManage || canManageAssets ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
               {canManageAssets ? (
                 <GenerateHandoverButton personId={person.id} assets={assignedAssets} />
               ) : null}
@@ -440,7 +440,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader><CardTitle>Portal account</CardTitle></CardHeader>
           <CardContent>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b pb-4 text-sm">
               <div>
                 <p className="font-medium">Ticket access</p>
                 <p className="text-xs text-muted-foreground">
@@ -459,7 +459,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               )}
             </div>
             {person.systemUser ? (
-              <div className="flex flex-col gap-4 text-sm sm:flex-row sm:items-start sm:justify-between">
+              <div className="flex flex-col gap-4 text-sm xl:flex-row xl:items-start xl:justify-between">
                 <dl className="space-y-2">
                   <ProfileRow
                     label="Username"
@@ -517,15 +517,13 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Application access</CardTitle>
-            {canManageAppAssignments ? (
+      <div className="mt-8 space-y-8">
+        <Section
+          title="Application access"
+          actions={canManageAppAssignments ? (
               <AddApplicationAccessDialog personId={person.id} applications={assignableApplications} />
             ) : null}
-          </CardHeader>
-          <CardContent>
+        >
             {person.applicationAssignments.length === 0 ? (
               <p className="text-sm text-muted-foreground">No application assignments.</p>
             ) : (
@@ -593,13 +591,11 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
 
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Assets</CardTitle>
-            {canManageAssets ? (
+        <Section
+          title="Assets"
+          actions={canManageAssets ? (
               <AddAssetAssignmentDialog
                 personId={person.id}
                 assets={availableAssets.map((asset) => ({
@@ -608,20 +604,16 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 }))}
               />
             ) : null}
-          </CardHeader>
-          <CardContent>
+        >
             <PersonAssets
               current={currentAssetRows}
               history={returnedAssetRows}
               canManage={canManageAssets}
             />
-          </CardContent>
-        </Card>
+        </Section>
 
         {openCheckouts.length > 0 ? (
-          <Card>
-            <CardHeader><CardTitle>Off site on leave</CardTitle></CardHeader>
-            <CardContent>
+          <Section title="Off site on leave">
               <Table>
                 <THead>
                   <TR><TH>Asset</TH><TH>Leave</TH><TH>Until</TH>{canManageAssets ? <TH /> : null}</TR>
@@ -653,18 +645,15 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   })}
                 </TBody>
               </Table>
-            </CardContent>
-          </Card>
+          </Section>
         ) : null}
 
-        <Card>
-          <CardHeader className="flex-row items-center justify-between space-y-0">
-            <CardTitle>Licenses</CardTitle>
-            {canManageLicenseAssignments ? (
+        <Section
+          title="Licenses"
+          actions={canManageLicenseAssignments ? (
               <AddLicenseAssignmentDialog personId={person.id} licenses={licenseOptions} />
             ) : null}
-          </CardHeader>
-          <CardContent>
+        >
             {person.licenseAssignments.length === 0 ? (
               <p className="text-sm text-muted-foreground">No license assignments.</p>
             ) : (
@@ -697,12 +686,9 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
 
-        <Card>
-          <CardHeader><CardTitle>Credential deliveries</CardTitle></CardHeader>
-          <CardContent>
+        <Section title="Credential deliveries">
             {person.credentialDeliveries.length === 0 ? (
               <p className="text-sm text-muted-foreground">No credential deliveries.</p>
             ) : (
@@ -732,12 +718,9 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
 
-        <Card className="lg:col-span-2">
-          <CardHeader><CardTitle>Documents</CardTitle></CardHeader>
-          <CardContent>
+        <Section title="Documents">
             {personDocuments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 No documents yet. Handover and clearance forms generated for this employee appear here.
@@ -827,8 +810,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
       </div>
     </div>
   );
@@ -836,9 +818,9 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
 
 function ProfileRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5">{value}</dd>
+      <dd className="mt-0.5 break-words">{value}</dd>
     </div>
   );
 }

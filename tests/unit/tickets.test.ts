@@ -4,7 +4,7 @@ import { formatDuration } from "@/modules/tickets/labels";
 
 describe("sign-in redirects", () => {
   it("only follows same-site paths", () => {
-    expect(safeNextPath("/my/tickets/abc")).toBe("/my/tickets/abc");
+    expect(safeNextPath("/me/tickets/abc")).toBe("/me/tickets/abc");
     expect(safeNextPath("//evil.example")).toBeNull();
     expect(safeNextPath("/\\evil.example")).toBeNull();
     expect(safeNextPath("https://evil.example")).toBeNull();
@@ -14,7 +14,7 @@ describe("sign-in redirects", () => {
   });
 
   it("sends Staff to their own page and IT to the console", () => {
-    expect(landingPath("STAFF")).toBe("/my");
+    expect(landingPath("STAFF")).toBe("/me");
     expect(landingPath("IT_SUPPORT")).toBe("/dashboard");
   });
 });

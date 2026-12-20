@@ -250,7 +250,7 @@ const NOTICE_INCLUDE = {
 } as const;
 
 async function ticketLink(ticketId: string, forIt: boolean): Promise<string> {
-  return `${await publicBaseUrl()}${forIt ? "/tickets" : "/my/tickets"}/${ticketId}`;
+  return `${await publicBaseUrl()}${forIt ? "/tickets" : "/me/tickets"}/${ticketId}`;
 }
 
 /**

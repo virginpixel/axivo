@@ -6,7 +6,7 @@ import { getPublicForm } from "@/modules/forms/service";
 import { PublicRequestForm, type PublicField as PublicRequestField } from "./request-form";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { ToastProvider } from "@/shared/ui/toast";
-import { staffPageUser } from "@/app/my/staff-page";
+import { staffPageUser } from "@/app/me/staff-page";
 
 export const dynamic = "force-dynamic";
 

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { VendorLink } from "@/shared/ui/vendor-link";
@@ -417,18 +417,17 @@ export default async function ApplicationDetailPage({
             ) : null}
           </div>
 
-          <Card className="lg:col-span-2">
-            <CardHeader className="flex-row items-center justify-between gap-3">
-              <CardTitle>Integrations</CardTitle>
-              {canManage ? (
+          <Section
+            title="Integrations"
+            className="lg:col-span-2"
+            actions={canManage ? (
                 <IntegrationDialog
                   application={{ id: application.id, name: application.name }}
                   applications={integrationTargets.map((a) => ({ id: a.id, name: a.name, hint: a.isShared ? "Shared" : a.company.name }))}
                   types={integrationTypes}
                 />
               ) : null}
-            </CardHeader>
-            <CardContent>
+          >
               {integrations.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank&apos;s SFTP server.
@@ -482,8 +481,7 @@ export default async function ApplicationDetailPage({
                   }))}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Section>
         </div>
       ) : (
         <AccessTab
@@ -534,14 +532,10 @@ function AccessTab({
       ) : (
         <>
           <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Access roles</CardTitle>
-                  {canManage ? <AppRoleDialog applicationId={application.id} /> : null}
-                </div>
-              </CardHeader>
-              <CardContent>
+            <Section
+              title="Access roles"
+              actions={canManage ? <AppRoleDialog applicationId={application.id} /> : null}
+            >
                 {application.roles.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No roles defined.</p>
                 ) : (
@@ -563,17 +557,12 @@ function AccessTab({
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
+            </Section>
 
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>Credential fields</CardTitle>
-                  {canManage ? <CredentialFieldDialog applicationId={application.id} /> : null}
-                </div>
-              </CardHeader>
-              <CardContent>
+            <Section
+              title="Credential fields"
+              actions={canManage ? <CredentialFieldDialog applicationId={application.id} /> : null}
+            >
                 {application.credentialFields.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Username and temporary password only.</p>
                 ) : (
@@ -599,8 +588,7 @@ function AccessTab({
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
+            </Section>
           </div>
 
           <div className="mt-5">
@@ -624,9 +612,10 @@ function AccessTab({
         </>
       )}
 
-      <Card className="mt-5">
-        <CardHeader><CardTitle>Assignments ({assignments.length})</CardTitle></CardHeader>
-        <CardContent>
+      <Section
+        title={<>Assignments ({assignments.length})</>}
+        className="mt-8"
+      >
           {assignments.length === 0 ? (
             <EmptyState title="No assignments" description="Assignments for this application appear here." />
           ) : (
@@ -651,8 +640,7 @@ function AccessTab({
               </TBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
+      </Section>
     </div>
   );
 }

@@ -34,8 +34,8 @@ need no approval.
 - IT accounts keep signing in with a username and password.
 
 ## The staff page
-One phone-friendly page at `/my`, after sign-in. The site root sends
-signed-in people to their own home (Staff to `/my`, IT to the
+One phone-friendly page at `/me`, after sign-in. The site root sends
+signed-in people to their own home (Staff to `/me`, IT to the
 dashboard) and everyone else to sign-in:
 - **New ticket**
 - **My tickets**: tickets raised by them or for them

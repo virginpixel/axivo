@@ -17,7 +17,7 @@ export function MyTicketList({ tickets, empty }: { tickets: Row[]; empty: string
       {tickets.map((ticket) => (
         <li key={ticket.id}>
           <Link
-            href={`/my/tickets/${ticket.id}`}
+            href={`/me/tickets/${ticket.id}`}
             className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
           >
             <div className="min-w-0 flex-1">

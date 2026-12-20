@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 import { formatDate, cn } from "@/shared/utils";
@@ -90,9 +90,7 @@ export default async function VendorDetailPage({
               }))}
             />
           ) : (
-            <Card>
-              <CardHeader><CardTitle>Contracts ({contracts.length})</CardTitle></CardHeader>
-              <CardContent>
+            <Section title={<>Contracts ({contracts.length})</>}>
                 {contracts.length === 0 ? (
                   <EmptyState title="No contracts" description="No contracts recorded for this vendor." />
                 ) : (
@@ -114,8 +112,7 @@ export default async function VendorDetailPage({
                     </TBody>
                   </Table>
                 )}
-              </CardContent>
-            </Card>
+            </Section>
           )}
         </div>
       </div>

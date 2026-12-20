@@ -8,7 +8,7 @@ export const metadata = { title: "Report a problem" };
 
 export default async function NewTicketPage({ searchParams }: { searchParams: Promise<{ from?: string }> }) {
   const { from } = await searchParams;
-  const user = await staffPageUser(from ? `/my/tickets/new?from=${from}` : "/my/tickets/new");
+  const user = await staffPageUser(from ? `/me/tickets/new?from=${from}` : "/me/tickets/new");
   const [options, people, related] = await Promise.all([
     ticketFormData(user.personId),
     ticketPeopleOptions(false),

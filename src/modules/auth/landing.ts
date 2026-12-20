@@ -3,7 +3,7 @@
  * Staff have no IT console, so they go to their own page (Doc 26).
  */
 export function landingPath(systemRoleKey: string): string {
-  return systemRoleKey === "STAFF" ? "/my" : "/dashboard";
+  return systemRoleKey === "STAFF" ? "/me" : "/dashboard";
 }
 
 /** Accept only a same-site path, so a sign-in link cannot send people elsewhere. */

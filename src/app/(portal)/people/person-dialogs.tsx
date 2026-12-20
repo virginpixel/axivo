@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, KeyRound, UserPlus } from "lucide-react";
+import { ChevronDown, Pencil, Plus, KeyRound, UserPlus } from "lucide-react";
 import {
   createPersonAction,
   updatePersonAction,
@@ -514,22 +514,31 @@ export function AccountControls({
   const [newPassword, setNewPassword] = useState("");
 
   return (
-    <div className="flex w-full flex-col items-stretch gap-2 sm:w-44">
-      <Select
-        value={currentRoleId}
-        disabled={loading}
-        aria-label="Change system role"
-        className="w-full text-center [text-align-last:center]"
-        onChange={(event) =>
-          run(() => changeSystemUserRoleAction({ systemUserId, systemRoleId: event.target.value }), {
-            successMessage: "System role updated.",
-          })
-        }
-      >
-        {roles.map((role) => (
-          <option key={role.id} value={role.id}>{role.name}</option>
-        ))}
-      </Select>
+    <div className="flex w-full shrink-0 flex-col items-stretch gap-2 sm:w-52">
+      {/* Only the chosen role is centred; the list keeps reading from the left.
+          Our own chevron sits inside the curve, with matching padding on both
+          sides so the centred name stays centred. */}
+      <div className="relative">
+        <Select
+          value={currentRoleId}
+          disabled={loading}
+          aria-label="Change system role"
+          className="w-full appearance-none px-8 text-center [text-align-last:center] [&_option]:text-left [&_option]:[text-align-last:left]"
+          onChange={(event) =>
+            run(() => changeSystemUserRoleAction({ systemUserId, systemRoleId: event.target.value }), {
+              successMessage: "System role updated.",
+            })
+          }
+        >
+          {roles.map((role) => (
+            <option key={role.id} value={role.id}>{role.name}</option>
+          ))}
+        </Select>
+        <ChevronDown
+          className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+      </div>
       {showEnableButton ? (
         <Button
           variant="outline"

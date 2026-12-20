@@ -15,7 +15,7 @@ export const metadata = { title: "Ticket" };
 
 export default async function MyTicketPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await staffPageUser(`/my/tickets/${id}`);
+  const user = await staffPageUser(`/me/tickets/${id}`);
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const ticket = await getTicketForRequester(user.personId, id);
   if (!ticket) notFound();
@@ -27,7 +27,7 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
-      <Link href="/my/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/me/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" aria-hidden /> My tickets
       </Link>
 
@@ -43,7 +43,7 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
         ticketId={ticket.id}
         canReopen={canReopen}
         canCancel={isOpen}
-        newFromHref={ticket.status !== "NEW" && !isOpen ? `/my/tickets/new?from=${ticket.id}` : null}
+        newFromHref={ticket.status !== "NEW" && !isOpen ? `/me/tickets/new?from=${ticket.id}` : null}
       />
 
       <div className="rounded-2xl border bg-card p-5">

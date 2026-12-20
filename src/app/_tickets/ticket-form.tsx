@@ -88,7 +88,7 @@ export function TicketForm({
     const data = ticketFormData(payload, files);
     await run(() => (mode === "it" ? logTicketAction(data) : raiseTicketAction(data)), {
       successMessage: "Ticket raised.",
-      onSuccess: (result) => router.push(mode === "it" ? `/tickets/${result.id}` : `/my/tickets/${result.id}`),
+      onSuccess: (result) => router.push(mode === "it" ? `/tickets/${result.id}` : `/me/tickets/${result.id}`),
     });
   }
 

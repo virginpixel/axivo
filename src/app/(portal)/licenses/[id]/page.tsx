@@ -3,7 +3,7 @@ import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getLicenseAvailability, getLicenseCoverage } from "@/modules/licenses/service";
 import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { formatDate, fullName, enumLabel } from "@/shared/utils";
@@ -164,13 +164,9 @@ export default async function LicenseDetailPage({
         .
       </p>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Current assignments</CardTitle>
-            <UtilizationBar used={availability.assigned} total={availability.purchased} className="mt-2 w-full" />
-          </CardHeader>
-          <CardContent>
+      <div className="space-y-8">
+        <Section title="Current assignments">
+          <UtilizationBar used={availability.assigned} total={availability.purchased} className="mb-4 w-full" />
             {license.assignments.length === 0 ? (
               <p className="text-sm text-muted-foreground">No one holds a seat on this license.</p>
             ) : (
@@ -197,12 +193,9 @@ export default async function LicenseDetailPage({
                 </TBody>
               </Table>
             )}
-          </CardContent>
-        </Card>
+        </Section>
 
-        <Card>
-          <CardHeader><CardTitle>Assignment history</CardTitle></CardHeader>
-          <CardContent>
+        <Section title="Assignment history">
             {historyTotal === 0 ? (
               <p className="text-sm text-muted-foreground">No seats have been released yet.</p>
             ) : (
@@ -230,12 +223,9 @@ export default async function LicenseDetailPage({
                 />
               </>
             )}
-          </CardContent>
-        </Card>
+        </Section>
 
-        <Card>
-          <CardHeader><CardTitle>Purchases & renewals</CardTitle></CardHeader>
-          <CardContent>
+        <Section title="Purchases & renewals">
             {license.purchases.length === 0 ? (
               <p className="text-sm text-muted-foreground">No purchases recorded.</p>
             ) : (
@@ -297,8 +287,7 @@ export default async function LicenseDetailPage({
                 License key: {license.licenseKey}
               </p>
             ) : null}
-          </CardContent>
-        </Card>
+        </Section>
       </div>
     </div>
   );

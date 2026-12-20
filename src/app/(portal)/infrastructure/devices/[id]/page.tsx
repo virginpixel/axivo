@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
 import { SortableTable } from "@/shared/ui/sortable-table";
 import { ipToNumber } from "@/modules/infrastructure/ip-math";
@@ -246,11 +246,10 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
           </CardContent>
         </Card>
 
-        <div className="space-y-5 lg:col-span-2">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3">
-              <CardTitle>Logins</CardTitle>
-              {canManageLogins ? (
+        <div className="space-y-8 lg:col-span-2">
+          <Section
+            title="Logins"
+            actions={canManageLogins ? (
                 <LinkCredentialDialog
                   deviceId={device.id}
                   sets={linkableSets
@@ -258,8 +257,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     .map((set) => ({ id: set.id, name: set.name, username: set.username, shared: set.companyId === null }))}
                 />
               ) : null}
-            </CardHeader>
-            <CardContent>
+          >
               {logins.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No logins linked to this device.</p>
               ) : (
@@ -302,12 +300,11 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   }))}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Section>
 
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3">
-              <CardTitle>Connections</CardTitle>
+          <Section
+            title="Connections"
+            actions={
               <div className="flex flex-wrap items-center gap-2">
                 {connections.length > 0 ? (
                   <Link
@@ -319,8 +316,8 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                 ) : null}
                 {canManage ? <LinkDialog devices={linkOptions} fixedDeviceId={device.id} /> : null}
               </div>
-            </CardHeader>
-            <CardContent>
+            }
+          >
               {connections.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No cables recorded. Add them here, or import a neighbour table.</p>
               ) : (
@@ -373,21 +370,18 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   })}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Section>
 
           {!isServer ? (
-            <Card>
-              <CardHeader className="flex-row flex-wrap items-center justify-between gap-3">
-                <CardTitle>Configuration backup</CardTitle>
-                {canManage ? (
+            <Section
+              title="Configuration backup"
+              actions={canManage ? (
                   <div className="flex flex-wrap items-center gap-3">
                     <BackupIncludedToggle deviceId={device.id} included={device.configBackup} />
                     <BackupNowButton deviceId={device.id} />
                   </div>
                 ) : null}
-              </CardHeader>
-              <CardContent>
+            >
                 <BackupStatusLine status={device.configStatus} error={device.configError} checkedAt={device.configCheckedAt} included={device.configBackup} />
                 {device.configs.length === 0 ? (
                   <p className="mt-3 text-sm text-muted-foreground">
@@ -455,17 +449,14 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     </p>
                   </>
                 )}
-              </CardContent>
-            </Card>
+            </Section>
           ) : null}
 
           {isServer ? (
-            <Card>
-              <CardHeader className="flex-row items-center justify-between gap-3">
-                <CardTitle>Services</CardTitle>
-                {canManage ? <ServiceDialog deviceId={device.id} /> : null}
-              </CardHeader>
-              <CardContent>
+            <Section
+              title="Services"
+              actions={canManage ? <ServiceDialog deviceId={device.id} /> : null}
+            >
                 {device.services.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     No services recorded. Add what this server offers, such as each Docker stack and its ports.
@@ -523,14 +514,11 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     }))}
                   />
                 )}
-              </CardContent>
-            </Card>
+            </Section>
           ) : null}
 
           {isServer ? (
-            <Card>
-              <CardHeader><CardTitle>Applications on this server</CardTitle></CardHeader>
-              <CardContent>
+            <Section title="Applications on this server">
                 {device.applications.length === 0 ? (
                   <p className="text-sm text-muted-foreground">None recorded.</p>
                 ) : (
@@ -547,14 +535,11 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     ))}
                   </ul>
                 )}
-              </CardContent>
-            </Card>
+            </Section>
           ) : null}
 
           {device.guests.length > 0 ? (
-            <Card>
-              <CardHeader><CardTitle>Running on this host</CardTitle></CardHeader>
-              <CardContent>
+            <Section title="Running on this host">
                 <SortableTable
                   initialSort={{ key: "name", dir: "asc" }}
                   columns={[
@@ -573,13 +558,10 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                     },
                   }))}
                 />
-              </CardContent>
-            </Card>
+            </Section>
           ) : null}
 
-          <Card>
-            <CardHeader><CardTitle>Recent changes</CardTitle></CardHeader>
-            <CardContent>
+          <Section title="Recent changes">
               {activity.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing recorded yet. Imported devices are logged under the import.</p>
               ) : (
@@ -592,8 +574,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </Section>
         </div>
       </div>
     </div>

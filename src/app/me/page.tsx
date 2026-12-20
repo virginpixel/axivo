@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "IT help" };
 
 export default async function StaffHomePage() {
-  const user = await staffPageUser("/my");
+  const user = await staffPageUser("/me");
   const [open, person] = await Promise.all([
     listMyTickets(user.personId, false),
     db.person.findUnique({ where: { id: user.personId }, select: { firstName: true } }),
@@ -21,7 +21,7 @@ export default async function StaffHomePage() {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Link
-          href="/my/tickets/new"
+          href="/me/tickets/new"
           className="flex items-center gap-4 rounded-2xl border bg-card p-5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <LifeBuoy className="h-7 w-7 shrink-0 text-link" aria-hidden />
@@ -45,7 +45,7 @@ export default async function StaffHomePage() {
       <section className="space-y-3">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Your open tickets</h2>
-          <Link href="/my/tickets" className="text-sm text-link underline-offset-4 hover:underline">
+          <Link href="/me/tickets" className="text-sm text-link underline-offset-4 hover:underline">
             All your tickets
           </Link>
         </div>

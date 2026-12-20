@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/shared/auth/session";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ToastProvider } from "@/shared/ui/toast";
-import { SignOutButton } from "./sign-out-button";
+import { AccountMenu } from "./account-menu";
 
 /**
  * The staff page (Doc 26): a plain, phone-first shell for raising and
@@ -22,7 +22,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
       <div className="min-h-screen bg-background">
         <header className="sticky top-0 z-30 border-b bg-card/95 backdrop-blur">
           <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-3 px-4">
-            <Link href="/my" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Link href="/me" className="flex min-w-0 items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {branding.logoStorageKey ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src="/api/branding/logo" alt={systemName} className="max-h-8 w-auto max-w-[140px] object-contain dark:brightness-0 dark:invert" />
@@ -41,7 +41,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
                     IT console
                   </Link>
                 ) : null}
-                <SignOutButton />
+                <AccountMenu displayName={user.displayName} />
               </div>
             ) : null}
           </div>

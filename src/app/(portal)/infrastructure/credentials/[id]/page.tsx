@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
 import { SortableTable } from "@/shared/ui/sortable-table";
 import { DeleteButton } from "@/shared/ui/delete-button";
@@ -132,11 +132,10 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
           </CardContent>
         </Card>
 
-        <div className="space-y-5 lg:col-span-2">
-          <Card>
-            <CardHeader className="flex-row items-center justify-between gap-3">
-              <CardTitle>Used by {set.devices.length} device{set.devices.length === 1 ? "" : "s"}</CardTitle>
-              {canManage && candidates.length > 0 ? (
+        <div className="space-y-8 lg:col-span-2">
+          <Section
+            title={<>Used by {set.devices.length} device{set.devices.length === 1 ? "" : "s"}</>}
+            actions={canManage && candidates.length > 0 ? (
                 <LinkDevicesDialog
                   credentialSetId={set.id}
                   devices={candidates.map((d) => ({
@@ -146,8 +145,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                   }))}
                 />
               ) : null}
-            </CardHeader>
-            <CardContent>
+          >
               {set.devices.length === 0 ? (
                 <p className="text-sm text-muted-foreground">No device uses this login yet.</p>
               ) : (
@@ -186,12 +184,9 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                   }))}
                 />
               )}
-            </CardContent>
-          </Card>
+          </Section>
 
-          <Card>
-            <CardHeader><CardTitle>History</CardTitle></CardHeader>
-            <CardContent>
+          <Section title="History">
               {history.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
               ) : (
@@ -204,8 +199,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                   ))}
                 </ul>
               )}
-            </CardContent>
-          </Card>
+          </Section>
         </div>
       </div>
     </div>

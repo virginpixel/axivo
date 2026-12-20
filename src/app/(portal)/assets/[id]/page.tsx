@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
-import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { TR, TH, TD } from "@/shared/ui/table";
 import { PaginatedTable } from "@/shared/ui/paginated-table";
 import { StatusBadge } from "@/shared/ui/badge";
@@ -354,9 +354,10 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
         </Card>
       </div>
 
-      <Card className="mt-5">
-        <CardHeader><CardTitle>Documents</CardTitle></CardHeader>
-        <CardContent>
+      <Section
+        title="Documents"
+        className="mt-8"
+      >
           <PaginatedTable
             emptyMessage="No documents linked to this asset."
             headers={<><TH>Document</TH><TH>Added</TH><TH className="text-right">File</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</>}
@@ -389,12 +390,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               ),
             }))}
           />
-        </CardContent>
-      </Card>
+      </Section>
 
-      <Card className="mt-5">
-        <CardHeader><CardTitle>Assignment history</CardTitle></CardHeader>
-        <CardContent>
+      <Section
+        title="Assignment history"
+        className="mt-8"
+      >
           <PaginatedTable
             emptyMessage="Never assigned."
             headers={<><TH>Held by</TH><TH>Assigned</TH><TH>Assigned by</TH><TH>Returned</TH><TH>Acknowledged</TH><TH>Status</TH></>}
@@ -433,12 +434,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               ),
             }))}
           />
-        </CardContent>
-      </Card>
+      </Section>
 
-      <Card className="mt-5">
-        <CardHeader><CardTitle>Maintenance history</CardTitle></CardHeader>
-        <CardContent>
+      <Section
+        title="Maintenance history"
+        className="mt-8"
+      >
           <PaginatedTable
             emptyMessage="No maintenance recorded."
             headers={<><TH>Type</TH><TH>Description</TH><TH>Provider</TH><TH>Started</TH><TH>Completed</TH><TH>Status</TH></>}
@@ -456,8 +457,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               ),
             }))}
           />
-        </CardContent>
-      </Card>
+      </Section>
     </div>
   );
 }
