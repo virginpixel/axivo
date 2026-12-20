@@ -6,7 +6,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
-import { fullName } from "@/shared/utils";
+import { fullName, enumLabel } from "@/shared/utils";
 import { PersonDialog } from "./person-dialogs";
 import { TicketAccessBulkDialog } from "./ticket-access-bulk";
 import type { Prisma } from "@prisma/client";
@@ -157,7 +157,7 @@ export default async function PeoplePage({
           <Select name="status" defaultValue={params.status ?? ""} className="w-full sm:w-44" aria-label="Filter by employment status">
             <option value="">All statuses</option>
             {["ACTIVE", "ON_LEAVE", "SUSPENDED", "RESIGNED", "TERMINATED"].map((status) => (
-              <option key={status} value={status}>{status.replace("_", " ")}</option>
+              <option key={status} value={status}>{enumLabel(status)}</option>
             ))}
           </Select>
           <button type="submit" className="h-9 rounded-full border border-input bg-card px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">

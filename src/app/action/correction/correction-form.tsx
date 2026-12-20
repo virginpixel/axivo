@@ -239,7 +239,7 @@ function ParticipantInputs({
         <FieldError message={errors[`${prefix}Name`]} />
       </div>
       <div>
-        <Label htmlFor={`${prefix}-email`} required>Email</Label>
+        <Label htmlFor={`${prefix}-email`} required>Primary email</Label>
         <Input
           id={`${prefix}-email`}
           type="email"

@@ -1,13 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UserPlus } from "lucide-react";
-import { quickCreatePersonAction } from "@/modules/people/actions";
+import { personOrgOptionsAction, quickCreatePersonAction } from "@/modules/people/actions";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Combobox } from "@/shared/ui/combobox";
 import { Input, Label, FieldError } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+
+type Option = { value: string; label: string };
 
 export interface PersonOption {
   id: string;
@@ -70,7 +72,21 @@ export function PersonPicker({
 function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreated: (person: PersonOption) => void }) {
   const { run, loading, fieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", employeeId: "" });
+  const blank = { firstName: "", lastName: "", email: "", employeeId: "", departmentId: "", positionId: "" };
+  const [form, setForm] = useState(blank);
+  const [org, setOrg] = useState<{ departments: Option[]; positions: Option[] }>({ departments: [], positions: [] });
+
+  // The company's departments and positions, loaded when the window opens.
+  useEffect(() => {
+    if (!open || !companyId) return;
+    let live = true;
+    personOrgOptionsAction(companyId).then((result) => {
+      if (live && result.ok) setOrg(result.data);
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, companyId]);
 
   function submit() {
     run(
@@ -81,12 +97,14 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
           lastName: form.lastName,
           email: form.email,
           employeeId: form.employeeId,
+          departmentId: form.departmentId || null,
+          positionId: form.positionId || null,
         }),
       {
         successMessage: "Person created.",
         onSuccess: (data) => {
           onCreated({ id: data.value, name: data.label, hint: form.employeeId });
-          setForm({ firstName: "", lastName: "", email: "", employeeId: "" });
+          setForm(blank);
           setOpen(false);
         },
       },
@@ -115,7 +133,7 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
             </div>
           </div>
           <div>
-            <Label htmlFor="qp-email" required>Work email</Label>
+            <Label htmlFor="qp-email" required>Primary email</Label>
             <Input id="qp-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <FieldError message={fieldErrors.email} />
           </div>
@@ -123,6 +141,32 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
             <Label htmlFor="qp-empid" required>Employee ID</Label>
             <Input id="qp-empid" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} />
             <FieldError message={fieldErrors.employeeId} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="qp-department">Department</Label>
+              <Combobox
+                id="qp-department"
+                value={form.departmentId}
+                placeholder="No department"
+                emptyLabel="No department"
+                options={org.departments}
+                onChange={(value) => setForm({ ...form, departmentId: value })}
+              />
+              <FieldError message={fieldErrors.departmentId} />
+            </div>
+            <div>
+              <Label htmlFor="qp-position">Position</Label>
+              <Combobox
+                id="qp-position"
+                value={form.positionId}
+                placeholder="No position"
+                emptyLabel="No position"
+                options={org.positions}
+                onChange={(value) => setForm({ ...form, positionId: value })}
+              />
+              <FieldError message={fieldErrors.positionId} />
+            </div>
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>

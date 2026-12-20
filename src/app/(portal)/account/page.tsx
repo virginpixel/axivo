@@ -30,7 +30,7 @@ export default async function AccountPage() {
             <dl className="space-y-2 text-sm">
               <Row label="Name" value={user.displayName} />
               <Row label="Username" value={user.username} />
-              <Row label="Email" value={user.email} />
+              <Row label="Primary email" value={user.email} />
               <Row label="System role" value={user.systemRoleName} />
               <Row label="Company" value={record?.person.company.name ?? "None"} />
               <Row label="Department" value={record?.person.department?.name ?? "None"} />

@@ -1,5 +1,6 @@
 "use client";
 
+import { enumLabel } from "@/shared/utils";
 import { useState } from "react";
 import { Pencil, Plus, KeyRound, UserPlus } from "lucide-react";
 import {
@@ -299,7 +300,7 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
           </div>
           <div>
             <Label htmlFor="p-employee-id" required={!form.isThirdParty}>
-              {form.isThirdParty ? "Reference" : "Employee ID"}
+              Employee ID
             </Label>
             <Input id="p-employee-id" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} />
             <FieldError message={fieldErrors.employeeId} />
@@ -331,12 +332,12 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             <FieldError message={fieldErrors.lastName} />
           </div>
           <div>
-            <Label htmlFor="p-email" required>{form.isThirdParty ? "Email" : "Work email"}</Label>
+            <Label htmlFor="p-email" required>Primary email</Label>
             <Input id="p-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <FieldError message={fieldErrors.email} />
           </div>
           <div>
-            <Label htmlFor="p-personal-email">Personal email</Label>
+            <Label htmlFor="p-personal-email">Secondary email</Label>
             <Input id="p-personal-email" type="email" value={form.personalEmail} onChange={(e) => setForm({ ...form, personalEmail: e.target.value })} />
           </div>
           <div className={form.isThirdParty ? "hidden" : undefined}>
@@ -391,7 +392,7 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             <Select id="p-status" value={form.employmentStatus} onChange={(e) => setForm({ ...form, employmentStatus: e.target.value })}>
               {/* Resigned and Terminated are set by completing a clearance. */}
               {SELECTABLE_STATUSES.map((status) => (
-                <option key={status} value={status}>{status.replace("_", " ")}</option>
+                <option key={status} value={status}>{enumLabel(status)}</option>
               ))}
             </Select>
           </div>
@@ -427,7 +428,7 @@ export function EmploymentStatusSelect({ personId, current }: { personId: string
       {/* The current value may be Resigned/Terminated from a clearance; keep it
           listed so the control shows it, but do not offer it as a new choice. */}
       {(SELECTABLE_STATUSES.includes(current) ? SELECTABLE_STATUSES : [current, ...SELECTABLE_STATUSES]).map((status) => (
-        <option key={status} value={status}>{status.replace("_", " ")}</option>
+        <option key={status} value={status}>{enumLabel(status)}</option>
       ))}
     </Select>
   );

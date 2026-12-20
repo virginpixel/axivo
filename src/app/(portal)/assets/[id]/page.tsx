@@ -82,7 +82,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
       orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
       select: { id: true, name: true, companyId: true, company: { select: { name: true } } },
     }),
-    db.manufacturer.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { name: true } }),
+    db.manufacturer.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.assetModel.findMany({
       where: { deletedAt: null, isActive: true },
       orderBy: { name: "asc" },
@@ -157,6 +157,15 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   };
   // Custom field values to display, resolved against the asset's model fieldset.
   const assetModel = models.find((m) => m.name === asset.model);
+  const assetManufacturer = manufacturers.find((m) => m.name === asset.manufacturer);
+  // Catalog entries open their own page for people who can see Settings.
+  const canOpenCatalog = user.permissions.has("settings.view");
+  const catalogLink = (href: string, label: string) =>
+    canOpenCatalog ? (
+      <Link href={href} className="text-link underline-offset-4 hover:underline">{label}</Link>
+    ) : (
+      label
+    );
   const assetCustomFields = (asset.customFields as Record<string, string> | null) ?? {};
   const customFieldRows = (assetModel?.fieldSet?.fields ?? []).map((f) => ({
     label: f.customField.name,
@@ -288,17 +297,27 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
           <CardContent>
             <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
               <Row label="Company" value={asset.company.name} />
-              <Row label="Category" value={asset.category.name} />
+              <Row label="Category" value={catalogLink(`/settings/categories/${asset.category.id}`, asset.category.name)} />
               <Row label="Asset tag" value={asset.assetTag ?? "None"} />
               <Row label="Serial number" value={asset.serialNumber ?? "None"} />
-              <Row label="Manufacturer" value={asset.manufacturer ?? "None"} />
-              <Row label="Model" value={asset.model ?? "None"} />
-              <Row label="Vendor" value={asset.vendor?.name ?? "None"} />
-              <Row label="Location" value={asset.location?.name ?? "None"} />
+              <Row
+                label="Manufacturer"
+                value={
+                  assetManufacturer
+                    ? catalogLink(`/settings/manufacturers/${assetManufacturer.id}`, assetManufacturer.name)
+                    : asset.manufacturer ?? "None"
+                }
+              />
+              <Row
+                label="Model"
+                value={assetModel ? catalogLink(`/settings/models/${assetModel.id}`, assetModel.name) : asset.model ?? "None"}
+              />
+              <Row label="Vendor" value={asset.vendor ? catalogLink(`/settings/vendors/${asset.vendor.id}`, asset.vendor.name) : "None"} />
+              <Row label="Location" value={asset.location ? catalogLink(`/settings/locations/${asset.location.id}`, asset.location.name) : "None"} />
               {asset.infraDevice && !asset.infraDevice.deletedAt ? (
                 <Row
                   label={asset.infraDevice.kind === "NETWORK" ? "Network device" : "Server"}
-                  value={<Link href={`/infrastructure/devices/${asset.infraDevice.id}`} className="hover:underline">{asset.infraDevice.name}</Link>}
+                  value={<Link href={`/infrastructure/devices/${asset.infraDevice.id}`} className="text-link underline-offset-4 hover:underline">{asset.infraDevice.name}</Link>}
                 />
               ) : null}
               <Row label="Purchase date" value={asset.purchaseDate ? formatDate(asset.purchaseDate) : "None"} />

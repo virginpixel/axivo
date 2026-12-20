@@ -681,7 +681,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
         include: { company: true, department: true, position: true, systemUser: true },
       });
       return {
-        headers: ["Employee ID", "Name", "Email", "Company", "Department", "Position", "Status", "Portal account"],
+        headers: ["Employee ID", "Name", "Primary email", "Company", "Department", "Position", "Status", "Portal account"],
         rows: people.map((person) => [
           person.employeeId,
           fullName(person),

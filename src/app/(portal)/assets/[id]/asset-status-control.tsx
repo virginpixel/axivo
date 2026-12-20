@@ -1,5 +1,6 @@
 "use client";
 
+import { enumLabel } from "@/shared/utils";
 import { useState } from "react";
 import { setAssetStatusAction, setMaintenanceStatusAction } from "@/modules/assets/actions";
 import { useAction } from "@/shared/ui/use-action";
@@ -70,13 +71,13 @@ export function AssetStatusControl({
             }
             setSelected("");
             void run(() => setAssetStatusAction(asset.id, next), {
-              successMessage: `Status changed to ${next.replace(/_/g, " ").toLowerCase()}.`,
+              successMessage: `Status changed to ${enumLabel(next).toLowerCase()}.`,
             });
           }}
         >
           <option value="">Select new status…</option>
           {options.map((option) => (
-            <option key={option} value={option}>{option.replace(/_/g, " ")}</option>
+            <option key={option} value={option}>{enumLabel(option)}</option>
           ))}
         </Select>
         {asset.status === "UNDER_REPAIR" && activeMaintenanceId && canMaintain ? (

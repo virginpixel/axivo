@@ -425,8 +425,8 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             <dl className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
               <ProfileRow label="Status" value={<StatusBadge status={person.employmentStatus} />} />
               <ProfileRow label="Employee ID" value={person.employeeId} />
-              <ProfileRow label="Work email" value={person.email} />
-              <ProfileRow label="Personal email" value={person.personalEmail ?? "None"} />
+              <ProfileRow label="Primary email" value={person.email} />
+              <ProfileRow label="Secondary email" value={person.personalEmail ?? "None"} />
               <ProfileRow label="Phone" value={person.phone ?? "None"} />
               <ProfileRow label="Extension" value={person.extension ?? "None"} />
               <ProfileRow label="Company" value={person.company.name} />

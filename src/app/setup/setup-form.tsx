@@ -77,7 +77,7 @@ export function SetupForm({ timezones }: { timezones: string[] }) {
       </div>
 
       <div>
-        <Label htmlFor="email" required>Work email</Label>
+        <Label htmlFor="email" required>Primary email</Label>
         <Input id="email" type="email" autoComplete="email" value={values.email} onChange={set("email")} aria-invalid={!!fieldErrors.email} />
         <FieldError message={fieldErrors.email} />
       </div>

@@ -670,7 +670,7 @@ function handoverPdfDefinition(
           fields: person.isThirdParty
             ? [
                 { label: "Name", value: `${person.firstName} ${person.lastName}` },
-                { label: "Reference", value: person.employeeId },
+                { label: "Employee ID", value: person.employeeId },
                 { label: "Company", value: person.externalCompanyName ?? "External" },
                 { label: "Property", value: person.company.name },
                 { label: "Email", value: person.email },

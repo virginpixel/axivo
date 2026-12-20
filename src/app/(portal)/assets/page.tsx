@@ -6,7 +6,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
-import { fullName, personHint } from "@/shared/utils";
+import { fullName, personHint, enumLabel } from "@/shared/utils";
 import { AssetDialog, AssetRowActions } from "./asset-dialogs";
 import { HolderList } from "@/shared/ui/holder-list";
 import type { Prisma, AssetStatus } from "@prisma/client";
@@ -218,7 +218,7 @@ export default async function AssetsPage({
           <Select name="status" defaultValue={params.status ?? ""} className="w-full sm:w-44" aria-label="Filter by status">
             <option value="">All statuses</option>
             {ASSET_STATUSES.map((status) => (
-              <option key={status} value={status}>{status.replace(/_/g, " ")}</option>
+              <option key={status} value={status}>{enumLabel(status)}</option>
             ))}
           </Select>
           <Select name="category" defaultValue={params.category ?? ""} className="w-full sm:w-44" aria-label="Filter by category">

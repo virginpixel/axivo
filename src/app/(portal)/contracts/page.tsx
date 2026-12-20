@@ -149,7 +149,7 @@ export default async function ContractsPage({
           <Select name="status" defaultValue={params.status ?? ""} className="w-full sm:w-40" aria-label="Filter by status">
             <option value="">All statuses</option>
             {CONTRACT_STATUSES.map((status) => (
-              <option key={status} value={status}>{status}</option>
+              <option key={status} value={status}>{enumLabel(status)}</option>
             ))}
           </Select>
           <Select name="category" defaultValue={params.category ?? ""} className="w-full sm:w-44" aria-label="Filter by category">

@@ -115,7 +115,7 @@ export async function createPerson(context: AuditContext, input: PersonInput) {
   });
   if (duplicateEmail) {
     throw new ValidationError(undefined, {
-      email: "This work email is already used by another person in this company.",
+      email: "This primary email is already used by another person in this company.",
     });
   }
 
@@ -191,7 +191,7 @@ export async function updatePerson(context: AuditContext, id: string, input: Per
   });
   if (duplicateEmail) {
     throw new ValidationError(undefined, {
-      email: "This work email is already used by another person in this company.",
+      email: "This primary email is already used by another person in this company.",
     });
   }
 

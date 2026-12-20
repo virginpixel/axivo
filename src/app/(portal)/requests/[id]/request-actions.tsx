@@ -531,7 +531,7 @@ export function RequestedForResolution({
                 onChange={(event) => setDraft({ ...draft, lastName: event.target.value })} />
             </div>
             <div>
-              <Label htmlFor="cp-email" required>Work email</Label>
+              <Label htmlFor="cp-email" required>Primary email</Label>
               <Input id="cp-email" type="email" value={draft.email}
                 onChange={(event) => setDraft({ ...draft, email: event.target.value })} />
             </div>

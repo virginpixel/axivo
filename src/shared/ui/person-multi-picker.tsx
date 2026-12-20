@@ -116,7 +116,7 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
             </div>
           </div>
           <div>
-            <Label htmlFor="qmp-email" required>Work email</Label>
+            <Label htmlFor="qmp-email" required>Primary email</Label>
             <Input id="qmp-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <FieldError message={fieldErrors.email} />
           </div>

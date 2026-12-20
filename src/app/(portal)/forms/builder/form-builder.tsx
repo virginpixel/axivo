@@ -567,8 +567,8 @@ function VisibilityRuleEditor({
             aria-label="Condition logic"
             onChange={(e) => onChange({ ...rules, logic: e.target.value as "AND" | "OR" })}
           >
-            <option value="AND">ALL</option>
-            <option value="OR">ANY</option>
+            <option value="AND">All</option>
+            <option value="OR">Any</option>
           </Select>
           of the conditions match:
         </div>

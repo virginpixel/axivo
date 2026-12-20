@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
-import { parseInput as parse } from "@/shared/validation/common";
+import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
+import { db } from "@/shared/db";
 import * as service from "./service";
 import {
   personSchema,
@@ -52,6 +53,30 @@ export async function quickCreatePersonAction(raw: unknown): Promise<ActionResul
     revalidatePath("/assets", "layout");
     revalidatePath("/contracts", "layout");
     return ok({ value: person.id, label: `${person.firstName} ${person.lastName}` });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/**
+ * Departments and positions of one company, for the quick "new person" window,
+ * which only knows the company until it opens.
+ */
+export async function personOrgOptionsAction(
+  companyId: unknown,
+): Promise<ActionResult<{ departments: { value: string; label: string }[]; positions: { value: string; label: string }[] }>> {
+  try {
+    await requirePermission("people.manage");
+    const id = parse(uuidSchema, companyId);
+    const where = { companyId: id, deletedAt: null, isActive: true };
+    const [departments, positions] = await Promise.all([
+      db.department.findMany({ where, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      db.position.findMany({ where, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    ]);
+    return ok({
+      departments: departments.map((row) => ({ value: row.id, label: row.name })),
+      positions: positions.map((row) => ({ value: row.id, label: row.name })),
+    });
   } catch (error) {
     return toActionError(error);
   }

@@ -6,7 +6,7 @@ import { FileDown } from "lucide-react";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
-import { formatDateTime } from "@/shared/utils";
+import { formatDateTime, enumLabel } from "@/shared/utils";
 import { RequestAdminActions, ImplementationPanel, StepAdminControls, RequestedForResolution, ApprovalActionPanel } from "./request-actions";
 import { DeleteButton } from "@/shared/ui/delete-button";
 import { deleteRequestAction } from "@/modules/requests/actions";
@@ -272,7 +272,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <dl className="grid gap-x-6 gap-y-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
-                    <Detail label="Item type" value={item.itemType.replace(/_/g, " ").toLowerCase()} />
+                    <Detail label="Item type" value={enumLabel(item.itemType)} />
                     {/* Snapshots win: the live record may have been renamed or
                         deleted since the request was submitted. */}
                     {item.application || (item.itemType === "APPLICATION" && item.targetNameSnapshot) ? (

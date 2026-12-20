@@ -1171,7 +1171,7 @@ function ParticipantFields({
         <FieldError message={errors[`${prefix}EmployeeId`]} />
       </div>
       <div>
-        <Label htmlFor={`field-${prefix}Email`} required>Work email</Label>
+        <Label htmlFor={`field-${prefix}Email`} required>Primary email</Label>
         <Input
           id={`field-${prefix}Email`}
           type="email"

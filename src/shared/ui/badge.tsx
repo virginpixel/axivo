@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
-import { cn } from "@/shared/utils";
+import { cn, enumLabel } from "@/shared/utils";
 
 /*
  * Status chip. A tinted ground plus a hairline in the same hue reads as a
@@ -86,12 +86,7 @@ const STATUS_VARIANTS: Record<string, VariantProps<typeof badgeVariants>["varian
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
   const variant = STATUS_VARIANTS[status] ?? "default";
-  const text =
-    label ??
-    status
-      .toLowerCase()
-      .split("_")
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-      .join(" ");
+  // Same wording as the dropdowns the status is picked from: "On leave".
+  const text = label ?? enumLabel(status);
   return <Badge variant={variant}>{text}</Badge>;
 }
