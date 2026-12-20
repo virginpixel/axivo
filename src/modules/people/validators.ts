@@ -62,6 +62,21 @@ export const personSchema = z
     }
   });
 
+/**
+ * A new employee needs a department and a position. Only on creation: editing
+ * someone recorded before this rule must not force those fields first. Third
+ * parties have neither.
+ */
+export const createPersonSchema = personSchema.superRefine((value, ctx) => {
+  if (value.isThirdParty) return;
+  if (!value.departmentId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Department is required." });
+  }
+  if (!value.positionId) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["positionId"], message: "Position is required." });
+  }
+});
+
 export const systemUserSchema = z
   .object({
     personId: uuidSchema,

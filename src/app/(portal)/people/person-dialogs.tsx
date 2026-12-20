@@ -341,10 +341,11 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             <Input id="p-personal-email" type="email" value={form.personalEmail} onChange={(e) => setForm({ ...form, personalEmail: e.target.value })} />
           </div>
           <div className={form.isThirdParty ? "hidden" : undefined}>
-            <Label htmlFor="p-department">Department</Label>
+            <Label htmlFor="p-department" required={!person}>Department</Label>
             <Combobox
               id="p-department" value={form.departmentId}
-              placeholder="No department" emptyLabel="No department"
+              placeholder={person ? "No department" : "Pick a department"}
+              emptyLabel={person ? "No department" : undefined}
               options={departments.map((department) => ({ value: department.id, label: department.name }))}
               onChange={(value) => setForm({ ...form, departmentId: value })}
               onCreate={form.companyId ? createHandler((label) => quickCreateDepartmentAction(form.companyId, label)) : undefined}
@@ -353,15 +354,17 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             <FieldError message={fieldErrors.departmentId} />
           </div>
           <div className={form.isThirdParty ? "hidden" : undefined}>
-            <Label htmlFor="p-position">Position</Label>
+            <Label htmlFor="p-position" required={!person}>Position</Label>
             <Combobox
               id="p-position" value={form.positionId}
-              placeholder="No position" emptyLabel="No position"
+              placeholder={person ? "No position" : "Pick a position"}
+              emptyLabel={person ? "No position" : undefined}
               options={positions.map((position) => ({ value: position.id, label: position.name }))}
               onChange={(value) => setForm({ ...form, positionId: value })}
               onCreate={form.companyId ? createHandler((label) => quickCreatePositionAction(form.companyId, label)) : undefined}
               createNoun="position"
             />
+            <FieldError message={fieldErrors.positionId} />
           </div>
           <div>
             <Label htmlFor="p-location">{form.isThirdParty ? "Location (their outlet)" : "Location"}</Label>

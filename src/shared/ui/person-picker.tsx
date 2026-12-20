@@ -144,24 +144,22 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="qp-department">Department</Label>
+              <Label htmlFor="qp-department" required>Department</Label>
               <Combobox
                 id="qp-department"
                 value={form.departmentId}
-                placeholder="No department"
-                emptyLabel="No department"
+                placeholder="Pick a department"
                 options={org.departments}
                 onChange={(value) => setForm({ ...form, departmentId: value })}
               />
               <FieldError message={fieldErrors.departmentId} />
             </div>
             <div>
-              <Label htmlFor="qp-position">Position</Label>
+              <Label htmlFor="qp-position" required>Position</Label>
               <Combobox
                 id="qp-position"
                 value={form.positionId}
-                placeholder="No position"
-                emptyLabel="No position"
+                placeholder="Pick a position"
                 options={org.positions}
                 onChange={(value) => setForm({ ...form, positionId: value })}
               />
@@ -170,7 +168,9 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-            <Button loading={loading} onClick={submit} disabled={!form.firstName || !form.lastName || !form.email || !form.employeeId}>
+            <Button loading={loading} onClick={submit} disabled={
+                !form.firstName || !form.lastName || !form.email || !form.employeeId || !form.departmentId || !form.positionId
+              }>
               Create person
             </Button>
           </div>

@@ -249,10 +249,12 @@ export async function createRequestedForPersonAction(
       const department = departmentId
         ? await db.department.findFirst({ where: { id: departmentId, companyId, deletedAt: null } })
         : null;
+      if (!department) throw new BusinessRuleError("Pick a department for the employee.");
 
       // The position was typed freely on the form, so create it in the
       // catalogue on first use rather than dropping it.
       const positionTitle = (overrides?.positionTitle ?? request.requestedForPosition ?? "").trim();
+      if (!positionTitle) throw new BusinessRuleError("Enter a position for the employee.");
       let position = positionTitle
         ? await db.position.findFirst({
             where: { companyId, name: { equals: positionTitle, mode: "insensitive" }, deletedAt: null },

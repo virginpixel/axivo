@@ -541,17 +541,17 @@ export function RequestedForResolution({
                 onChange={(event) => setDraft({ ...draft, employeeId: event.target.value })} />
             </div>
             <div>
-              <Label htmlFor="cp-department">Department</Label>
+              <Label htmlFor="cp-department" required>Department</Label>
               <Select id="cp-department" value={draft.departmentId}
                 onChange={(event) => setDraft({ ...draft, departmentId: event.target.value })}>
-                <option value="">None</option>
+                <option value="">Pick a department</option>
                 {departments.map((department) => (
                   <option key={department.id} value={department.id}>{department.name}</option>
                 ))}
               </Select>
             </div>
             <div>
-              <Label htmlFor="cp-position">Position</Label>
+              <Label htmlFor="cp-position" required>Position</Label>
               {/* Searchable over existing positions; typing a new one creates
                   it when the employee record is saved. */}
               <Combobox
@@ -571,7 +571,13 @@ export function RequestedForResolution({
             <Button variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button
               loading={loading}
-              disabled={!draft.firstName.trim() || !draft.email.trim() || !draft.employeeId.trim()}
+              disabled={
+                !draft.firstName.trim() ||
+                !draft.email.trim() ||
+                !draft.employeeId.trim() ||
+                !draft.departmentId ||
+                !draft.positionTitle.trim()
+              }
               onClick={() =>
                 run(
                   () =>

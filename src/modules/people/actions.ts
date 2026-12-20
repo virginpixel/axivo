@@ -8,6 +8,7 @@ import { db } from "@/shared/db";
 import * as service from "./service";
 import {
   personSchema,
+  createPersonSchema,
   systemUserSchema,
   changeRoleSchema,
   resetPasswordSchema,
@@ -20,7 +21,7 @@ import {
 export async function createPersonAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
     const { audit } = await requirePermission("people.manage");
-    const person = await service.createPerson(audit, parse(personSchema, raw));
+    const person = await service.createPerson(audit, parse(createPersonSchema, raw));
     revalidatePath("/people");
     return ok({ id: person.id });
   } catch (error) {
@@ -48,7 +49,7 @@ export async function removePersonDocumentAction(personId: string, documentId: s
 export async function quickCreatePersonAction(raw: unknown): Promise<ActionResult<{ value: string; label: string }>> {
   try {
     const { audit } = await requirePermission("people.manage");
-    const person = await service.createPerson(audit, parse(personSchema, raw));
+    const person = await service.createPerson(audit, parse(createPersonSchema, raw));
     revalidatePath("/people", "layout");
     revalidatePath("/assets", "layout");
     revalidatePath("/contracts", "layout");
