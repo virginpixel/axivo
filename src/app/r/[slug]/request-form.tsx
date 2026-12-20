@@ -876,6 +876,8 @@ export function PublicRequestForm({
                           id={`field-item-${index}`}
                           value={item.applicationId ?? ""}
                           placeholder="Select an application…"
+                          // A form for one application keeps it; the all-in-one form is where it changes.
+                          disabled={!!fixedApplicationId}
                           options={availableApplications.map((application) => ({
                             value: application.id,
                             label: application.name,
@@ -932,6 +934,7 @@ export function PublicRequestForm({
                         id={`field-item-${index}`}
                         value={item.assetCategoryId ?? ""}
                         placeholder="Select a category…"
+                        disabled={!!fixedAssetCategoryId}
                         options={assetCategories.map((category) => ({
                           value: category.id,
                           label: category.name,

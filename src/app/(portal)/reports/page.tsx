@@ -123,7 +123,7 @@ export default async function ReportsPage({
                 id="filter-company"
                 name="company"
                 defaultValue={activeFilters.company ?? ""}
-                className="h-9 rounded-md border border-input bg-card px-2.5 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="select-chevron h-9 rounded-md border border-input bg-card pl-2.5 pr-9 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               >
                 <option value="">All companies</option>
                 {view.companyOptions.map((option) => (
@@ -169,7 +169,7 @@ export default async function ReportsPage({
                 id={`filter-${filter.key}`}
                 name={filter.key}
                 defaultValue={activeFilters[filter.key] ?? ""}
-                className="h-9 rounded-md border border-input bg-card px-2.5 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="select-chevron h-9 rounded-md border border-input bg-card pl-2.5 pr-9 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               >
                 <option value="">All</option>
                 {filter.options.map((option) => (

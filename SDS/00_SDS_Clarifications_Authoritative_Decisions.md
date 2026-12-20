@@ -128,6 +128,14 @@ If the Requested For person has no match:
 
 Approval links and acknowledgement links still work without sign-in.
 
+Added 20 December 2026. Nobody approves their own request. If the
+Requester or the Requested For person is an approver at any step of
+the workflow (directly or through a delegation), the request cannot be
+submitted; someone else raises it, or IT changes the approver. If a
+party becomes an approver after submission, they are left out of that
+step. When nobody else is left, the step waits and administrators get
+the "no approvers" alert.
+
 ------------------------------------------------------------------------
 
 # 7. Permissions

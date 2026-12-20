@@ -288,6 +288,38 @@ export async function submitPublicRequest(
   ]);
 
   /*
+   * Segregation of duties, the other half: nobody approves a request they made
+   * or that is for them. If either of them is an approver on any item's
+   * workflow, the request is refused here, so it never waits on its own party.
+   * The engine also drops them from approvers later, in case roles change.
+   */
+  {
+    const parties = [
+      { id: requesterMatch?.id, you: true },
+      { id: requestedForMatchExisting?.id, you: false },
+    ].filter((party): party is { id: string; you: boolean } => !!party.id);
+    const checked = new Set<string>();
+    for (const payload of itemPayloads) {
+      if (checked.has(payload.workflowId)) continue;
+      checked.add(payload.workflowId);
+      const conflict = await engine.findPartyApprover(db, {
+        workflowId: payload.workflowId,
+        companyId: catalogueCompanyId,
+        requestedForDepartmentId: requestedForDepartment?.id ?? null,
+        personIds: parties.map((party) => party.id),
+      });
+      if (conflict) {
+        const isRequester = parties.some((party) => party.you && party.id === conflict.personId);
+        throw new BusinessRuleError(
+          isRequester
+            ? `You approve this request at the "${conflict.stepName}" step, so you can't raise it. Ask someone else to raise it, or ask IT to change the approver.`
+            : `${input.requestedForName} approves this request at the "${conflict.stepName}" step, so it can't be raised for them. Ask IT to change the approver.`,
+        );
+      }
+    }
+  }
+
+  /*
    * A third party is created here rather than left as a name on the request, so
    * they can hold the access being asked for and sign their own handovers like
    * anybody else. They sit in the property they work for - company scoping runs

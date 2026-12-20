@@ -173,6 +173,7 @@ export async function resendApprovalNotificationsAction(stepInstanceId: string):
         approvalRoleId: step.approvalRoleId,
         requestedForDepartmentId: request.requestedForDepartmentId,
         allowDelegation: true,
+        excludePersonIds: engine.requestPartyIds(request),
       });
       for (const approver of approvers) {
         await db.approvalAssignment.upsert({

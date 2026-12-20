@@ -15,7 +15,7 @@ import { isStoredSecretResendable } from "@/modules/credentials/service";
 import { AutoRefresh } from "@/shared/ui/auto-refresh";
 import { fullName } from "@/shared/utils";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
-import { resolveApprovers } from "@/modules/workflow/engine";
+import { requestPartyIds, resolveApprovers } from "@/modules/workflow/engine";
 
 export const dynamic = "force-dynamic";
 
@@ -117,6 +117,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           approvalRoleId: step.approvalRoleId,
           requestedForDepartmentId: request.requestedForDepartmentId,
           allowDelegation: true,
+          excludePersonIds: requestPartyIds(request),
         });
         liveApprovers.set(
           step.id,

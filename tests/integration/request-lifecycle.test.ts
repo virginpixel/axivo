@@ -557,3 +557,70 @@ describe("corrections return an item to its approver (Doc 09 Ch6)", () => {
     expect(await approvalEmailCount()).toBeGreaterThan(initialEmails);
   }, 120_000);
 });
+
+describe("nobody approves their own request (Doc 00 §6)", () => {
+  it("refuses a request whose requester or requested-for person is an approver, and the engine refuses them too", async () => {
+    const engine = await import("@/modules/workflow/engine");
+    const requestsService = await import("@/modules/requests/service");
+
+    const form = await db.form.findFirstOrThrow({
+      where: { status: "PUBLISHED", companyId: { not: null } },
+    });
+    const company = await db.company.findFirstOrThrow({ where: { id: form.companyId! } });
+    const application = await db.application.findFirstOrThrow();
+    const hod = await db.person.findFirstOrThrow({ where: { employeeId: "E-100" } });
+    const department = await db.department.findFirstOrThrow({ where: { name: "Front Office" } });
+    const position = await db.position.findFirstOrThrow({ where: { name: "Agent" } });
+
+    const submit = (ip: string, requester: { name: string; email: string; id: string }, forWho: { name: string; email: string; id: string }) =>
+      requestsService.submitPublicRequest(
+        { ...actor, ipAddress: ip },
+        {
+          slug: form.slug,
+          requestedForExternalCompany: null,
+          requesterName: requester.name,
+          requesterEmail: requester.email,
+          requesterEmployeeId: requester.id,
+          requesterCompanyId: company.id,
+          requesterDepartmentId: department.id,
+          requesterPositionTitle: position.name,
+          requestedForName: forWho.name,
+          requestedForEmail: forWho.email,
+          requestedForEmployeeId: forWho.id,
+          requestedForCompanyId: company.id,
+          requestedForDepartmentId: department.id,
+          requestedForPositionTitle: position.name, isThirdParty: false,
+          fieldValues: { justification: "Needs it" },
+          items: [{ itemType: "APPLICATION", applicationId: application.id, applicationRoleId: undefined, assetCategoryId: undefined, description: null, fieldValues: {} }],
+          website: "",
+        },
+      );
+
+    const head = { name: "Head OfDept", email: "hod@test.local", id: "E-100" };
+    const employee = { name: "New Employee", email: "employee@test.local", id: "E-200" };
+    const outsider = { name: "Someone Else", email: "someone@test.local", id: "E-904" };
+
+    // The department head approves step 1, so they cannot raise it...
+    await expect(submit("10.0.0.4", head, employee)).rejects.toThrow(/You approve this request/);
+    // ...and it cannot be raised for them either.
+    await expect(submit("10.0.0.5", outsider, head)).rejects.toThrow(/Head OfDept approves this request/);
+
+    // Safety net: if a party becomes an approver after submission, the engine
+    // still will not let them act.
+    const ok = await submit("10.0.0.6", outsider, employee);
+    const request = await db.request.findUniqueOrThrow({
+      where: { id: ok.requestId },
+      include: { items: { include: { workflowInstances: { include: { stepInstances: true } } } } },
+    });
+    const step = request.items[0]!.workflowInstances[0]!.stepInstances.find((s) => s.stepOrder === 1)!;
+    await db.request.update({ where: { id: request.id }, data: { requesterPersonId: hod.id } });
+    await expect(
+      engine.applyApprovalAction(actor, {
+        stepInstanceId: step.id,
+        actingPersonId: hod.id,
+        action: "APPROVED",
+        viaSecureToken: true,
+      }),
+    ).rejects.toThrow(/can't approve a request you made/);
+  }, 120_000);
+});

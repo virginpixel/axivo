@@ -47,6 +47,11 @@ export async function resolveApprovers(
     approvalRoleId: string;
     requestedForDepartmentId: string | null;
     allowDelegation: boolean;
+    /**
+     * People who may not approve: whoever made the request and whoever it is
+     * for. Nobody approves their own request, directly or through a delegation.
+     */
+    excludePersonIds?: string[];
   },
 ): Promise<ResolvedApprover[]> {
   const role = await client.approvalRole.findUnique({ where: { id: params.approvalRoleId } });
@@ -104,13 +109,60 @@ export async function resolveApprovers(
     resolved.push({ person });
   }
 
-  // De-duplicate by acting person.
+  // De-duplicate by acting person, and drop the request's own parties.
+  const excluded = new Set(params.excludePersonIds ?? []);
   const seen = new Set<string>();
   return resolved.filter((entry) => {
+    if (excluded.has(entry.person.id)) return false;
+    if (entry.delegatedFrom && excluded.has(entry.delegatedFrom.id)) return false;
     if (seen.has(entry.person.id)) return false;
     seen.add(entry.person.id);
     return true;
   });
+}
+
+/** The people on a request who may not approve it: who made it and who it is for. */
+export function requestPartyIds(request: {
+  requesterPersonId: string | null;
+  requestedForPersonId: string | null;
+}): string[] {
+  return [request.requesterPersonId, request.requestedForPersonId].filter((id): id is string => !!id);
+}
+
+/**
+ * The first approval step of a workflow at which one of the given people would
+ * be an approver, or null. Checked at submission, so someone who approves a
+ * request can neither raise it nor have it raised for them.
+ */
+export async function findPartyApprover(
+  client: DbClient,
+  params: {
+    workflowId: string;
+    companyId: string;
+    requestedForDepartmentId: string | null;
+    personIds: string[];
+  },
+): Promise<{ stepName: string; personId: string } | null> {
+  if (params.personIds.length === 0) return null;
+  const version = await client.workflowVersion.findFirst({
+    where: { workflowId: params.workflowId, isActive: true },
+    include: { steps: { orderBy: { stepOrder: "asc" } } },
+  });
+  for (const step of version?.steps ?? []) {
+    if (step.stepType === "IT_IMPLEMENTATION") continue;
+    const approvers = await resolveApprovers(client, {
+      companyId: params.companyId,
+      approvalRoleId: step.approvalRoleId,
+      requestedForDepartmentId: params.requestedForDepartmentId,
+      allowDelegation: step.allowDelegation,
+    });
+    for (const approver of approvers) {
+      const ids = [approver.person.id, approver.delegatedFrom?.id];
+      const match = params.personIds.find((id) => ids.includes(id));
+      if (match) return { stepName: step.stepName, personId: match };
+    }
+  }
+  return null;
 }
 
 /**
@@ -172,6 +224,8 @@ interface InstanceContext {
     requesterName: string;
     requesterEmail: string;
     requestedForDepartmentId: string | null;
+    /** Who made the request and who it is for; neither may approve it. */
+    partyPersonIds: string[];
     /**
      * Who each party is, beyond a bare name: an approver needs the employee ID
      * to be sure which "Ahmed" this is, and the company - for a third party,
@@ -246,6 +300,7 @@ async function loadInstanceContext(client: DbClient, instanceId: string): Promis
       requesterName: item.request.requesterName,
       requesterEmail: item.request.requesterEmail,
       requestedForDepartmentId: item.request.requestedForDepartmentId,
+      partyPersonIds: requestPartyIds(item.request),
       requesterDetails: describe(item.request.requesterEmployeeId, companyName(item.request.requesterCompanyId)),
       requestedForDetails: describe(
         item.request.requestedForEmployeeId,
@@ -378,6 +433,7 @@ export async function activateStep(
     approvalRoleId: stepInstance.approvalRoleId,
     requestedForDepartmentId: ic.request.requestedForDepartmentId,
     allowDelegation,
+    excludePersonIds: ic.request.partyPersonIds,
   });
 
   await db.$transaction(async (tx) => {
@@ -565,6 +621,15 @@ export async function applyApprovalAction(
   if (stepInstance.stepType === "IT_IMPLEMENTATION") {
     throw new BusinessRuleError("Implementation steps are completed through the IT portal.");
   }
+  {
+    const parties = await db.request.findFirst({
+      where: { items: { some: { workflowInstances: { some: { id: stepInstance.workflowInstanceId } } } } },
+      select: { requesterPersonId: true, requestedForPersonId: true },
+    });
+    if (parties && requestPartyIds(parties).includes(params.actingPersonId)) {
+      throw new AuthorizationError("You can't approve a request you made or that is for you.");
+    }
+  }
   let assignment = stepInstance.assignments.find((a) => a.personId === params.actingPersonId);
   if (!assignment) {
     // Approvers are resolved live rather than only from the list frozen at
@@ -583,6 +648,7 @@ export async function applyApprovalAction(
       approvalRoleId: stepInstance.approvalRoleId,
       requestedForDepartmentId: ic.request.requestedForDepartmentId,
       allowDelegation: step?.allowDelegation ?? true,
+      excludePersonIds: ic.request.partyPersonIds,
     });
     const resolved = currentApprovers.find((approver) => approver.person.id === params.actingPersonId);
     if (!resolved) {

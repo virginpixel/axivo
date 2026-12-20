@@ -45,7 +45,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "flex h-9 w-full rounded-full border border-input bg-card px-4 text-sm transition-colors",
+      "select-chevron flex h-9 w-full rounded-full border border-input bg-card pl-4 pr-10 text-sm transition-colors",
       "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
       "disabled:cursor-not-allowed disabled:opacity-50",
       className,
