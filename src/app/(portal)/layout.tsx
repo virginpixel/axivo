@@ -15,6 +15,8 @@ import { NavigationPendingProvider, PendingArea } from "./navigation-pending";
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
+  // Staff have no IT console; their page is /my (Doc 26).
+  if (user.systemRoleKey === "STAFF") redirect("/my");
 
   const maintenance = await getSetting<{ enabled: boolean; message: string }>(
     SETTING_KEYS.MAINTENANCE_MODE,

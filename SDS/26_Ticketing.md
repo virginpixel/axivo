@@ -1,0 +1,241 @@
+# Document 26: Ticketing
+
+Added 20 December 2026. Scope recorded in Document 00 §14b.
+
+## Purpose
+Let staff report IT problems from their phone or computer and follow
+them to the end. IT picks tickets up from their property's queue, works
+them from Axivo or from Telegram, and every step is timed and recorded.
+Requests (Document 09) stay for things that need approval, such as
+access and equipment. Tickets are for "something is not working" and
+need no approval.
+
+## Who uses it
+| Who | Account | What they do |
+|---|---|---|
+| Staff | Staff role, email code sign-in | Raise tickets, follow their own tickets, submit request forms, follow their own requests |
+| IT Support, IT Administrator | Existing accounts | Everything Staff can do, plus work tickets for their properties |
+| System Administrator | Existing account | All of the above, plus ticket settings, categories and Telegram setup |
+| Read Only | Existing account | Everything Staff can do, plus see tickets and reports for their properties |
+| Approvers (Department Heads, HR, GM) | None | Unchanged: approve requests from email links |
+
+## Staff sign-in
+- IT turns ticket access on per person: from the person's page, or for
+  several people at once from People. Nobody gets access automatically.
+- A Staff account has no password. The person enters their email or
+  employee ID, gets a 6-digit code by email, and types it in.
+- The code works once, for 10 minutes. Five wrong tries cancel it. At
+  most 3 codes per person in 15 minutes.
+- The sign-in page always answers "If you have access, a code is on its
+  way", so it does not tell anyone which addresses exist.
+- Access turns off by itself when the person is made inactive or their
+  clearance is completed. IT can also turn it off.
+- IT accounts keep signing in with a username and password.
+
+## The staff page
+One phone-friendly page at `/my`, after sign-in. Once request forms
+move behind sign-in (phase 3), the site root opens it too:
+- **New ticket**
+- **My tickets**: tickets raised by them or for them
+- **Request something**: the request forms (Document 22)
+- **My requests**: requests they submitted or that are for them
+
+IT accounts see the same page from a link in the sidebar.
+
+## Raising a ticket
+| Field | Notes |
+|---|---|
+| Property | Required. Starts on the person's own company. Decides which queue the ticket goes to. |
+| Category | Required. From Settings → Ticket categories. |
+| Application | Shown when the category is Applications. Picked from the Application register, limited to applications that property uses. |
+| Topic | Shown when the category is Other, or the application is not in the list. Free text. |
+| Location | Optional. From Settings → Locations for that property. |
+| Asset | Optional. "Which device?" from the devices assigned to the person. |
+| Title | Required. One line. |
+| Description | Required. |
+| Photos | Optional. Up to 5 pictures (JPG, PNG, WEBP or GIF), 10 MB each and 24 MB in all. |
+| For someone else | Optional. Pick a person from People. The ticket shows both names. |
+| Related ticket | Set when the ticket is raised from an older ticket ("Still a problem? Raise a new ticket"). |
+
+The requester cannot set priority. IT sets it.
+
+## Ticket number
+TKT-2026-000123: year, then a running number, like request numbers.
+
+## Starting categories
+Admins can rename, add, reorder and turn off categories in Settings.
+- Applications (pick the application)
+- Computer and laptop
+- Printer and scanner
+- Network and Wi-Fi
+- Email
+- Account and password
+- Phone and extension
+- TV and IPTV
+- CCTV
+- Audio and video (meeting rooms, events)
+- New setup or move (new desk, new starter's PC)
+- Other (type the topic)
+
+## IT logging a ticket for someone
+For phone calls, walk-ins and emails. IT fills the same form, picks who
+it is for, and picks how it came in: Phone, Walk-in or Email. The
+ticket records who logged it. IT can set the priority and acknowledge
+it straight away.
+
+## Priority
+Low, Normal (default), High, Urgent. Set and changed by IT. Each
+change is recorded.
+
+## Statuses
+| Step | From | To | Who | Note |
+|---|---|---|---|---|
+| Acknowledge | New | Acknowledged | IT for that property | No. The ticket is assigned to them. |
+| Start | Acknowledged | In progress | Assignee | No |
+| Put on hold | Acknowledged, In progress | On hold | Assignee | Required (waiting on user, vendor, parts) |
+| Resume | On hold | In progress | Assignee | No |
+| Complete | Acknowledged, In progress, On hold | Completed | Assignee | Required. Sent to the requester. |
+| Reopen | Completed | Acknowledged | Requester, or IT | Required. Within 7 days of completion. |
+| Cancel | Any open status | Cancelled | Requester, or IT | Required for IT |
+
+- Completed means closed. There is no separate Closed status.
+- Reopen goes back to the same IT person. If that person no longer has
+  access, it goes back to the queue as New.
+- After 7 days a completed ticket cannot be reopened. The requester
+  raises a new ticket from it instead, and it is linked as the related
+  ticket. The 7 days can be changed in Settings.
+- IT for that property can take a ticket, reassign it to another IT
+  person who has that property, or put it back in the queue as New.
+- Every step records who, when, from where (Axivo, Telegram or email)
+  and the note.
+
+## Property access for IT
+- Each IT account has a list of properties whose tickets it can see and
+  work: a "Ticket properties" setting on the user, set by a System
+  Administrator. A new IT account starts with its own company.
+- This is a scope on data, not a permission. What a user can do still
+  comes from their role (Document 00 §7).
+- The Tickets page has a property filter. It starts on all of the
+  user's properties.
+
+## Comments
+- The requester and IT can add comments and photos to an open ticket.
+- IT can add internal notes that the requester does not see.
+- A comment on a completed ticket within 7 days does not reopen it. It
+  is added and the assignee is told.
+
+## Notifications
+| Event | Requester (email) | IT (in-app) | Telegram |
+|---|---|---|---|
+| Ticket raised | Confirmation with the number | IT for the property | New ticket post with buttons |
+| Acknowledged | Who is on it | - | Update |
+| On hold | The reason | - | Update |
+| Comment from IT | The comment | - | - |
+| Comment from requester | - | Yes | Update |
+| Completed | The completion note, and how to reopen | - | Update |
+| Reopened | The reason | Assignee, or IT for the property if back in the queue | Update |
+| Reassigned | Who is on it now | New assignee | Update |
+| Cancelled | The reason | Assignee | Update |
+
+The person who made a change is not emailed about it. Internal notes
+never go to the requester or to Telegram.
+
+## Replying by email
+Not in this version. Ticket emails say to reply from the ticket page.
+Adding email replies to tickets is a later phase; it needs the ticket
+mailbox decided first.
+
+## Telegram
+- A System Administrator creates a bot in BotFather and puts its token
+  in Settings → Telegram. The token is stored encrypted.
+- The bot is added to a Telegram group or channel. Settings holds one
+  default chat, and each property can have its own chat instead.
+- The worker asks Telegram for updates (long polling). Axivo needs
+  internet access out to Telegram, but no public address and no
+  webhook.
+- **Linking:** each IT user opens "Link Telegram" on their profile,
+  which opens a private chat with the bot using a one-time code (valid
+  15 minutes). After that the bot knows which Axivo user taps a button.
+  Unlinking is on the same page. Disabling the user unlinks them.
+- **New ticket post:** number, property, location, category,
+  title, requester, the first 300 characters of the description, a link
+  to the ticket, and buttons.
+- **Buttons:** Acknowledge on a new ticket. After that, Start, On hold
+  and Complete, for the assignee. The post is edited to show the current
+  status and who has it. Each change is also posted as a reply under the
+  ticket's post, so the history shows in the same chat.
+- **Notes from Telegram:** On hold and Complete need a note. The bot
+  asks in the private chat with the user ("Send the completion note for
+  TKT-2026-000123"). The next message there becomes the note. /cancel
+  stops it.
+- **Commands** in the private chat: /mine (my open tickets), /open (the
+  open queue for my properties), /ticket TKT-2026-000123.
+- A tap from someone who is not linked, or who does not have that
+  property, gets a short "You can't do this" pop-up and changes nothing.
+- Photos are not sent to Telegram. Ticket text is, so the requester's
+  name and description pass through Telegram. The bot never sends
+  passwords or credentials.
+- Every Telegram action is recorded in the audit log as the linked user.
+
+## Timing
+Calendar time, no working hours and no targets in this version.
+- Time to acknowledge: raised to acknowledged.
+- Time to complete: raised to first completed.
+- Time on hold: total time in On hold.
+- Reopens: how many times a ticket was reopened.
+
+## Reports
+Each report filters by property and date range, and exports to CSV and
+Excel like the other reports.
+- Tickets by requester, department, property, category and application
+- Tickets over time (by day, week or month)
+- Open tickets and their age
+- Average time to acknowledge and to complete, by property, category
+  and IT person
+- Tickets handled per IT person
+- Repeat requesters
+- Repeat assets and applications (the same device or system again)
+- Reopened tickets
+
+A Tickets dashboard shows open count, new today, completed this week,
+average times and the trend.
+
+## Request forms behind sign-in
+- Request forms need sign-in. The requester is the signed-in person;
+  their name, email, employee ID, department and position come from
+  People and are not typed.
+- If the person has no department in People, the form asks for one,
+  because it decides the Department Head approver.
+- "Requested for" picks a person from People, or takes typed details for
+  someone not in People yet, such as a new joiner or a contractor.
+  Coordinators and supervisors submit these for them.
+- Emailed form links (`/r/<slug>`) ask for sign-in, then open the form.
+- Approvers still approve from email links with no account.
+  Acknowledgement links for credentials and handovers do not change.
+
+## Permissions
+| Permission | Staff | IT Support | IT Administrator | Read Only | System Administrator |
+|---|---|---|---|---|---|
+| tickets.submit | Yes | Yes | Yes | Yes | Yes |
+| tickets.view | Own only | Their properties | Their properties | Their properties | All |
+| tickets.work | No | Yes | Yes | No | Yes |
+| tickets.manage | No | No | No | No | Yes |
+| requests.submit | Yes | Yes | Yes | Yes | Yes |
+
+tickets.manage covers ticket categories, ticket settings, Telegram
+and users' ticket properties.
+
+## Audit
+Raising, every status change, priority change, assignment, comment,
+internal note, reopen, cancel, Telegram link and unlink, sign-in codes
+sent and used, and settings changes are recorded in the audit log.
+
+## Phases
+1. Staff sign-in, tickets, statuses, IT queue, comments, emails and
+   in-app alerts, logging for someone.
+2. Telegram.
+3. Request forms behind sign-in.
+4. Reports and the Tickets dashboard.
+5. Later: replying by email.
+
+Each phase can be released on its own.

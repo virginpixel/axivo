@@ -39,6 +39,12 @@ Version 1 does **not** include:
 -   OAuth Login
 -   Multi-Factor Authentication (MFA)
 
+Staff accounts (Document 26) sign in with a one-time code sent to their
+email instead of a password. Axivo makes and checks the code itself, so
+this is still local authentication. It is not MFA and not an outside
+login provider. All other accounts sign in with a username and
+password.
+
 ------------------------------------------------------------------------
 
 # 3. APIs
@@ -51,6 +57,10 @@ Document 18 describes the internal service architecture only.
 
 No external API gateway, SDK, GraphQL or third-party developer API shall
 be implemented.
+
+Ticketing (Document 26) calls out to the Telegram Bot API (long
+polling, no webhook). This is an outgoing connection from the worker.
+Axivo still exposes no API and needs no public endpoint for it.
 
 ------------------------------------------------------------------------
 
@@ -89,21 +99,34 @@ Only the following users require Axivo portal accounts:
 -   IT Administrator
 -   IT Support
 -   Read Only
+-   Staff (added 20 December 2026): employees IT turns on, one by one,
+    to raise tickets and submit request forms (Document 26). Staff see
+    only their own tickets and requests.
+
+Approvers are not given accounts for approving. A Department Head who
+also has Staff access still approves from the email link.
 
 ------------------------------------------------------------------------
 
 # 6. People
 
-A requester may submit a public request even if neither the Requester
-nor Requested For exists in the People directory.
+Changed 20 December 2026. Request forms are no longer public. They
+need sign-in, so the Requester is always the signed-in person and
+always exists in People.
+
+The Requested For person may still not exist in People, for example a
+new joiner or a contractor. Coordinators and supervisors submit those
+requests for them.
 
 Matching should be attempted where possible.
 
-If no match exists:
+If the Requested For person has no match:
 
 -   The request proceeds normally.
 -   People records may be created later during IT implementation if
     required.
+
+Approval links and acknowledgement links still work without sign-in.
 
 ------------------------------------------------------------------------
 
@@ -116,6 +139,11 @@ Permissions are assigned to Roles.
 Users receive permissions only through assigned Roles.
 
 Per-user permission overrides are **not** supported in Version 1.
+
+Ticket properties (Document 26) are a per-user list of which
+properties' tickets an IT account can see and work. They limit data,
+not actions, so they are not a permission override. What a user can do
+still comes only from their role.
 
 ------------------------------------------------------------------------
 
@@ -206,6 +234,8 @@ The official SDS includes:
 -   Document 22 -- Forms & Form Builder
 -   Document 23 -- Contracts & Agreements
 -   Document 24 -- Infrastructure & Credential Vault
+-   Document 25 -- IT Budgets (OPEX and CAPEX)
+-   Document 26 -- Ticketing
 
 ------------------------------------------------------------------------
 
@@ -319,6 +349,35 @@ Decisions:
 -   Integrations between applications (FIAS, OHIP, email, SFTP and
     others, kept as a list in Settings) are recorded once and shown on
     both applications.
+
+------------------------------------------------------------------------
+
+# 14b. Ticketing (decided 20 December 2026)
+
+Axivo includes ticketing for IT problems (Document 26). Tickets are a
+separate module from Requests: no approvals, no workflow.
+
+Decisions:
+
+-   Staff sign in with an email code. IT turns access on per person.
+-   The person picks the property when raising a ticket. It goes to that
+    property's queue. Any IT user with that property can acknowledge
+    it, which assigns it to them.
+-   IT accounts have a list of ticket properties. The Tickets page
+    filters by property and starts on all of them.
+-   Statuses: New, Acknowledged, In progress, On hold, Completed,
+    Cancelled. Completed is closed. The requester can reopen within 7
+    days, or raise a new ticket linked to the old one.
+-   IT can log tickets for people who phone, walk in or email, such as
+    the General Manager. There is no VIP flag.
+-   Telegram: the bot posts to a group or channel, takes status changes
+    from buttons, and posts every update in the same chat.
+-   Replying to ticket emails is left for later. New emails do not
+    create tickets.
+-   Times are measured only. No targets or escalations in this version.
+-   Categories come from a Settings list. Applications are picked from
+    the Application register; anything else can be typed.
+-   Request forms move behind sign-in (§6).
 
 ------------------------------------------------------------------------
 

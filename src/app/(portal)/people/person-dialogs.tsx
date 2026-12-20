@@ -497,11 +497,14 @@ export function AccountControls({
   isEnabled,
   currentRoleId,
   roles,
+  usesPassword = true,
 }: {
   systemUserId: string;
   isEnabled: boolean;
   currentRoleId: string;
   roles: { id: string; name: string }[];
+  /** Staff accounts sign in with an email code, so there is no password to reset. */
+  usesPassword?: boolean;
 }) {
   const { run, loading, fieldErrors } = useAction();
   const [resetOpen, setResetOpen] = useState(false);
@@ -537,41 +540,43 @@ export function AccountControls({
       >
         {isEnabled ? "Disable account" : "Enable account"}
       </Button>
-      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
-        <DialogTrigger asChild>
-          <Button variant="outline" size="sm" className="w-full justify-center">
-            <KeyRound className="h-4 w-4" /> Reset password
-          </Button>
-        </DialogTrigger>
-        <DialogContent title="Reset password" description="Existing sessions will be signed out.">
-          <Label htmlFor="reset-password" required>New password</Label>
-          <Input
-            id="reset-password"
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            autoComplete="new-password"
-          />
-          <FieldError message={fieldErrors.newPassword} />
-          <div className="mt-4 flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setResetOpen(false)}>Cancel</Button>
-            <Button
-              loading={loading}
-              onClick={() =>
-                run(() => resetSystemUserPasswordAction({ systemUserId, newPassword }), {
-                  successMessage: "Password reset.",
-                  onSuccess: () => {
-                    setResetOpen(false);
-                    setNewPassword("");
-                  },
-                })
-              }
-            >
-              Reset password
+      {usesPassword ? (
+        <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="w-full justify-center">
+              <KeyRound className="h-4 w-4" /> Reset password
             </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </DialogTrigger>
+          <DialogContent title="Reset password" description="Existing sessions will be signed out.">
+            <Label htmlFor="reset-password" required>New password</Label>
+            <Input
+              id="reset-password"
+              type="password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              autoComplete="new-password"
+            />
+            <FieldError message={fieldErrors.newPassword} />
+            <div className="mt-4 flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setResetOpen(false)}>Cancel</Button>
+              <Button
+                loading={loading}
+                onClick={() =>
+                  run(() => resetSystemUserPasswordAction({ systemUserId, newPassword }), {
+                    successMessage: "Password reset.",
+                    onSuccess: () => {
+                      setResetOpen(false);
+                      setNewPassword("");
+                    },
+                  })
+                }
+              >
+                Reset password
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }

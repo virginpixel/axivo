@@ -8,6 +8,7 @@ import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { fullName } from "@/shared/utils";
 import { PersonDialog } from "./person-dialogs";
+import { TicketAccessBulkDialog } from "./ticket-access-bulk";
 import type { Prisma } from "@prisma/client";
 
 export const metadata = { title: "People" };
@@ -84,12 +85,51 @@ export default async function PeoplePage({
 
   const orgData = { companies, departments, positions, locations };
 
+  // People with no account yet, for turning ticket access on in bulk (Doc 26).
+  const canManageAccounts = user.permissions.has("people.accounts.manage");
+  const withoutAccount = canManageAccounts
+    ? await db.person.findMany({
+        where: { deletedAt: null, isActive: true, systemUser: null, ...companyScope },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          employeeId: true,
+          departmentId: true,
+          company: { select: { name: true } },
+          department: { select: { name: true } },
+        },
+      })
+    : [];
+  const companyName = new Map(companies.map((company) => [company.id, company.name]));
+
   return (
     <div>
       <PageHeader
         title="People"
         description="The employee directory."
-        actions={canManage ? <PersonDialog orgData={orgData} /> : undefined}
+        actions={
+          canManage || canManageAccounts ? (
+            <>
+              {canManageAccounts ? (
+                <TicketAccessBulkDialog
+                  people={withoutAccount.map((person) => ({
+                    id: person.id,
+                    name: fullName(person),
+                    hint: [person.employeeId, person.department?.name, person.company.name].filter(Boolean).join(" · "),
+                    departmentId: person.departmentId,
+                  }))}
+                  departments={departments.map((department) => ({
+                    id: department.id,
+                    name: companies.length > 1 ? `${department.name} · ${companyName.get(department.companyId) ?? ""}` : department.name,
+                  }))}
+                />
+              ) : null}
+              {canManage ? <PersonDialog orgData={orgData} /> : null}
+            </>
+          ) : undefined
+        }
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-2">

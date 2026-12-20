@@ -14,6 +14,7 @@ import {
   FormInput,
   GitBranch,
   Inbox,
+  LifeBuoy,
   FolderOpen,
   BarChart3,
   Building2,
@@ -57,6 +58,7 @@ const NAV_SECTIONS: { startsAt: string; label: string | null }[] = [
 const NAV_ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: <LayoutDashboard className="h-4 w-4" />, permission: "reports.view" },
   { href: "/requests", label: "Requests", icon: <Inbox className="h-4 w-4" />, permission: "requests.view" },
+  { href: "/tickets", label: "Tickets", icon: <LifeBuoy className="h-4 w-4" />, permission: "tickets.view" },
   { href: "/people", label: "People", icon: <Users className="h-4 w-4" />, permission: "people.view" },
   { href: "/applications", label: "Applications", icon: <AppWindow className="h-4 w-4" />, permission: "applications.view" },
   { href: "/licenses", label: "Licenses", icon: <KeyRound className="h-4 w-4" />, permission: "licenses.view" },

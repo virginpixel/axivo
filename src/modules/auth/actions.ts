@@ -11,6 +11,9 @@ import { recordAudit } from "@/shared/audit/audit";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ok, toActionError, AuthenticationError, RateLimitedError, ValidationError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
+import { SYSTEM_ROLE_KEYS } from "@/shared/auth/permissions";
+import { requestLoginCode, verifyLoginCode } from "@/modules/auth/login-code";
+import { landingPath, safeNextPath } from "@/modules/auth/landing";
 
 /**
  * Authentication actions (SDS Doc 05 Ch2).
@@ -22,6 +25,7 @@ const loginSchema = z
   .object({
     username: z.string().trim().min(1, "Username is required.").max(100),
     password: z.string().min(1, "Password is required.").max(200),
+    next: z.string().max(500).optional(),
   })
   .strict();
 
@@ -56,7 +60,11 @@ export async function loginAction(raw: unknown): Promise<ActionResult<{ redirect
       include: { person: true, systemRole: true },
     });
 
-    const passwordValid = user ? await verifyPassword(user.passwordHash, input.password) : false;
+    // Staff accounts have no password; they sign in with an email code.
+    const passwordValid =
+      user?.passwordHash && user.systemRole.key !== SYSTEM_ROLE_KEYS.STAFF
+        ? await verifyPassword(user.passwordHash, input.password)
+        : false;
     const accountUsable =
       !!user && user.isEnabled && user.person.isActive && !user.person.deletedAt && user.systemRole.isActive;
 
@@ -99,7 +107,97 @@ export async function loginAction(raw: unknown): Promise<ActionResult<{ redirect
         targetLabel: user.username,
       },
     );
-    return ok({ redirectTo: "/dashboard" });
+    return ok({ redirectTo: safeNextPath(input.next) ?? landingPath(user.systemRole.key) });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const codeRequestSchema = z
+  .object({
+    identifier: z.string().trim().min(1, "Enter your email or employee ID.").max(200),
+  })
+  .strict();
+
+/**
+ * Step 1 of Staff sign-in: email a code. Always answers the same way, so the
+ * form never reveals which addresses have access (Doc 26).
+ */
+export async function requestLoginCodeAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const input = parse(codeRequestSchema, raw);
+    const requestHeaders = await headers();
+    await requestLoginCode(input.identifier, {
+      ip: getClientIp(requestHeaders),
+      userAgent: requestHeaders.get("user-agent")?.slice(0, 512) ?? null,
+    });
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+const codeVerifySchema = z
+  .object({
+    identifier: z.string().trim().min(1, "Enter your email or employee ID.").max(200),
+    code: z.string().trim().min(1, "Enter the code from the email.").max(20),
+    next: z.string().max(500).optional(),
+  })
+  .strict();
+
+/** Step 2 of Staff sign-in: check the code and start a session. */
+export async function verifyLoginCodeAction(raw: unknown): Promise<ActionResult<{ redirectTo: string }>> {
+  try {
+    const input = parse(codeVerifySchema, raw);
+    const requestHeaders = await headers();
+    const ip = getClientIp(requestHeaders);
+    const userAgent = requestHeaders.get("user-agent")?.slice(0, 512) ?? null;
+    const baseAudit = { actorLabel: input.identifier, ipAddress: ip, userAgent };
+
+    const throttle = await checkLoginThrottle(ip, input.identifier);
+    if (throttle.blocked) {
+      throw new RateLimitedError("Too many wrong codes. Wait a few minutes and try again.");
+    }
+
+    const maintenance = await getSetting<{ enabled: boolean; message: string }>(
+      SETTING_KEYS.MAINTENANCE_MODE,
+    );
+    if (maintenance.enabled) {
+      throw new AuthenticationError(
+        maintenance.message || "The system is currently under maintenance. Please try again later.",
+      );
+    }
+
+    let user;
+    try {
+      user = await verifyLoginCode(input.identifier, input.code);
+    } catch (error) {
+      await recordLoginFailure(ip, input.identifier);
+      await recordAudit(baseAudit, {
+        module: "security",
+        eventType: "login.failed",
+        action: "Failed sign in with an email code",
+        outcome: "FAILURE",
+      });
+      throw error;
+    }
+
+    await resetLoginThrottle(ip, input.identifier);
+    await destroyCurrentSession().catch(() => undefined);
+    await createSession(user.id);
+    await db.systemUser.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+    await recordAudit(
+      { ...baseAudit, actorLabel: user.username, actorUserId: user.id, actorPersonId: user.personId, companyId: user.person.companyId },
+      {
+        module: "security",
+        eventType: "login.succeeded",
+        action: "Signed in with an email code",
+        targetType: "system_user",
+        targetId: user.id,
+        targetLabel: user.username,
+      },
+    );
+    return ok({ redirectTo: safeNextPath(input.next) ?? landingPath(SYSTEM_ROLE_KEYS.STAFF) });
   } catch (error) {
     return toActionError(error);
   }
@@ -146,7 +244,10 @@ export async function changeOwnPasswordAction(raw: unknown): Promise<ActionResul
       throw new ValidationError(undefined, { confirmPassword: "Passwords do not match." });
     }
     const record = await db.systemUser.findUnique({ where: { id: user.userId } });
-    if (!record || !(await verifyPassword(record.passwordHash, input.currentPassword))) {
+    if (!record?.passwordHash) {
+      throw new ValidationError("Your account signs in with an email code, so it has no password.");
+    }
+    if (!(await verifyPassword(record.passwordHash, input.currentPassword))) {
       throw new ValidationError(undefined, { currentPassword: "Current password is incorrect." });
     }
     const policy = await getSetting<PasswordPolicy>(SETTING_KEYS.PASSWORD_POLICY);

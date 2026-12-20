@@ -36,6 +36,7 @@ import { DeleteButton } from "@/shared/ui/delete-button";
 import { deleteLocationAction } from "@/modules/organization/actions";
 import { deleteDeviceTypeAction } from "@/modules/infrastructure/actions";
 import { DeviceTypeDialog, DeviceTypeToggle } from "./device-type-dialogs";
+import { TicketCategoryDialog, TicketCategoryRowActions, TicketSettingsForm } from "./ticket-settings";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ const TABS = [
   { key: "integration-types", label: "Integration Types" },
   { key: "currencies", label: "Currencies" },
   { key: "device-types", label: "Device Types" },
+  { key: "tickets", label: "Tickets" },
   { key: "security", label: "Security" },
   { key: "email", label: "Email (SMTP)" },
   { key: "notifications", label: "Notifications" },
@@ -107,6 +109,7 @@ export default async function SettingsPage({
           {tab === "integration-types" ? <IntegrationTypesTab /> : null}
           {tab === "currencies" ? <CurrenciesTab canManage={canManage} /> : null}
           {tab === "device-types" ? <DeviceTypesTab canManage={canManage} /> : null}
+          {tab === "tickets" ? <TicketsTab canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "security" ? <SecurityTab canManage={canSecurity} /> : null}
           {tab === "email" ? <EmailTab canManage={canManage} /> : null}
           {tab === "notifications" ? <NotificationsTab canManage={canManage} /> : null}
@@ -390,6 +393,60 @@ async function IntegrationTypesTab() {
       description="How one application talks to another, such as FIAS or SFTP."
       items={items}
     />
+  );
+}
+
+/** Ticket categories and the reopen window (Doc 26). */
+async function TicketsTab({ canManage }: { canManage: boolean }) {
+  const [categories, settings] = await Promise.all([
+    db.ticketCategory.findMany({
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      include: { _count: { select: { tickets: true } } },
+    }),
+    getSetting<{ reopenDays: number }>(SETTING_KEYS.TICKET_SETTINGS),
+  ]);
+  const kindLabel = { STANDARD: "", APPLICATIONS: "Then pick the application", OTHER: "Then type the topic" } as const;
+  return (
+    <div className="space-y-8">
+      <section aria-label="Ticket categories">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold">Ticket categories</h2>
+            <p className="text-sm text-muted-foreground">What people pick when they report a problem, in this order.</p>
+          </div>
+          {canManage ? <TicketCategoryDialog /> : null}
+        </div>
+        <Table>
+          <THead><TR><TH>Category</TH><TH>Tickets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
+          <TBody>
+            {categories.map((category, index) => (
+              <TR key={category.id}>
+                <TD>
+                  <span className="font-medium">{category.name}</span>
+                  {kindLabel[category.kind] ? <p className="text-xs text-muted-foreground">{kindLabel[category.kind]}</p> : null}
+                </TD>
+                <TD className="tabular-nums">{category._count.tickets}</TD>
+                <TD>{category.isActive ? "Shown" : "Hidden"}</TD>
+                {canManage ? (
+                  <TD>
+                    <TicketCategoryRowActions
+                      category={{ id: category.id, name: category.name, isActive: category.isActive }}
+                      first={index === 0}
+                      last={index === categories.length - 1}
+                      used={category._count.tickets > 0}
+                    />
+                  </TD>
+                ) : null}
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      </section>
+      <section aria-label="Reopening">
+        <h2 className="mb-3 text-base font-semibold">Reopening</h2>
+        <TicketSettingsForm reopenDays={settings.reopenDays} canManage={canManage} />
+      </section>
+    </div>
   );
 }
 

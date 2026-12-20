@@ -16,6 +16,7 @@ const SYSTEM_ROLES: { key: string; name: string; description: string }[] = [
   { key: "IT_ADMINISTRATOR", name: "IT Administrator", description: "Manages IT operations: people, applications, assets, licenses, requests and workflows." },
   { key: "IT_SUPPORT", name: "IT Support", description: "Handles implementations, assignments and day-to-day IT support tasks." },
   { key: "READ_ONLY", name: "Read Only", description: "View-only access for auditors and observers." },
+  { key: "STAFF", name: "Staff", description: "Employees who raise tickets. Signs in with an email code; no IT console." },
 ];
 
 const APPROVAL_ROLES: { key: string; name: string; description: string }[] = [
@@ -101,6 +102,70 @@ const NOTIFICATION_TEMPLATES: { key: string; name: string; type: string; subject
     variables: ["requestNumber", "actionButton"],
   },
   {
+    key: "ticket_created",
+    name: "Ticket Raised",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}}: {{ticketTitle}}",
+    body: "Dear {{recipientName}},<br/><br/>We have your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}}.<br/>IT at {{propertyName}} will pick it up soon.{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "propertyName", "ticketButton"],
+  },
+  {
+    key: "ticket_acknowledged",
+    name: "Ticket Acknowledged",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}}: {{assigneeName}} is on it",
+    body: "Dear {{recipientName}},<br/><br/><strong>{{assigneeName}}</strong> is looking at your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}}.{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "assigneeName", "ticketButton"],
+  },
+  {
+    key: "ticket_on_hold",
+    name: "Ticket On Hold",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}} is on hold",
+    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} is on hold.<br/>Reason: {{note}}{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "note", "ticketButton"],
+  },
+  {
+    key: "ticket_comment",
+    name: "Ticket Comment from IT",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}}: new comment",
+    body: "Dear {{recipientName}},<br/><br/><strong>{{actorName}}</strong> added a comment to your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}}.<br/><br/>{{note}}<br/><br/>To answer, open the ticket.{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "actorName", "note", "ticketButton"],
+  },
+  {
+    key: "ticket_completed",
+    name: "Ticket Completed",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}} is completed",
+    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} is completed.<br/>{{assigneeName}}: {{note}}<br/><br/>If it is still not working, you can reopen it from the ticket page within {{reopenDays}} days.{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "assigneeName", "note", "reopenDays", "ticketButton"],
+  },
+  {
+    key: "ticket_reopened",
+    name: "Ticket Reopened",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}} is reopened",
+    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} is open again.<br/>Reason: {{note}}{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "note", "ticketButton"],
+  },
+  {
+    key: "ticket_reassigned",
+    name: "Ticket Reassigned",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}}: {{assigneeName}} is on it now",
+    body: "Dear {{recipientName}},<br/><br/><strong>{{assigneeName}}</strong> is now looking at your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}}.{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "assigneeName", "ticketButton"],
+  },
+  {
+    key: "ticket_cancelled",
+    name: "Ticket Cancelled",
+    type: "TICKET_UPDATE",
+    subject: "Ticket {{ticketNumber}} is cancelled",
+    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} is cancelled.<br/>Reason: {{note}}{{ticketButton}}",
+    variables: ["recipientName", "ticketNumber", "ticketTitle", "note", "ticketButton"],
+  },
+  {
     key: "system_alert",
     name: "System Alert",
     type: "SYSTEM_ALERT",
@@ -136,6 +201,7 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     "contracts.view", "contracts.manage",
     "infrastructure.view", "infrastructure.manage", "infrastructure.credentials.manage", "infrastructure.configs.view",
     "budgets.view", "budgets.manage",
+    "tickets.submit", "tickets.view", "tickets.work",
     "forms.view", "forms.manage",
     "workflows.view", "workflows.manage", "workflows.admin",
     "requests.view", "requests.admin", "requests.implement",
@@ -150,6 +216,7 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     "licenses.view", "licenses.assignments.manage",
     "assets.view", "assets.assignments.manage", "assets.maintenance.manage",
     "contracts.view", "infrastructure.view", "forms.view", "workflows.view",
+    "tickets.submit", "tickets.view", "tickets.work",
     "requests.view", "requests.implement",
     "documents.view", "documents.manage",
     "notifications.view", "reports.view",
@@ -158,7 +225,9 @@ const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
     "organization.view", "people.view", "applications.view", "licenses.view",
     "assets.view", "contracts.view", "infrastructure.view", "forms.view", "workflows.view",
     "requests.view", "documents.view", "notifications.view", "reports.view", "audit.view",
+    "tickets.submit", "tickets.view",
   ],
+  STAFF: ["tickets.submit"],
 };
 
 const ALL_PERMISSIONS = [
@@ -171,6 +240,7 @@ const ALL_PERMISSIONS = [
   "infrastructure.view", "infrastructure.manage", "infrastructure.credentials.manage", "infrastructure.credentials.reveal",
   "infrastructure.configs.view",
   "budgets.view", "budgets.manage", "budgets.approve",
+  "tickets.submit", "tickets.view", "tickets.work", "tickets.manage",
   "forms.view", "forms.manage",
   "workflows.view", "workflows.manage", "workflows.admin",
   "requests.view", "requests.admin", "requests.implement",
@@ -200,6 +270,33 @@ async function main(): Promise<void> {
         update: {},
       });
     }
+  }
+
+  // Ticket categories are seeded once, on an empty table, so an admin's
+  // renames and removals stick across upgrades (Doc 26).
+  if ((await prisma.ticketCategory.count()) === 0) {
+    console.log("[seed] Seeding ticket categories...");
+    const categories: Array<{ name: string; kind?: "APPLICATIONS" | "OTHER" }> = [
+      { name: "Applications", kind: "APPLICATIONS" },
+      { name: "Computer and laptop" },
+      { name: "Printer and scanner" },
+      { name: "Network and Wi-Fi" },
+      { name: "Email" },
+      { name: "Account and password" },
+      { name: "Phone and extension" },
+      { name: "TV and IPTV" },
+      { name: "CCTV" },
+      { name: "Audio and video" },
+      { name: "New setup or move" },
+      { name: "Other", kind: "OTHER" },
+    ];
+    await prisma.ticketCategory.createMany({
+      data: categories.map((category, index) => ({
+        name: category.name,
+        kind: category.kind ?? "STANDARD",
+        sortOrder: index,
+      })),
+    });
   }
 
   // Device types are seeded once, on an empty table, so a type an admin

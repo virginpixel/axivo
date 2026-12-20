@@ -3,12 +3,19 @@ import { getCurrentUser } from "@/shared/auth/session";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { isFirstRun } from "@/modules/setup/service";
 import { LoginForm } from "./login-form";
+import { landingPath, safeNextPath } from "@/modules/auth/landing";
 
 export const metadata = { title: "Sign in" };
 
-export default async function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  const { next } = await searchParams;
+  const nextPath = safeNextPath(next);
   const user = await getCurrentUser();
-  if (user) redirect("/dashboard");
+  if (user) redirect(nextPath ?? landingPath(user.systemRoleKey));
   // A brand-new installation has no administrator yet: send the first visitor
   // to the one-time setup screen instead of an unusable sign-in form.
   if (await isFirstRun()) redirect("/setup");
@@ -90,15 +97,12 @@ export default async function LoginPage() {
               </span>
             )}
             <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Use your {systemName} portal account to continue.
-            </p>
           </div>
 
-          <LoginForm />
+          <LoginForm next={nextPath ?? undefined} />
 
           <p className="mt-8 text-xs leading-relaxed text-muted-foreground">
-            Access is restricted to authorised IT portal users.
+            Only people IT has given access can sign in.
           </p>
         </div>
       </section>

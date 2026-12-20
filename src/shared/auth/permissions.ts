@@ -51,6 +51,12 @@ export const PERMISSIONS = {
   "budgets.manage": "Create budgets and edit their lines while in draft, and submit them",
   "budgets.approve": "Approve budgets, return them to draft and reopen approved ones",
 
+  // Tickets (Doc 26)
+  "tickets.submit": "Raise tickets and follow your own",
+  "tickets.view": "See tickets for your ticket properties",
+  "tickets.work": "Acknowledge, update and complete tickets, and log tickets for others",
+  "tickets.manage": "Manage ticket categories, ticket settings and users' ticket properties",
+
   // Forms
   "forms.view": "View forms",
   "forms.manage": "Create, edit, publish and archive forms",
@@ -122,6 +128,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
     "infrastructure.configs.view",
     "budgets.view",
     "budgets.manage",
+    "tickets.submit",
+    "tickets.view",
+    "tickets.work",
     "forms.view",
     "forms.manage",
     "workflows.view",
@@ -152,6 +161,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
     "assets.maintenance.manage",
     "contracts.view",
     "infrastructure.view",
+    "tickets.submit",
+    "tickets.view",
+    "tickets.work",
     "forms.view",
     "workflows.view",
     "requests.view",
@@ -169,6 +181,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
     "assets.view",
     "contracts.view",
     "infrastructure.view",
+    "tickets.submit",
+    "tickets.view",
     "forms.view",
     "workflows.view",
     "requests.view",
@@ -177,6 +191,8 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, Permission[]> = {
     "reports.view",
     "audit.view",
   ],
+  /** Employees IT turns on to raise tickets (Doc 26). No IT console. */
+  STAFF: ["tickets.submit"],
 };
 
 export const SYSTEM_ROLE_KEYS = {
@@ -184,6 +200,7 @@ export const SYSTEM_ROLE_KEYS = {
   IT_ADMINISTRATOR: "IT_ADMINISTRATOR",
   IT_SUPPORT: "IT_SUPPORT",
   READ_ONLY: "READ_ONLY",
+  STAFF: "STAFF",
 } as const;
 
 export const APPROVAL_ROLE_KEYS = {

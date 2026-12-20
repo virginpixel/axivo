@@ -29,6 +29,7 @@ import { deletePersonAction } from "@/modules/people/actions";
 import { Eye, Download } from "lucide-react";
 import { AssignmentRowActions } from "../../applications/application-dialogs";
 import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
+import { TicketPropertiesDialog, TurnOnTicketAccessButton } from "./ticket-access";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,12 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       department: true,
       position: true,
       location: true,
-      systemUser: { include: { systemRole: true } },
+      systemUser: {
+        include: {
+          systemRole: { include: { permissions: { where: { permission: "tickets.view" } } } },
+          ticketCompanies: { include: { company: { select: { id: true, name: true } } } },
+        },
+      },
       applicationAssignments: {
         include: { application: true, applicationRole: true },
         orderBy: { assignedAt: "desc" },
@@ -329,8 +335,18 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     db.department.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
     db.position.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
     db.location.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
-    db.systemRole.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.systemRole.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, key: true } }),
   ]);
+  const allCompanies = await db.company.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const account = person.systemUser;
+  const isStaffAccount = account?.systemRole.key === "STAFF";
+  // IT accounts that see tickets get a list of ticket properties (Doc 26).
+  const showsTicketProperties =
+    !!account && !isStaffAccount && account.systemRole.key !== "SYSTEM_ADMINISTRATOR" && account.systemRole.permissions.length > 0;
+  const ticketProperties =
+    account && account.ticketCompanies.length > 0
+      ? account.ticketCompanies.map((row) => row.company)
+      : allCompanies.filter((company) => company.id === person.companyId);
 
   return (
     <div>
@@ -437,6 +453,24 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     }
                   />
                   <ProfileRow label="Role" value={person.systemUser.systemRole.name} />
+                  {isStaffAccount ? <ProfileRow label="Sign-in" value="Email code" /> : null}
+                  {showsTicketProperties ? (
+                    <ProfileRow
+                      label="Ticket properties"
+                      value={
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          {ticketProperties.map((company) => company.name).join(", ")}
+                          {user.permissions.has("tickets.manage") ? (
+                            <TicketPropertiesDialog
+                              systemUserId={person.systemUser.id}
+                              companies={allCompanies}
+                              selected={ticketProperties.map((company) => company.id)}
+                            />
+                          ) : null}
+                        </span>
+                      }
+                    />
+                  ) : null}
                   <ProfileRow
                     label="Last login"
                     value={person.systemUser.lastLoginAt ? formatDateTime(person.systemUser.lastLoginAt) : "Never"}
@@ -448,16 +482,20 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     isEnabled={person.systemUser.isEnabled}
                     currentRoleId={person.systemUser.systemRoleId}
                     roles={systemRoles}
+                    usesPassword={!isStaffAccount}
                   />
                 ) : null}
               </div>
             ) : (
               <div className="space-y-3">
                 <p className="text-sm text-muted-foreground">
-                  No portal account. This person interacts with Axivo through email links only.
+                  No account. Turn on ticket access so they can raise tickets with an email code, or create an IT account.
                 </p>
                 {canManageAccounts && person.isActive ? (
-                  <CreateAccountDialog personId={person.id} roles={systemRoles} />
+                  <div className="flex flex-wrap gap-2">
+                    <TurnOnTicketAccessButton personId={person.id} />
+                    <CreateAccountDialog personId={person.id} roles={systemRoles.filter((role) => role.key !== "STAFF")} />
+                  </div>
                 ) : null}
               </div>
             )}

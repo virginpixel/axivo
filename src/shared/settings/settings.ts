@@ -58,6 +58,10 @@ export const SETTING_KEYS = {
   /** Nightly configuration backup of network devices: on/off and the hour. */
   CONFIG_BACKUP: "infrastructure.configBackup",
 
+  // Tickets (Doc 26)
+  /** How many days after completion a ticket can still be reopened. */
+  TICKET_SETTINGS: "tickets.settings",
+
   // System
   MAINTENANCE_MODE: "system.maintenanceMode",
   GENERAL: "system.general",
@@ -100,6 +104,7 @@ const DEFAULTS: Record<string, unknown> = {
   [SETTING_KEYS.CONTRACT_ALERT_EMAILS]: [],
   [SETTING_KEYS.LICENSE_ALERT_EMAILS]: [],
   [SETTING_KEYS.CONFIG_BACKUP]: { enabled: true, hour: 2 },
+  [SETTING_KEYS.TICKET_SETTINGS]: { reopenDays: 7 },
   [SETTING_KEYS.MAINTENANCE_MODE]: { enabled: false, message: "" },
   [SETTING_KEYS.TUNNEL]: { enabled: false, hostname: "" },
   [SETTING_KEYS.BRANDING]: {

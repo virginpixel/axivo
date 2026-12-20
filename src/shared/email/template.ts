@@ -15,7 +15,8 @@ export interface EmailChrome {
   primaryColor: string;
 }
 
-function escapeHtmlText(value: string): string {
+/** Escape user-entered text before it goes into an email body. */
+export function escapeHtmlText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 

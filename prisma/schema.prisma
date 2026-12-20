@@ -373,6 +373,9 @@ model Company {
   subnets                 Subnet[]
   ipAddresses             IpAddress[]
 
+  tickets     Ticket[]
+  ticketUsers SystemUserTicketCompany[]
+
   @@index([isActive])
   @@map("companies")
 }
@@ -426,6 +429,8 @@ model Location {
   departmentsWithDefault Department[]  @relation("department_default_location")
   infraDevices           InfraDevice[]
   subnets                Subnet[]
+
+  tickets Ticket[]
 
   @@unique([companyId, name])
   @@index([companyId, isActive])
@@ -577,6 +582,9 @@ model Person {
   approvalAssignments     ApprovalAssignment[]
   approvalActions         ApprovalAction[]
 
+  ticketsRequested    Ticket[] @relation("TicketRequester")
+  ticketsRequestedFor Ticket[] @relation("TicketRequestedFor")
+
   @@unique([companyId, employeeId])
   @@index([companyId, isActive])
   @@index([email])
@@ -638,7 +646,8 @@ model SystemUser {
   personId          String    @unique @map("person_id") @db.Uuid
   systemRoleId      String    @map("system_role_id") @db.Uuid
   username          String    @unique @map("username")
-  passwordHash      String    @map("password_hash")
+  /// Null for Staff accounts, which sign in with an email code (Doc 26).
+  passwordHash      String?   @map("password_hash")
   isEnabled         Boolean   @default(true) @map("is_enabled")
   lastLoginAt       DateTime? @map("last_login_at")
   passwordChangedAt DateTime? @map("password_changed_at")
@@ -653,6 +662,12 @@ model SystemUser {
   sessions   Session[]
 
   inAppNotifications InAppNotification[]
+
+  loginCodes      LoginCode[]
+  ticketCompanies SystemUserTicketCompany[]
+  ticketsAssigned Ticket[]                  @relation("TicketAssignee")
+  ticketsLogged   Ticket[]                  @relation("TicketLoggedBy")
+  ticketEvents    TicketEvent[]
 
   @@index([systemRoleId])
   @@map("system_users")
@@ -754,6 +769,8 @@ model Application {
   forms                Form[]
   workflow             Workflow?                    @relation(fields: [workflowId], references: [id])
   infraDevices         InfraDeviceApplication[]
+
+  tickets Ticket[]
 
   @@unique([companyId, name])
   @@index([companyId, isActive])
@@ -1170,6 +1187,8 @@ model Asset {
   checkouts   AssetCheckout[]
   disposal    AssetDisposal?
   infraDevice InfraDevice?
+
+  tickets Ticket[]
 
   @@unique([companyId, assetTag])
   @@index([companyId, status])
@@ -2905,4 +2924,205 @@ model BudgetAllocation {
   @@unique([lineId, companyId])
   @@index([companyId])
   @@map("budget_allocations")
+}
+
+// =============================================================================
+// Ticketing (Document 26)
+// =============================================================================
+
+/// One-time sign-in code for a Staff account. Only the hash is stored.
+model LoginCode {
+  id           String    @id @default(uuid()) @db.Uuid
+  systemUserId String    @map("system_user_id") @db.Uuid
+  codeHash     String    @map("code_hash")
+  expiresAt    DateTime  @map("expires_at")
+  attempts     Int       @default(0) @map("attempts")
+  consumedAt   DateTime? @map("consumed_at")
+  ipAddress    String?   @map("ip_address")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  systemUser SystemUser @relation(fields: [systemUserId], references: [id], onDelete: Cascade)
+
+  @@index([systemUserId, createdAt])
+  @@index([ipAddress, createdAt])
+  @@map("login_codes")
+}
+
+/// The properties whose tickets an IT account can see and work. No rows
+/// means the account's own company. A scope on data, not a permission.
+model SystemUserTicketCompany {
+  systemUserId String   @map("system_user_id") @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  systemUser SystemUser @relation(fields: [systemUserId], references: [id], onDelete: Cascade)
+  company    Company    @relation(fields: [companyId], references: [id])
+
+  @@id([systemUserId, companyId])
+  @@index([companyId])
+  @@map("system_user_ticket_companies")
+}
+
+enum TicketCategoryKind {
+  STANDARD
+  /// The person then picks an application from the register.
+  APPLICATIONS
+  /// The person types the topic.
+  OTHER
+}
+
+model TicketCategory {
+  id        String             @id @default(uuid()) @db.Uuid
+  name      String             @unique @map("name")
+  kind      TicketCategoryKind @default(STANDARD) @map("kind")
+  sortOrder Int                @default(0) @map("sort_order")
+  isActive  Boolean            @default(true) @map("is_active")
+  createdAt DateTime           @default(now()) @map("created_at")
+  updatedAt DateTime           @updatedAt @map("updated_at")
+
+  tickets Ticket[]
+
+  @@map("ticket_categories")
+}
+
+enum TicketStatus {
+  NEW
+  ACKNOWLEDGED
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  CANCELLED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum TicketChannel {
+  PORTAL
+  PHONE
+  WALK_IN
+  EMAIL
+}
+
+model Ticket {
+  id                   String         @id @default(uuid()) @db.Uuid
+  number               String         @unique @map("number")
+  companyId            String         @map("company_id") @db.Uuid
+  categoryId           String         @map("category_id") @db.Uuid
+  applicationId        String?        @map("application_id") @db.Uuid
+  /// Typed topic for the Other category, or an application not in the list.
+  topic                String?        @map("topic")
+  locationId           String?        @map("location_id") @db.Uuid
+  assetId              String?        @map("asset_id") @db.Uuid
+  title                String         @map("title")
+  description          String         @map("description")
+  priority             TicketPriority @default(NORMAL) @map("priority")
+  status               TicketStatus   @default(NEW) @map("status")
+  channel              TicketChannel  @default(PORTAL) @map("channel")
+  requesterPersonId    String         @map("requester_person_id") @db.Uuid
+  requestedForPersonId String?        @map("requested_for_person_id") @db.Uuid
+  loggedByUserId       String?        @map("logged_by_user_id") @db.Uuid
+  assigneeUserId       String?        @map("assignee_user_id") @db.Uuid
+  relatedTicketId      String?        @map("related_ticket_id") @db.Uuid
+  acknowledgedAt       DateTime?      @map("acknowledged_at")
+  firstCompletedAt     DateTime?      @map("first_completed_at")
+  completedAt          DateTime?      @map("completed_at")
+  cancelledAt          DateTime?      @map("cancelled_at")
+  holdStartedAt        DateTime?      @map("hold_started_at")
+  holdSeconds          Int            @default(0) @map("hold_seconds")
+  reopenCount          Int            @default(0) @map("reopen_count")
+  createdAt            DateTime       @default(now()) @map("created_at")
+  updatedAt            DateTime       @updatedAt @map("updated_at")
+
+  company       Company            @relation(fields: [companyId], references: [id])
+  category      TicketCategory     @relation(fields: [categoryId], references: [id])
+  application   Application?       @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  location      Location?          @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  asset         Asset?             @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  requester     Person             @relation("TicketRequester", fields: [requesterPersonId], references: [id])
+  requestedFor  Person?            @relation("TicketRequestedFor", fields: [requestedForPersonId], references: [id])
+  loggedBy      SystemUser?        @relation("TicketLoggedBy", fields: [loggedByUserId], references: [id])
+  assignee      SystemUser?        @relation("TicketAssignee", fields: [assigneeUserId], references: [id])
+  relatedTicket Ticket?            @relation("TicketRelated", fields: [relatedTicketId], references: [id], onDelete: SetNull)
+  followUps     Ticket[]           @relation("TicketRelated")
+  events        TicketEvent[]
+  attachments   TicketAttachment[]
+
+  @@index([companyId, status])
+  @@index([requesterPersonId])
+  @@index([requestedForPersonId])
+  @@index([assigneeUserId, status])
+  @@index([createdAt])
+  @@map("tickets")
+}
+
+enum TicketEventType {
+  CREATED
+  ACKNOWLEDGED
+  STARTED
+  ON_HOLD
+  RESUMED
+  COMPLETED
+  REOPENED
+  CANCELLED
+  ASSIGNED
+  RELEASED
+  PRIORITY_CHANGED
+  COMMENT
+  INTERNAL_NOTE
+}
+
+enum TicketEventSource {
+  WEB
+  TELEGRAM
+  EMAIL
+}
+
+/// The ticket's timeline: every status change, assignment and comment.
+model TicketEvent {
+  id            String            @id @default(uuid()) @db.Uuid
+  ticketId      String            @map("ticket_id") @db.Uuid
+  type          TicketEventType   @map("type")
+  source        TicketEventSource @default(WEB) @map("source")
+  fromStatus    TicketStatus?     @map("from_status")
+  toStatus      TicketStatus?     @map("to_status")
+  note          String?           @map("note")
+  /// Internal notes are never shown to the requester.
+  internal      Boolean           @default(false) @map("internal")
+  actorUserId   String?           @map("actor_user_id") @db.Uuid
+  actorPersonId String?           @map("actor_person_id") @db.Uuid
+  actorName     String            @map("actor_name")
+  /// Extra detail, e.g. { "priority": { "from": "NORMAL", "to": "HIGH" } }.
+  data          Json?             @map("data")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  ticket      Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorUser   SystemUser?        @relation(fields: [actorUserId], references: [id])
+  attachments TicketAttachment[]
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_events")
+}
+
+model TicketAttachment {
+  id         String   @id @default(uuid()) @db.Uuid
+  ticketId   String   @map("ticket_id") @db.Uuid
+  eventId    String?  @map("event_id") @db.Uuid
+  storageKey String   @map("storage_key")
+  fileName   String   @map("file_name")
+  mimeType   String   @map("mime_type")
+  fileSize   Int      @map("file_size")
+  /// Pictures added with an internal note are internal too.
+  internal   Boolean  @default(false) @map("internal")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  ticket Ticket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  event  TicketEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+  @@map("ticket_attachments")
 }
