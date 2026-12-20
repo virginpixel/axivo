@@ -20,7 +20,7 @@ export default async function LogTicketPage() {
   const defaultCompanyId = companies.some((company) => company.id === user.companyId) ? user.companyId : (companies[0]?.id ?? "");
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <PageHeader
         title="Log a ticket"
         description="For someone who phoned, walked in or emailed. They get the same emails as if they raised it."

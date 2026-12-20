@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/shared/db";
+import { getCurrentUser } from "@/shared/auth/session";
 
 /**
  * The assets currently assigned to one employee, for the public checkout form
@@ -12,6 +13,8 @@ import { db } from "@/shared/db";
  * not exist, so it cannot be used to discover who works where.
  */
 export async function GET(request: Request): Promise<Response> {
+  // The request forms are behind sign-in now (Doc 26), so these are too.
+  if (!(await getCurrentUser())) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const url = new URL(request.url);
   const companyId = url.searchParams.get("companyId")?.trim();
   const employeeId = url.searchParams.get("employeeId")?.trim();

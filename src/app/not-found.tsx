@@ -30,7 +30,7 @@ export default async function NotFound() {
         </p>
         <div className="mt-6 flex flex-col items-center gap-3">
           <Link
-            href="/"
+            href="/r"
             className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
           >
             Submit a request

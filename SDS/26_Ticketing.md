@@ -20,8 +20,9 @@ need no approval.
 | Approvers (Department Heads, HR, GM) | None | Unchanged: approve requests from email links |
 
 ## Staff sign-in
-- IT turns ticket access on per person: from the person's page, or for
-  several people at once from People. Nobody gets access automatically.
+- IT turns ticket access on and off with a switch on the person's page,
+  or turns it on for several people at once from People. Nobody gets
+  access automatically. Off disables the Staff account.
 - A Staff account has no password. The person enters their email or
   employee ID, gets a 6-digit code by email, and types it in.
 - The code works once, for 10 minutes. Five wrong tries cancel it. At
@@ -33,12 +34,13 @@ need no approval.
 - IT accounts keep signing in with a username and password.
 
 ## The staff page
-One phone-friendly page at `/my`, after sign-in. Once request forms
-move behind sign-in (phase 3), the site root opens it too:
+One phone-friendly page at `/my`, after sign-in. The site root sends
+signed-in people to their own home (Staff to `/my`, IT to the
+dashboard) and everyone else to sign-in:
 - **New ticket**
 - **My tickets**: tickets raised by them or for them
-- **Request something**: the request forms (Document 22)
-- **My requests**: requests they submitted or that are for them
+- **Request something**: the request forms (Document 22), at `/r`
+- **My requests**: requests they submitted or that are for them (phase 3)
 
 IT accounts see the same page from a link in the sidebar.
 
@@ -201,14 +203,14 @@ A Tickets dashboard shows open count, new today, completed this week,
 average times and the trend.
 
 ## Request forms behind sign-in
-- Request forms need sign-in. The requester is the signed-in person;
-  their name, email, employee ID, department and position come from
-  People and are not typed.
-- If the person has no department in People, the form asks for one,
-  because it decides the Department Head approver.
-- "Requested for" picks a person from People, or takes typed details for
-  someone not in People yet, such as a new joiner or a contractor.
-  Coordinators and supervisors submit these for them.
+- Request forms need sign-in, and so does submitting them. The
+  requester's name, email, employee ID, department and position are
+  filled in from their People record and can be changed.
+- If the person has no department in People, they pick one, because it
+  decides the Department Head approver.
+- "Requested for" details are typed as before, for someone else such as
+  a new joiner or a contractor. Coordinators and supervisors submit
+  these for them. Picking them from People comes in phase 3.
 - Emailed form links (`/r/<slug>`) ask for sign-in, then open the form.
 - Approvers still approve from email links with no account.
   Acknowledgement links for credentials and handovers do not change.
@@ -232,9 +234,9 @@ sent and used, and settings changes are recorded in the audit log.
 
 ## Phases
 1. Staff sign-in, tickets, statuses, IT queue, comments, emails and
-   in-app alerts, logging for someone.
+   in-app alerts, logging for someone, request forms behind sign-in.
 2. Telegram.
-3. Request forms behind sign-in.
+3. My requests, and picking "Requested for" from People.
 4. Reports and the Tickets dashboard.
 5. Later: replying by email.
 

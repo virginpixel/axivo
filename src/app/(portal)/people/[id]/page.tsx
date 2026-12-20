@@ -29,7 +29,7 @@ import { deletePersonAction } from "@/modules/people/actions";
 import { Eye, Download } from "lucide-react";
 import { AssignmentRowActions } from "../../applications/application-dialogs";
 import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
-import { TicketPropertiesDialog, TurnOnTicketAccessButton } from "./ticket-access";
+import { TicketPropertiesDialog, TicketAccessSwitch } from "./ticket-access";
 
 export const dynamic = "force-dynamic";
 
@@ -440,6 +440,24 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         <Card>
           <CardHeader><CardTitle>Portal account</CardTitle></CardHeader>
           <CardContent>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl border bg-muted/30 px-4 py-3 text-sm">
+              <div>
+                <p className="font-medium">Ticket access</p>
+                <p className="text-xs text-muted-foreground">
+                  {account && !isStaffAccount
+                    ? "Comes with their IT account."
+                    : "They raise tickets and requests, and sign in with a code sent to their email."}
+                </p>
+              </div>
+              {account && !isStaffAccount ? null : canManageAccounts && (person.isActive || account) ? (
+                <TicketAccessSwitch
+                  personId={person.id}
+                  staffAccount={account ? { id: account.id, isEnabled: account.isEnabled } : null}
+                />
+              ) : (
+                <span className="text-muted-foreground">{account?.isEnabled ? "On" : "Off"}</span>
+              )}
+            </div>
             {person.systemUser ? (
               <div className="flex flex-col gap-4 text-sm sm:flex-row sm:items-start sm:justify-between">
                 <dl className="space-y-2">
@@ -483,19 +501,15 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     currentRoleId={person.systemUser.systemRoleId}
                     roles={systemRoles}
                     usesPassword={!isStaffAccount}
+                    showEnableButton={!isStaffAccount}
                   />
                 ) : null}
               </div>
             ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-muted-foreground">
-                  No account. Turn on ticket access so they can raise tickets with an email code, or create an IT account.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-muted-foreground">No IT account.</p>
                 {canManageAccounts && person.isActive ? (
-                  <div className="flex flex-wrap gap-2">
-                    <TurnOnTicketAccessButton personId={person.id} />
-                    <CreateAccountDialog personId={person.id} roles={systemRoles.filter((role) => role.key !== "STAFF")} />
-                  </div>
+                  <CreateAccountDialog personId={person.id} roles={systemRoles.filter((role) => role.key !== "STAFF")} />
                 ) : null}
               </div>
             )}

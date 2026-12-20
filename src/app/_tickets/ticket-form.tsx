@@ -304,6 +304,8 @@ export function TicketForm({
         ) : null}
       </div>
 
+      {/* IT already picks who the ticket is from, so only staff get this. */}
+      {mode === "staff" ? (
       <div>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -312,7 +314,7 @@ export function TicketForm({
             onChange={(event) => setForSomeoneElse(event.target.checked)}
             className="h-4 w-4 rounded border-input"
           />
-          {mode === "it" ? "It is for a different person" : "It is for someone else"}
+          It is for someone else
         </label>
         {forSomeoneElse ? (
           <div className="mt-2">
@@ -320,7 +322,7 @@ export function TicketForm({
               id="requestedForPersonId"
               value={requestedForPersonId}
               onChange={setRequestedForPersonId}
-              options={mode === "it" ? options.people : otherPeople}
+              options={otherPeople}
               placeholder="Search people..."
               aria-invalid={!!fieldErrors.requestedForPersonId}
             />
@@ -328,6 +330,7 @@ export function TicketForm({
           </div>
         ) : null}
       </div>
+      ) : null}
 
       {mode === "it" ? (
         <label className="flex items-center gap-2 text-sm">

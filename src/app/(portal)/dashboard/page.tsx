@@ -7,6 +7,8 @@ import { StatusBadge } from "@/shared/ui/badge";
 import { AutoRefresh } from "@/shared/ui/auto-refresh";
 import { formatDateTime } from "@/shared/utils";
 import { StatusDonut } from "./dashboard-charts";
+import { ticketCompanyIds } from "@/modules/tickets/service";
+import { OPEN_STATUSES } from "@/modules/tickets/labels";
 
 export const metadata = { title: "Dashboard" };
 export const dynamic = "force-dynamic";
@@ -72,6 +74,24 @@ export default async function DashboardPage() {
     .map((entry) => ({ name: categoryNames.get(entry.categoryId) ?? "Unknown", count: entry._count }))
     .sort((a, b) => b.count - a.count);
 
+  // Tickets waiting on this person: new ones in their ticket properties that
+  // nobody has picked up, plus open ones assigned to them (Doc 26).
+  let ticketQueue: (typeof queues)[number] | null = null;
+  if (user.permissions.has("tickets.view")) {
+    const companyIds = await ticketCompanyIds(user);
+    const [newTickets, myTickets] = await Promise.all([
+      db.ticket.count({ where: { companyId: { in: companyIds }, status: "NEW" } }),
+      db.ticket.count({ where: { assigneeUserId: user.userId, status: { in: OPEN_STATUSES } } }),
+    ]);
+    ticketQueue = {
+      count: newTickets + myTickets,
+      label: "Tickets",
+      hint: `${newTickets} new, ${myTickets} assigned to you`,
+      href: newTickets > 0 || myTickets === 0 ? "/tickets?view=new" : "/tickets?view=mine",
+      action: "Open",
+    };
+  }
+
   const queues = [
     { count: pendingApprovals, label: "Approvals", hint: "Requests awaiting your decision", href: "/requests?status=PENDING_APPROVAL", action: "Review" },
     { count: pendingImplementations, label: "Implementations", hint: "Approved items awaiting IT", href: "/requests?status=IMPLEMENTATION_PENDING", action: "Open" },
@@ -90,8 +110,8 @@ export default async function DashboardPage() {
             Open the queue
           </Link>
         </div>
-        <div className="mt-5 grid gap-4 sm:grid-cols-3">
-          {queues.map((queue) => (
+        <div className={`mt-5 grid gap-4 ${ticketQueue ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
+          {(ticketQueue ? [ticketQueue, ...queues] : queues).map((queue) => (
             <div key={queue.label} className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm">
               <div className="flex items-center gap-3">
                 <span className="font-display text-4xl leading-none text-link">{queue.count}</span>

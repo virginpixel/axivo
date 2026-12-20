@@ -31,7 +31,7 @@ export default async function StaffHomePage() {
           </span>
         </Link>
         <Link
-          href="/"
+          href="/r"
           className="flex items-center gap-4 rounded-2xl border bg-card p-5 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ClipboardList className="h-7 w-7 shrink-0 text-link" aria-hidden />

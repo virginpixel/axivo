@@ -103,6 +103,7 @@ export function PublicRequestForm({
   allowsMixedItems,
   fixedApplicationId,
   fixedAssetCategoryId,
+  signedIn = null,
 }: {
   slug: string;
   requestTypeKind: string;
@@ -122,11 +123,28 @@ export function PublicRequestForm({
   /** Dedicated form: the target is fixed and never shown as a choice. */
   fixedApplicationId: string | null;
   fixedAssetCategoryId: string | null;
+  /** The signed-in person's own details, filled in as the requester (still editable). */
+  signedIn?: (ParticipantDraft & { companyId: string }) | null;
 }) {
   const { toast } = useToast();
-  const [requester, setRequester] = useState<ParticipantDraft>(EMPTY_PARTICIPANT);
+  // A company-bound form keeps its company; the person's department only fits
+  // when it belongs to that company.
+  const startsInOwnCompany = !!signedIn && (!formCompanyId || formCompanyId === signedIn.companyId);
+  const [requester, setRequester] = useState<ParticipantDraft>(() =>
+    signedIn
+      ? {
+          name: signedIn.name,
+          email: signedIn.email,
+          employeeId: signedIn.employeeId,
+          departmentId: startsInOwnCompany ? signedIn.departmentId : "",
+          positionTitle: signedIn.positionTitle,
+        }
+      : EMPTY_PARTICIPANT,
+  );
   const [requestedFor, setRequestedFor] = useState<ParticipantDraft>(EMPTY_PARTICIPANT);
-  const [requesterCompanyId, setRequesterCompanyId] = useState(formCompanyId ?? "");
+  const [requesterCompanyId, setRequesterCompanyId] = useState(
+    formCompanyId ?? (signedIn ? signedIn.companyId : ""),
+  );
   const [requestedForCompanyId, setRequestedForCompanyId] = useState(formCompanyId ?? "");
 
   // An all-company form carries every company's applications; which of them may
@@ -466,7 +484,7 @@ export function PublicRequestForm({
           </p>
           <p className="mt-5">
             <Link
-              href="/"
+              href="/r"
               className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
             >
               Back to forms

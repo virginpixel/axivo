@@ -2,12 +2,17 @@ import { Lock, MessageSquare, Phone, Send } from "lucide-react";
 import { formatDateTime } from "@/shared/utils";
 import { EVENT_LABELS, STATUS_LABELS, type TicketStatusValue } from "@/modules/tickets/labels";
 import type { TicketDetail } from "@/modules/tickets/service";
+import { PhotoThumbs } from "./photo-viewer";
 
 /**
  * The ticket's history, oldest first. Server-rendered so dates use the
  * organisation's timezone. Internal notes are only passed in for IT.
  */
 export function TicketTimeline({ ticket }: { ticket: TicketDetail }) {
+  // The viewer steps through every picture on the ticket, in history order.
+  const allPhotos = ticket.events.flatMap((event) =>
+    event.attachments.map(({ id, fileName }) => ({ id, fileName })),
+  );
   return (
     <ol className="space-y-4">
       {ticket.events.map((event) => {
@@ -60,26 +65,10 @@ export function TicketTimeline({ ticket }: { ticket: TicketDetail }) {
               <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed">{event.note}</p>
             ) : null}
             {event.attachments.length > 0 ? (
-              <div className="mt-2 flex flex-wrap gap-2">
-                {event.attachments.map((attachment) => (
-                  <a
-                    key={attachment.id}
-                    href={`/api/tickets/attachments/${attachment.id}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block h-20 w-20 overflow-hidden rounded-md border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    title={attachment.fileName}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={`/api/tickets/attachments/${attachment.id}`}
-                      alt={attachment.fileName}
-                      loading="lazy"
-                      className="h-full w-full object-cover"
-                    />
-                  </a>
-                ))}
-              </div>
+              <PhotoThumbs
+                photos={event.attachments.map(({ id, fileName }) => ({ id, fileName }))}
+                all={allPhotos}
+              />
             ) : null}
           </li>
         );

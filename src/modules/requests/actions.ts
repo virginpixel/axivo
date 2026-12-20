@@ -22,9 +22,11 @@ export async function submitPublicRequestAction(
   raw: unknown,
 ): Promise<ActionResult<{ requestNumber: string; confirmationMessage: string | null }>> {
   try {
+    // Request forms sit behind sign-in (Doc 26); the action checks too, since
+    // a server action can be called without loading its page.
+    const { audit } = await requirePermission("tickets.submit");
     const input = parse(publicSubmissionSchema, raw);
-    const context = await publicAuditContext(input.requesterEmail);
-    const result = await service.submitPublicRequest(context, input);
+    const result = await service.submitPublicRequest(audit, input);
     return ok({
       requestNumber: result.requestNumber,
       confirmationMessage: result.confirmationMessage,

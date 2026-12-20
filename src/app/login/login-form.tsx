@@ -60,6 +60,8 @@ function CodeForm({ next, onSwitch }: { next?: string; onSwitch: () => void }) {
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
+  // "I already have a code": go straight to the code box without sending one.
+  const [hadCode, setHadCode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
@@ -75,6 +77,7 @@ function CodeForm({ next, onSwitch }: { next?: string; onSwitch: () => void }) {
       if (result.ok) {
         if (sent) setResent(true);
         setSent(true);
+        setHadCode(false);
         setCode("");
       } else {
         setError(result.error);
@@ -129,6 +132,20 @@ function CodeForm({ next, onSwitch }: { next?: string; onSwitch: () => void }) {
         <Button type="submit" className="w-full" loading={loading}>
           Email me a code
         </Button>
+        <SwitchLink
+          onClick={() => {
+            if (!identifier.trim()) {
+              setFieldErrors({ identifier: "Enter your email or employee ID first." });
+              return;
+            }
+            setError(null);
+            setFieldErrors({});
+            setHadCode(true);
+            setSent(true);
+          }}
+        >
+          I already have a code
+        </SwitchLink>
         <SwitchLink onClick={onSwitch}>IT staff: sign in with a password</SwitchLink>
       </form>
     );
@@ -137,8 +154,16 @@ function CodeForm({ next, onSwitch }: { next?: string; onSwitch: () => void }) {
   return (
     <form onSubmit={verify} noValidate className="space-y-4">
       <p className="text-center text-sm text-muted-foreground">
-        If <span className="font-medium text-foreground">{identifier}</span> has access, a 6-digit code is on its way.
-        It works for 10 minutes.
+        {hadCode ? (
+          <>
+            Enter the code you got for <span className="font-medium text-foreground">{identifier}</span>.
+          </>
+        ) : (
+          <>
+            If <span className="font-medium text-foreground">{identifier}</span> has access, a 6-digit code is on its
+            way. It works for 10 minutes.
+          </>
+        )}
       </p>
       <div>
         <Label htmlFor="code" required>

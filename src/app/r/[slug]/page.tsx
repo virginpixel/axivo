@@ -6,15 +6,18 @@ import { getPublicForm } from "@/modules/forms/service";
 import { PublicRequestForm, type PublicField as PublicRequestField } from "./request-form";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { ToastProvider } from "@/shared/ui/toast";
+import { staffPageUser } from "@/app/my/staff-page";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Public single-page request form (SDS Doc 22, Doc 09 Ch3). No login required;
- * inline validation client-side, full validation server-side.
+ * Single-page request form (SDS Doc 22, Doc 09 Ch3). Behind sign-in since
+ * Doc 26; the requester's details start from their People record and can be
+ * changed. Inline validation client-side, full validation server-side.
  */
 export default async function PublicFormPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const user = await staffPageUser(`/r/${slug}`);
   const form = await getPublicForm(slug);
   if (!form || !form.currentVersion) notFound();
 
@@ -71,6 +74,19 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
     }),
   ]);
 
+  const me = await db.person.findUnique({
+    where: { id: user.personId },
+    select: {
+      firstName: true,
+      lastName: true,
+      email: true,
+      employeeId: true,
+      companyId: true,
+      departmentId: true,
+      position: { select: { name: true } },
+    },
+  });
+
   const companies = await db.company.findMany({
     where: { isActive: true, deletedAt: null },
     orderBy: { name: "asc" },
@@ -113,7 +129,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
       <main className="min-h-screen bg-background py-8">
         <div className="mx-auto w-full max-w-2xl px-4">
           <Link
-            href={form.companyId ? `/?c=${form.companyId}` : "/"}
+            href={form.companyId ? `/r?c=${form.companyId}` : "/r"}
             className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden /> Back to forms
@@ -185,6 +201,18 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
             allowsThirdParty={form.allowsThirdParty}
             fixedApplicationId={form.applicationId}
             fixedAssetCategoryId={form.assetCategoryId}
+            signedIn={
+              me
+                ? {
+                    name: `${me.firstName} ${me.lastName}`.trim(),
+                    email: me.email,
+                    employeeId: me.employeeId ?? "",
+                    departmentId: me.departmentId ?? "",
+                    positionTitle: me.position?.name ?? "",
+                    companyId: me.companyId,
+                  }
+                : null
+            }
           />
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Your submission will be routed automatically for approval.

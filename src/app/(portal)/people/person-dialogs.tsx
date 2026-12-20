@@ -498,6 +498,7 @@ export function AccountControls({
   currentRoleId,
   roles,
   usesPassword = true,
+  showEnableButton = true,
 }: {
   systemUserId: string;
   isEnabled: boolean;
@@ -505,6 +506,8 @@ export function AccountControls({
   roles: { id: string; name: string }[];
   /** Staff accounts sign in with an email code, so there is no password to reset. */
   usesPassword?: boolean;
+  /** Staff accounts are turned on and off with the ticket access switch instead. */
+  showEnableButton?: boolean;
 }) {
   const { run, loading, fieldErrors } = useAction();
   const [resetOpen, setResetOpen] = useState(false);
@@ -516,7 +519,7 @@ export function AccountControls({
         value={currentRoleId}
         disabled={loading}
         aria-label="Change system role"
-        className="w-full"
+        className="w-full text-center [text-align-last:center]"
         onChange={(event) =>
           run(() => changeSystemUserRoleAction({ systemUserId, systemRoleId: event.target.value }), {
             successMessage: "System role updated.",
@@ -527,19 +530,21 @@ export function AccountControls({
           <option key={role.id} value={role.id}>{role.name}</option>
         ))}
       </Select>
-      <Button
-        variant="outline"
-        size="sm"
-        className="w-full justify-center"
-        loading={loading}
-        onClick={() =>
-          run(() => setSystemUserEnabledAction(systemUserId, !isEnabled), {
-            successMessage: isEnabled ? "Account disabled." : "Account enabled.",
-          })
-        }
-      >
-        {isEnabled ? "Disable account" : "Enable account"}
-      </Button>
+      {showEnableButton ? (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full justify-center"
+          loading={loading}
+          onClick={() =>
+            run(() => setSystemUserEnabledAction(systemUserId, !isEnabled), {
+              successMessage: isEnabled ? "Account disabled." : "Account enabled.",
+            })
+          }
+        >
+          {isEnabled ? "Disable account" : "Enable account"}
+        </Button>
+      ) : null}
       {usesPassword ? (
         <Dialog open={resetOpen} onOpenChange={setResetOpen}>
           <DialogTrigger asChild>
