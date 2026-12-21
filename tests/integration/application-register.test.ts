@@ -265,3 +265,45 @@ describe("can be requested", () => {
     expect(await db.contractLink.count({ where: { entityId: temp.id } })).toBe(0);
   });
 });
+
+describe("applications by property report", () => {
+  it("lists each application at every property that uses it, with hosting, integrations and the vendor's contact", async () => {
+    const reports = await import("@/modules/reports/definitions");
+    const report = reports.getReport("applications-by-property")!;
+    const asUser = (companyId: string, key: string) =>
+      ({ companyId, systemRoleKey: key, permissions: new Set() }) as unknown as import("@/shared/auth/session").AuthenticatedUser;
+
+    // Own application, on our server, with the vendor's general contact.
+    await db.vendor.update({ where: { id: vendor.id }, data: { contactName: "Oracle Support", contactEmail: "support@oracle.test" } });
+    const sun = await newApp("Sun Payroll");
+    await register.updateApplicationDetails(admin(), sun.id, details({ hostingType: "ON_PREMISES", serverIds: [server.id], vendorId: vendor.id, contactPhone: "+960 300 0000" }));
+    // Shared with no properties listed: used everywhere.
+    await newApp("Group Intranet", { isShared: true });
+    // Shared with Hard Rock only.
+    await newApp("Guest Wifi Portal", { isShared: true, usedAtCompanyIds: [hrh.id] });
+    const bank = await db.catalogItem.findFirstOrThrow({ where: { kind: "INTEGRATION_TYPE", name: "SFTP upload" } });
+    await integrations.createIntegration(
+      admin(),
+      validators.integrationSchema.parse({ applicationId: sun.id, targetApplicationId: null, targetName: "Bank of Maldives", typeId: bank.id, direction: "SENDS", description: null }),
+    );
+
+    const all = await report.run(asUser(cxr.id, "SYSTEM_ADMINISTRATOR"));
+    expect(all.headers).toEqual(["Property", "Application", "Category", "Hosting", "Servers", "Integrations", "Vendor", "Vendor contact", "Contact email", "Contact phone"]);
+    const find = (rows: string[][], property: string, name: string) => rows.find((row) => row[0] === property && row[1] === name);
+    expect(find(all.rows, "Crossroads", "Sun Payroll")).toEqual([
+      "Crossroads", "Sun Payroll", "None", "On our servers", "CXR-OPERA-APP", "SFTP upload to Bank of Maldives",
+      "Oracle Hospitality", "Oracle Support", "support@oracle.test", "+960 300 0000",
+    ]);
+    expect(find(all.rows, "Hard Rock Hotel", "Sun Payroll")).toBeUndefined();
+    expect(find(all.rows, "Crossroads", "Group Intranet")).toBeDefined();
+    expect(find(all.rows, "Hard Rock Hotel", "Group Intranet")).toBeDefined();
+    expect(find(all.rows, "Hard Rock Hotel", "Guest Wifi Portal")).toBeDefined();
+    // The owning property counts too, as on the Applications page.
+    expect(find(all.rows, "Crossroads", "Guest Wifi Portal")).toBeDefined();
+
+    // A Hard Rock user sees Hard Rock's rows only.
+    const mine = await report.run(asUser(hrh.id, "IT_ADMINISTRATOR"));
+    expect(new Set(mine.rows.map((row) => row[0]))).toEqual(new Set(["Hard Rock Hotel"]));
+    expect(find(mine.rows, "Hard Rock Hotel", "Guest Wifi Portal")).toBeDefined();
+  });
+});

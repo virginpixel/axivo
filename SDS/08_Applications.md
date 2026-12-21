@@ -544,6 +544,11 @@ Filters may be combined.
 Standard reports include:
 
 - Applications by Company
+- Applications by Property: one row for each application at each property
+  that uses it (its own, and shared ones), with hosting, the servers it
+  runs on, integrations, the vendor and the vendor's contact. The
+  application's own support contact is shown, or the vendor's when it
+  has none (added 2026-12-21).
 - Users by Application
 - Users by Role
 - Pending Implementations

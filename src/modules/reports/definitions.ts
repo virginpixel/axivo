@@ -4,6 +4,7 @@ import type { AuthenticatedUser } from "@/shared/auth/session";
 import type { AuditContext } from "@/shared/audit/audit";
 import { buildRequestEvidencePdf } from "@/modules/requests/evidence-pdf";
 import { leaveTypeLabel } from "@/modules/assets/checkouts";
+import { HOSTING_LABELS, ON_OUR_SERVERS } from "@/modules/applications/validators";
 import { getDocumentFileForUser } from "@/modules/documents/service";
 
 /**
@@ -783,6 +784,91 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
           readableEnum(assignment.status),
           formatDate(assignment.assignedAt),
         ]),
+      };
+    },
+  },
+  {
+    key: "applications-by-property",
+    name: "Applications by Property",
+    category: "Applications",
+    description: "Every application each property uses, with hosting, integrations and the vendor's contact.",
+    searchPlaceholder: "Application, vendor or server",
+    companyColumn: "Property",
+    run: async (user) => {
+      const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+      const [applications, companies] = await Promise.all([
+        db.application.findMany({
+          where: {
+            deletedAt: null,
+            isActive: true,
+            // A property sees its own applications and the shared ones.
+            ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { isShared: true }] }),
+          },
+          orderBy: { name: "asc" },
+          include: {
+            vendor: true,
+            usedAt: { select: { companyId: true } },
+            infraDevices: { include: { device: { select: { name: true, deletedAt: true } } } },
+            integrations: { include: { target: { select: { name: true } }, type: { select: { name: true } } } },
+            integratedFrom: { include: { application: { select: { name: true } }, type: { select: { name: true } } } },
+          },
+        }),
+        db.company.findMany({
+          where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true },
+        }),
+      ]);
+
+      const rows: string[][] = [];
+      for (const company of companies) {
+        for (const app of applications) {
+          // Used at (Doc 08): its own company; a shared one at the properties
+          // listed, or at every property when none are listed.
+          const usedHere =
+            app.companyId === company.id ||
+            (app.isShared && (app.usedAt.length === 0 || app.usedAt.some((use) => use.companyId === company.id)));
+          if (!usedHere) continue;
+
+          const hosting = app.hostingType ? HOSTING_LABELS[app.hostingType] : "Not set";
+          const servers = app.hostingType && ON_OUR_SERVERS.includes(app.hostingType)
+            ? app.infraDevices.filter((link) => !link.device.deletedAt).map((link) => link.device.name).sort()
+            : [];
+          const integrations = [
+            ...app.integrations.map((link) => {
+              const other = link.target?.name ?? link.targetName ?? "Unknown";
+              const arrow = link.direction === "SENDS" ? "to" : link.direction === "RECEIVES" ? "from" : "with";
+              return `${link.type.name} ${arrow} ${other}`;
+            }),
+            // Integrations recorded on the other application, seen from this side.
+            ...app.integratedFrom.map((link) => {
+              const arrow = link.direction === "SENDS" ? "from" : link.direction === "RECEIVES" ? "to" : "with";
+              return `${link.type.name} ${arrow} ${link.application.name}`;
+            }),
+          ];
+          // The application's own support contact, else the vendor's.
+          const contactName = app.contactName ?? app.vendor?.contactName ?? null;
+          const contactEmail = app.contactEmail ?? app.vendor?.contactEmail ?? null;
+          const contactPhone = app.contactPhone ?? app.vendor?.contactPhone ?? null;
+
+          rows.push([
+            company.name,
+            app.name,
+            app.category ?? "None",
+            hosting,
+            servers.length > 0 ? servers.join(", ") : "None",
+            integrations.length > 0 ? integrations.join("; ") : "None",
+            app.vendor?.name ?? "None",
+            contactName ?? "None",
+            contactEmail ?? "None",
+            contactPhone ?? "None",
+          ]);
+        }
+      }
+
+      return {
+        headers: ["Property", "Application", "Category", "Hosting", "Servers", "Integrations", "Vendor", "Vendor contact", "Contact email", "Contact phone"],
+        rows,
       };
     },
   },
