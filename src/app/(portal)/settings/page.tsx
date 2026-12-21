@@ -39,6 +39,9 @@ import { DeviceTypeDialog, DeviceTypeToggle } from "./device-type-dialogs";
 import { TicketCategoryDialog, TicketCategoryRowActions, TicketSettingsForm } from "./ticket-settings";
 import { TelegramChatsForm, TelegramTokenForm } from "./telegram-settings";
 import { availableChats, getTelegramConfig, readListenerStatus } from "@/modules/telegram/config";
+import { groupedPermissions, listRoles } from "@/modules/roles/service";
+import { RolePermissionsMatrix } from "./role-permissions";
+import { Section } from "@/shared/ui/card";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -58,6 +61,7 @@ const TABS = [
   { key: "tickets", label: "Tickets" },
   { key: "telegram", label: "Telegram" },
   { key: "security", label: "Security" },
+  { key: "roles", label: "Roles & Permissions" },
   { key: "email", label: "Email (SMTP)" },
   { key: "notifications", label: "Notifications" },
   { key: "health", label: "System Health" },
@@ -115,6 +119,7 @@ export default async function SettingsPage({
           {tab === "tickets" ? <TicketsTab canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "telegram" ? <TelegramTab canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "security" ? <SecurityTab canManage={canSecurity} /> : null}
+          {tab === "roles" ? <RolesTab canManage={canSecurity} /> : null}
           {tab === "email" ? <EmailTab canManage={canManage} /> : null}
           {tab === "notifications" ? <NotificationsTab canManage={canManage} /> : null}
           {tab === "health" ? (
@@ -786,6 +791,43 @@ async function GeneralTab({ canManage }: { canManage: boolean }) {
         <MaintenanceForm current={maintenance} readOnly={!canManage} />
         <UploadSettingsForm current={{ maxMb: uploadMaxMb, allowedTypes }} readOnly={!canManage} />
       </div>
+    </div>
+  );
+}
+
+async function RolesTab({ canManage }: { canManage: boolean }) {
+  const roles = await listRoles();
+  return (
+    <div className="space-y-8">
+      <Section title="Roles">
+        <dl className="divide-y rounded-xl border">
+          {roles.map((role) => (
+            <div key={role.id} className="px-4 py-3">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="font-medium">{role.name}</dt>
+                <dd className="shrink-0 text-sm text-muted-foreground">
+                  {role.users} {role.users === 1 ? "person" : "people"}
+                </dd>
+              </div>
+              <dd className="mt-0.5 text-sm text-muted-foreground">{role.description}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-sm text-muted-foreground">
+          A person has one role, set on their account in People. System Administrator always has every permission and is
+          the only role that sees every property. Staff only raise tickets. Neither can be changed here.
+        </p>
+      </Section>
+      <Section title="Permissions">
+        {canManage ? null : (
+          <p className="mb-3 text-sm text-muted-foreground">Only a System Administrator can change these.</p>
+        )}
+        <RolePermissionsMatrix
+          roles={roles.map(({ id, key, name, locked, permissions }) => ({ id, key, name, locked, permissions }))}
+          groups={groupedPermissions()}
+          canManage={canManage}
+        />
+      </Section>
     </div>
   );
 }

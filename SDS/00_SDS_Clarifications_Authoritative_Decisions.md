@@ -153,6 +153,22 @@ properties' tickets an IT account can see and work. They limit data,
 not actions, so they are not a permission override. What a user can do
 still comes only from their role.
 
+Roles & Permissions (decided 21 December 2026): Settings has a page that
+lists the five roles, what each is for and how many people hold it, and
+a grid of every permission against every role.
+
+- A System Administrator ticks and unticks permissions for IT
+  Administrator, IT Support and Read Only. Each save is in the audit
+  log with what was added and removed. It applies on each person's next
+  page.
+- System Administrator always has every permission, and it is the only
+  role that sees every property. Staff only raise tickets. Neither can
+  be changed, so nobody can lock themselves out.
+- Updates grant each default permission once. A permission an admin
+  removed stays removed after an update. A permission that is new in a
+  release is still given to the roles it is meant for.
+- There are no custom roles in this version.
+
 ------------------------------------------------------------------------
 
 # 8. Forms

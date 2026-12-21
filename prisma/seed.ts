@@ -1,5 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "@node-rs/argon2";
+// The one permission catalogue and default matrix, shared with the app.
+import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS } from "../src/shared/auth/permissions";
 
 /**
  * Axivo database seed.
@@ -12,11 +14,11 @@ import { hash } from "@node-rs/argon2";
 const prisma = new PrismaClient();
 
 const SYSTEM_ROLES: { key: string; name: string; description: string }[] = [
-  { key: "SYSTEM_ADMINISTRATOR", name: "System Administrator", description: "Full access to all Axivo functionality and configuration." },
-  { key: "IT_ADMINISTRATOR", name: "IT Administrator", description: "Manages IT operations: people, applications, assets, licenses, requests and workflows." },
-  { key: "IT_SUPPORT", name: "IT Support", description: "Handles implementations, assignments and day-to-day IT support tasks." },
-  { key: "READ_ONLY", name: "Read Only", description: "View-only access for auditors and observers." },
-  { key: "STAFF", name: "Staff", description: "Employees who raise tickets. Signs in with an email code; no IT console." },
+  { key: "SYSTEM_ADMINISTRATOR", name: "System Administrator", description: "Everything, at every property. The only role for settings, security, backups and these permissions." },
+  { key: "IT_ADMINISTRATOR", name: "IT Administrator", description: "Runs IT at their own property: sets up people, applications, assets, licenses, contracts, forms and workflows." },
+  { key: "IT_SUPPORT", name: "IT Support", description: "Day-to-day work at their own property: tickets, giving out assets, applications and licenses, and finishing approved requests. Sees the rest." },
+  { key: "READ_ONLY", name: "Read Only", description: "Sees their own property and changes nothing. For auditors and managers." },
+  { key: "STAFF", name: "Staff", description: "Raises tickets and follows them. Signs in with an email code and has no IT console." },
 ];
 
 const APPROVAL_ROLES: { key: string; name: string; description: string }[] = [
@@ -190,86 +192,40 @@ const DOCUMENT_CATEGORIES = [
   "User Uploaded",
 ];
 
-const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
-  SYSTEM_ADMINISTRATOR: ["*"],
-  IT_ADMINISTRATOR: [
-    "organization.view", "organization.manage",
-    "people.view", "people.manage", "people.accounts.manage",
-    "applications.view", "applications.manage", "applications.assignments.manage", "applications.credentials.deliver",
-    "licenses.view", "licenses.manage", "licenses.assignments.manage",
-    "assets.view", "assets.manage", "assets.assignments.manage", "assets.maintenance.manage", "assets.disposal.manage",
-    "contracts.view", "contracts.manage",
-    "infrastructure.view", "infrastructure.manage", "infrastructure.credentials.manage", "infrastructure.configs.view",
-    "budgets.view", "budgets.manage",
-    "tickets.submit", "tickets.view", "tickets.work",
-    "forms.view", "forms.manage",
-    "workflows.view", "workflows.manage", "workflows.admin",
-    "requests.view", "requests.admin", "requests.implement",
-    "documents.view", "documents.manage",
-    "notifications.view", "notifications.manage",
-    "reports.view", "reports.export", "reports.manage",
-    "audit.view",
-  ],
-  IT_SUPPORT: [
-    "organization.view", "people.view",
-    "applications.view", "applications.assignments.manage", "applications.credentials.deliver",
-    "licenses.view", "licenses.assignments.manage",
-    "assets.view", "assets.assignments.manage", "assets.maintenance.manage",
-    "contracts.view", "infrastructure.view", "forms.view", "workflows.view",
-    "tickets.submit", "tickets.view", "tickets.work",
-    "requests.view", "requests.implement",
-    "documents.view", "documents.manage",
-    "notifications.view", "reports.view",
-  ],
-  READ_ONLY: [
-    "organization.view", "people.view", "applications.view", "licenses.view",
-    "assets.view", "contracts.view", "infrastructure.view", "forms.view", "workflows.view",
-    "requests.view", "documents.view", "notifications.view", "reports.view", "audit.view",
-    "tickets.submit", "tickets.view",
-  ],
-  STAFF: ["tickets.submit"],
-};
-
-const ALL_PERMISSIONS = [
-  "organization.view", "organization.manage", "organization.company.manage", "organization.approvalRoles.manage",
-  "people.view", "people.manage", "people.transfer", "people.accounts.manage",
-  "applications.view", "applications.manage", "applications.assignments.manage", "applications.credentials.deliver",
-  "licenses.view", "licenses.manage", "licenses.assignments.manage",
-  "assets.view", "assets.manage", "assets.assignments.manage", "assets.maintenance.manage", "assets.disposal.manage",
-  "contracts.view", "contracts.manage",
-  "infrastructure.view", "infrastructure.manage", "infrastructure.credentials.manage", "infrastructure.credentials.reveal",
-  "infrastructure.configs.view",
-  "budgets.view", "budgets.manage", "budgets.approve",
-  "tickets.submit", "tickets.view", "tickets.work", "tickets.manage",
-  "forms.view", "forms.manage",
-  "workflows.view", "workflows.manage", "workflows.admin",
-  "requests.view", "requests.admin", "requests.implement",
-  "documents.view", "documents.manage",
-  "notifications.view", "notifications.manage",
-  "reports.view", "reports.export", "reports.manage",
-  "audit.view", "audit.export",
-  "settings.view", "settings.manage", "settings.security.manage", "settings.backup.manage",
-];
 
 async function main(): Promise<void> {
   console.log("[seed] Seeding system roles and permissions...");
+  const OFFERED_KEY = "rbac.defaults_granted";
+  const offeredRow = await prisma.systemSetting.findFirst({ where: { key: OFFERED_KEY, scope: "GLOBAL", companyId: null } });
+  const offered: Record<string, string[]> = (offeredRow?.value as Record<string, string[]> | undefined) ?? {};
   for (const role of SYSTEM_ROLES) {
     const created = await prisma.systemRole.upsert({
       where: { key: role.key },
       create: { key: role.key, name: role.name, description: role.description, isSystem: true },
       update: { name: role.name, description: role.description },
     });
-    const permissions =
-      DEFAULT_ROLE_PERMISSIONS[role.key]?.[0] === "*"
-        ? ALL_PERMISSIONS
-        : (DEFAULT_ROLE_PERMISSIONS[role.key] ?? []);
-    for (const permission of permissions) {
+    // System Administrator always has everything. Other roles get each
+    // default permission once: one an admin removed in Settings stays
+    // removed, and a permission new in this release is still granted.
+    const defaults = role.key === "SYSTEM_ADMINISTRATOR" ? ALL_PERMISSIONS : (DEFAULT_ROLE_PERMISSIONS[role.key] ?? []);
+    const given = new Set(offered[role.key] ?? []);
+    for (const permission of defaults) {
+      if (role.key !== "SYSTEM_ADMINISTRATOR" && given.has(permission)) continue;
       await prisma.rolePermission.upsert({
         where: { systemRoleId_permission: { systemRoleId: created.id, permission } },
         create: { systemRoleId: created.id, permission },
         update: {},
       });
+      given.add(permission);
     }
+    offered[role.key] = [...given].sort();
+  }
+  if (offeredRow) {
+    await prisma.systemSetting.update({ where: { id: offeredRow.id }, data: { value: offered } });
+  } else {
+    await prisma.systemSetting.create({
+      data: { key: OFFERED_KEY, category: "security", value: offered, description: "Default role permissions already granted once (Doc 00 §7)." },
+    });
   }
 
   // Ticket categories are seeded once, on an empty table, so an admin's
