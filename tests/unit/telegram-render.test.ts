@@ -19,6 +19,8 @@ const ticket = (overrides: Partial<TicketView> = {}): TicketView => ({
   assigneeName: null,
   createdAt: new Date("2026-12-21T08:00:00Z"),
   completedAt: null,
+  reopenedAt: null,
+  reopenNote: null,
   url: "https://axivo.example/tickets/1",
   ...overrides,
 });
@@ -84,5 +86,22 @@ describe("Telegram messages", () => {
     expect(linkable("http://localhost:3000/tickets/1")).toBe(false);
     expect(linkable("http://127.0.0.1:8080/tickets/1")).toBe(false);
     expect(groupPost(ticket({ url: "http://localhost:3000/tickets/1" })).text).not.toContain("Open in Axivo");
+  });
+
+  it("counts a reopened ticket's time from the reopening and shows the reason", () => {
+    const again = ticket({
+      status: "COMPLETED",
+      assigneeName: "Imran Ali",
+      createdAt: new Date("2026-12-01T08:00:00Z"),
+      reopenedAt: new Date("2026-12-21T09:00:00Z"),
+      reopenNote: "Still jamming",
+      completedAt: new Date("2026-12-21T09:25:00Z"),
+    });
+    expect(timeTaken(again)).toBe("25 m");
+    expect(statusLine(again)).toBe("Completed again by Imran Ali in 25 m after reopening");
+    expect(completedReply(again)).toBe("TKT-2026-000123 completed again by Imran Ali in 25 m after reopening.");
+    const post = groupPost(ticket({ reopenedAt: new Date(), reopenNote: "Still jamming" }));
+    expect(post.text).toContain("<b>Reopened:</b> Still jamming");
+    expect(post.keyboard).toHaveLength(1);
   });
 });

@@ -304,22 +304,31 @@ describe("Telegram bot", () => {
     expect(lastCall("sendMessage")!.params.text).toContain("Completed by Imran Test");
   });
 
-  it("puts a ticket back in the queue with a fresh group post", async () => {
+  it("puts a reopened ticket back in the queue with a fresh group post", async () => {
     await tickets.reopenTicket(staff, audit, ticketId, "Jammed again.");
-    // Imran can still work Crossroads, so it goes back to him, not the queue.
-    expect((await db.ticket.findUniqueOrThrow({ where: { id: ticketId } })).status).toBe("ACKNOWLEDGED");
-    await runJobs();
-    expect(lastCall("sendMessage")!.params.chat_id).toBe("501");
-    expect(lastCall("sendMessage")!.params.text).toContain("Reopened");
-
-    await tickets.changeStatus(imran, audit, ticketId, "release", null);
+    expect((await db.ticket.findUniqueOrThrow({ where: { id: ticketId } })).status).toBe("NEW");
     const before = calls.length;
     await runJobs();
     const sent = calls.slice(before);
     expect(sent.find((call) => call.method === "editMessageText" && call.params.message_id === postId)!.params.text).toContain("Back in the queue");
     const fresh = sent.find((call) => call.method === "sendMessage" && call.params.chat_id === String(GROUP))!;
+    expect(fresh.params.text).toContain("<b>Reopened:</b> Jammed again.");
     expect(JSON.stringify(fresh.params.reply_markup)).toContain(`a:${ticketId}`);
+    // Whoever completed it is told privately.
+    const told = sent.find((call) => call.method === "sendMessage" && call.params.chat_id === "501")!;
+    expect(told.params.text).toContain("was reopened: Jammed again.");
     expect(await db.telegramMessage.count({ where: { ticketId, kind: "GROUP_POST", supersededAt: null } })).toBe(1);
+
+    // Completing it again counts from the reopening, not the first raise.
+    await bot.handleUpdate(api, tap(501, `a:${ticketId}`));
+    await db.ticketEvent.updateMany({ where: { ticketId, type: "REOPENED" }, data: { createdAt: new Date(Date.now() - 30 * 60_000) } });
+    await db.ticket.update({ where: { id: ticketId }, data: { createdAt: new Date(Date.now() - 10 * 86400_000) } });
+    await runJobs();
+    await tickets.changeStatus(imran, audit, ticketId, "complete", null);
+    const after = calls.length;
+    await runJobs();
+    const reply = calls.slice(after).find((call) => call.method === "sendMessage" && call.params.chat_id === String(GROUP))!;
+    expect(reply.params.text).toContain("completed again by Imran Test in 30 m after reopening");
   });
 
   it("unlinks an account when it is disabled", async () => {

@@ -97,12 +97,13 @@ change is recorded.
 | Put on hold | Acknowledged, In progress | On hold | Assignee | Required (waiting on user, vendor, parts) |
 | Resume | On hold | In progress | Assignee | No |
 | Complete | Acknowledged, In progress, On hold | Completed | Assignee | Required. Sent to the requester. |
-| Reopen | Completed | Acknowledged | Requester, or IT | Required. Within 7 days of completion. |
+| Reopen | Completed | New | Requester, or IT | Required. Within 7 days of completion. |
 | Cancel | Any open status | Cancelled | Requester, or IT | Required for IT |
 
 - Completed means closed. There is no separate Closed status.
-- Reopen goes back to the same IT person. If that person no longer has
-  access, it goes back to the queue as New.
+- Reopen puts the ticket back in the queue as New, so anyone for the
+  property can acknowledge it. The person who completed it is told
+  (decided 2026-12-21).
 - After 7 days a completed ticket cannot be reopened. The requester
   raises a new ticket from it instead, and it is linked as the related
   ticket. The 7 days can be changed in Settings.
@@ -140,7 +141,7 @@ change is recorded.
 | Comment from IT | The comment | - | - (can be sent from the private chat) |
 | Comment from requester | - | Yes | Assignee, privately |
 | Completed | The completion note, and how to reopen | - | Group post edited, plus one reply: who and how long |
-| Reopened | The reason | Assignee, or IT for the property if back in the queue | Assignee privately, or a fresh group post |
+| Reopened | The reason | IT for the property | A fresh group post with the reason; whoever completed it is told privately |
 | Reassigned | Who is on it now | New assignee | Group post edited; both people told privately |
 | Cancelled | The reason | Assignee | Group post edited |
 
@@ -185,11 +186,12 @@ private chat with the bot (decided 2026-12-21).
   say who has it. Status changes edit the post quietly; they add no new
   messages.
 - **Completed:** the post is edited, and one short reply goes under it:
-  who completed it and how long it took (raised to completed).
+  who completed it and how long it took (raised to completed; after a
+  reopen, from the reopening, so time spent completed is not counted).
 - Cancelled: the post is edited. No new message.
-- When a ticket goes back to the queue (released, or reopened with no
-  assignee), a fresh post with Acknowledge appears and the old post
-  says so.
+- When a ticket goes back to the queue (released or reopened), a fresh
+  post with Acknowledge appears and the old post says so. A reopened
+  ticket's post shows the reason.
 
 **In the private chat**
 - After acknowledging, the assignee gets the ticket with **On hold**
@@ -205,7 +207,7 @@ private chat with the bot (decided 2026-12-21).
   adds a comment, which is emailed to the requester as usual. Internal
   notes are only added in Axivo.
 - Reassigned: the new assignee gets the ticket; the old one is told.
-  Reopened with the same assignee: they are told here.
+  Reopened: whoever completed it is told here.
 - **Commands:** /mine (my open tickets), /open (the open queue for my
   properties), /ticket TKT-2026-000123, /cancel, /help.
 

@@ -730,17 +730,17 @@ export async function reopenTicket(user: TicketUser, context: AuditContext, tick
   const trimmed = note.trim();
   if (!trimmed) throw new ValidationError(undefined, { note: "Say why it needs another look." });
 
-  // Back to the same IT person, if they can still work this property.
+  // Back to the queue, so anyone for the property can pick it up
+  // (decided 2026-12-21). The person who completed it is told.
   const workers = await eligibleWorkers(ticket.companyId);
-  const keepAssignee = !!ticket.assigneeUserId && workers.some((worker) => worker.id === ticket.assigneeUserId);
-  const toStatus: TicketStatus = keepAssignee ? "ACKNOWLEDGED" : "NEW";
+  const toStatus: TicketStatus = "NEW";
 
   await db.$transaction(async (tx) => {
     const updated = await tx.ticket.updateMany({
       where: { id: ticket.id, status: "COMPLETED" },
       data: {
         status: toStatus,
-        assigneeUserId: keepAssignee ? ticket.assigneeUserId : null,
+        assigneeUserId: null,
         completedAt: null,
         reopenCount: { increment: 1 },
       },
@@ -775,12 +775,8 @@ export async function reopenTicket(user: TicketUser, context: AuditContext, tick
 
   const full = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id }, include: NOTICE_INCLUDE });
   await emailRequester(full, "ticket_reopened", { note: noteHtml(trimmed) }, user.personId);
-  if (keepAssignee) {
-    await alertUser(ticket.assigneeUserId, user.userId, `Ticket ${ticket.number} was reopened`, trimmed, ticket.id);
-  } else {
-    for (const worker of workers) {
-      await alertUser(worker.id, user.userId, `Ticket ${ticket.number} was reopened`, `${full.company.name}: ${full.title}`, ticket.id);
-    }
+  for (const worker of workers) {
+    await alertUser(worker.id, user.userId, `Ticket ${ticket.number} was reopened`, `${full.company.name}: ${trimmed}`, ticket.id);
   }
   await telegramTicketEvent({ ticketId: ticket.id, event: "reopened", actorUserId: user.userId, previousAssigneeUserId: ticket.assigneeUserId });
   return full;

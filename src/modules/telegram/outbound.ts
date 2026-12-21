@@ -25,6 +25,10 @@ const VIEW_INCLUDE = {
 export async function loadTicketView(ticketId: string) {
   const ticket = await db.ticket.findUnique({ where: { id: ticketId }, include: VIEW_INCLUDE });
   if (!ticket) return null;
+  const reopened =
+    ticket.reopenCount > 0
+      ? await db.ticketEvent.findFirst({ where: { ticketId, type: "REOPENED" }, orderBy: { createdAt: "desc" }, select: { createdAt: true, note: true } })
+      : null;
   const view: TicketView = {
     id: ticket.id,
     number: ticket.number,
@@ -43,6 +47,8 @@ export async function loadTicketView(ticketId: string) {
     assigneeName: ticket.assignee ? fullName(ticket.assignee.person) : null,
     createdAt: ticket.createdAt,
     completedAt: ticket.completedAt,
+    reopenedAt: reopened?.createdAt ?? null,
+    reopenNote: reopened?.note ?? null,
     url: `${await publicBaseUrl()}/tickets/${ticket.id}`,
   };
   return { ticket, view };
@@ -217,7 +223,14 @@ export async function processTelegramJob(payload: TelegramJobPayload): Promise<v
         }
         if (groupChat) await postToGroup(sender, view, groupChat);
         if (previous && previous !== payload.actorUserId) {
-          await noteTo(sender, ticket.id, previous, `<b>${esc(ticket.number)}</b> is back in the queue.`);
+          await noteTo(
+            sender,
+            ticket.id,
+            previous,
+            payload.event === "reopened"
+              ? `<b>${esc(ticket.number)}</b> was reopened: ${esc(view.reopenNote ?? "")}\n\nIt's back in the queue, so anyone can acknowledge it in the group.`
+              : `<b>${esc(ticket.number)}</b> is back in the queue.`,
+          );
         }
       } else {
         await editGroupPost(sender, view);

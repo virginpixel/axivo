@@ -163,11 +163,17 @@ describe("tickets", () => {
     expect(ticket.firstCompletedAt).not.toBeNull();
   });
 
-  it("lets the requester reopen within the window, back to the same person", async () => {
+  it("lets the requester reopen within the window, back into the queue for anyone", async () => {
     await expect(tickets.reopenTicket(colleague, audit, ticketId, "Still broken")).rejects.toThrow();
     await tickets.reopenTicket(staff, audit, ticketId, "Still will not charge");
     const ticket = await db.ticket.findUniqueOrThrow({ where: { id: ticketId } });
-    expect(ticket).toMatchObject({ status: "ACKNOWLEDGED", assigneeUserId: itCxr.userId, reopenCount: 1, completedAt: null });
+    expect(ticket).toMatchObject({ status: "NEW", assigneeUserId: null, reopenCount: 1, completedAt: null });
+    // Anyone for the property is told, including whoever completed it.
+    expect(await db.inAppNotification.count({ where: { systemUserId: itCxr2.userId, title: { contains: "reopened" } } })).toBe(1);
+    expect(await db.inAppNotification.count({ where: { systemUserId: itCxr.userId, title: { contains: "reopened" } } })).toBe(1);
+    // Someone else can pick it up this time.
+    await tickets.changeStatus(itCxr2, audit, ticketId, "acknowledge", null);
+    await tickets.assignTicket(itCxr2, audit, ticketId, itCxr.userId);
 
     // The completion note is optional.
     await tickets.changeStatus(itCxr, audit, ticketId, "complete", null);

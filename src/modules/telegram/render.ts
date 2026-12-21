@@ -43,6 +43,9 @@ export interface TicketView {
   assigneeName: string | null;
   createdAt: Date;
   completedAt: Date | null;
+  /** The latest reopening, if any: when, and the reason given. */
+  reopenedAt: Date | null;
+  reopenNote: string | null;
   url: string;
 }
 
@@ -61,10 +64,21 @@ function categoryText(ticket: TicketView): string {
   return detail ? `${ticket.categoryName}: ${detail}` : ticket.categoryName;
 }
 
-/** Raised to completed, in calendar time. */
-export function timeTaken(ticket: Pick<TicketView, "createdAt" | "completedAt">): string | null {
+/**
+ * Raised to completed, in calendar time. After a reopen it counts from the
+ * reopening, so the days a ticket sat completed are not added on.
+ */
+export function timeTaken(ticket: Pick<TicketView, "createdAt" | "completedAt" | "reopenedAt">): string | null {
   if (!ticket.completedAt) return null;
-  return formatDuration((ticket.completedAt.getTime() - ticket.createdAt.getTime()) / 1000);
+  const from = ticket.reopenedAt ?? ticket.createdAt;
+  return formatDuration((ticket.completedAt.getTime() - from.getTime()) / 1000);
+}
+
+function completedText(ticket: TicketView): string {
+  const taken = timeTaken(ticket);
+  const who = esc(ticket.assigneeName ?? "IT");
+  if (ticket.reopenedAt) return `completed again by ${who}${taken ? ` in ${taken} after reopening` : ""}`;
+  return `completed by ${who}${taken ? ` in ${taken}` : ""}`;
 }
 
 export function statusLine(ticket: TicketView, superseded = false): string {
@@ -79,8 +93,10 @@ export function statusLine(ticket: TicketView, superseded = false): string {
       return `In progress with ${who}`;
     case "ON_HOLD":
       return `On hold with ${who}`;
-    case "COMPLETED":
-      return `Completed by ${who}${timeTaken(ticket) ? ` in ${timeTaken(ticket)}` : ""}`;
+    case "COMPLETED": {
+      const text = completedText(ticket);
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
     case "CANCELLED":
       return "Cancelled";
   }
@@ -88,6 +104,7 @@ export function statusLine(ticket: TicketView, superseded = false): string {
 
 function details(ticket: TicketView): string[] {
   const lines = [`<b>${esc(ticket.number)}</b> · ${esc(ticket.companyName)}`, `<b>${esc(ticket.title)}</b>`, ""];
+  if (ticket.reopenedAt) lines.push(`<b>Reopened:</b> ${esc(shorten(ticket.reopenNote ?? "", 300))}`, "");
   lines.push(`Category: ${esc(categoryText(ticket))}`);
   if (ticket.locationName) lines.push(`Location: ${esc(ticket.locationName)}`);
   lines.push(`From: ${esc(ticket.requesterName)}${ticket.requestedForName ? ` (for ${esc(ticket.requestedForName)})` : ""}`);
@@ -106,7 +123,7 @@ export function groupPost(ticket: TicketView, superseded = false): { text: strin
 
 /** The one line posted under the group post when a ticket is completed. */
 export function completedReply(ticket: TicketView): string {
-  return `${esc(ticket.number)} completed by ${esc(ticket.assigneeName ?? "IT")}${timeTaken(ticket) ? ` in ${timeTaken(ticket)}` : ""}.`;
+  return `${esc(ticket.number)} ${completedText(ticket)}.`;
 }
 
 /** Buttons for one IT person, depending on the ticket's state and who has it. */
