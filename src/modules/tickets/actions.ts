@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission, requireUser } from "@/shared/auth/guard";
@@ -202,8 +203,12 @@ export async function saveTicketSettingsAction(raw: unknown): Promise<ActionResu
 
 export async function setTicketCompaniesAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("tickets.manage");
+    const { audit, user } = await requirePermission("tickets.manage");
     const input = parse(z.object({ systemUserId: uuidSchema, companyIds: z.array(uuidSchema).max(100) }).strict(), raw);
+    // Covering other properties widens what someone sees, so only within yours
+    // unless you are a System Administrator.
+    await requireInScope(user, "systemUser", input.systemUserId);
+    for (const companyId of input.companyIds) assertInCompany(user, companyId, "Company");
     await service.setTicketCompanies(audit, input.systemUserId, input.companyIds);
     revalidatePath("/people", "layout");
     return ok(undefined);
@@ -214,8 +219,9 @@ export async function setTicketCompaniesAction(raw: unknown): Promise<ActionResu
 
 export async function turnOnStaffAccessAction(raw: unknown): Promise<ActionResult<{ turnedOn: number; skipped: string[] }>> {
   try {
-    const { audit } = await requirePermission("people.accounts.manage");
+    const { audit, user } = await requirePermission("people.accounts.manage");
     const input = parse(z.object({ personIds: z.array(uuidSchema).min(1, "Pick at least one person.").max(500) }).strict(), raw);
+    await requireAllInScope(user, "person", input.personIds);
     const result = await service.turnOnStaffAccess(audit, input.personIds);
     revalidatePath("/people", "layout");
     return ok(result);

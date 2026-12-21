@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
@@ -27,7 +28,7 @@ import {
 
 export async function createCompanyAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.company.manage");
+    const { audit, user } = await requirePermission("organization.company.manage");
     const company = await service.createCompany(audit, parse(companySchema, raw));
     revalidatePath("/organization");
     return ok({ id: company.id });
@@ -38,7 +39,8 @@ export async function createCompanyAction(raw: unknown): Promise<ActionResult<{ 
 
 export async function updateCompanyAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.company.manage");
+    const { audit, user } = await requirePermission("organization.company.manage");
+    assertInCompany(user, id, "Company");
     const company = await service.updateCompany(audit, id, parse(companySchema, raw));
     revalidatePath("/organization");
     return ok({ id: company.id });
@@ -49,7 +51,8 @@ export async function updateCompanyAction(id: string, raw: unknown): Promise<Act
 
 export async function setCompanyActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.company.manage");
+    const { audit, user } = await requirePermission("organization.company.manage");
+    assertInCompany(user, id, "Company");
     await service.setCompanyActive(audit, id, isActive);
     revalidatePath("/organization");
     return ok(undefined);
@@ -60,7 +63,8 @@ export async function setCompanyActiveAction(id: string, isActive: boolean): Pro
 
 export async function deleteCompanyAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.company.manage");
+    const { audit, user } = await requirePermission("organization.company.manage");
+    assertInCompany(user, id, "Company");
     await service.deleteCompany(audit, id);
     revalidatePath("/organization");
     return ok(undefined);
@@ -71,7 +75,8 @@ export async function deleteCompanyAction(id: string): Promise<ActionResult<unde
 
 export async function deleteDepartmentAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "department", id);
     await service.deleteDepartment(audit, id);
     revalidatePath("/organization");
     return ok(undefined);
@@ -82,7 +87,8 @@ export async function deleteDepartmentAction(id: string): Promise<ActionResult<u
 
 export async function deletePositionAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "position", id);
     await service.deletePosition(audit, id);
     revalidatePath("/organization");
     return ok(undefined);
@@ -93,7 +99,8 @@ export async function deletePositionAction(id: string): Promise<ActionResult<und
 
 export async function deleteLocationAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "location", id);
     await service.deleteLocation(audit, id);
     revalidatePath("/organization");
     revalidatePath("/settings");
@@ -107,8 +114,11 @@ export async function deleteLocationAction(id: string): Promise<ActionResult<und
 
 export async function createDepartmentAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const department = await service.createDepartment(audit, parse(departmentSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    const input = parse(departmentSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    await requireAllInScope(user, "person", input.headPersonIds);
+    const department = await service.createDepartment(audit, input);
     revalidatePath("/organization");
     return ok({ id: department.id });
   } catch (error) {
@@ -118,8 +128,12 @@ export async function createDepartmentAction(raw: unknown): Promise<ActionResult
 
 export async function updateDepartmentAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const department = await service.updateDepartment(audit, id, parse(departmentSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "department", id);
+    const input = parse(departmentSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    await requireAllInScope(user, "person", input.headPersonIds);
+    const department = await service.updateDepartment(audit, id, input);
     revalidatePath("/organization");
     return ok({ id: department.id });
   } catch (error) {
@@ -129,7 +143,8 @@ export async function updateDepartmentAction(id: string, raw: unknown): Promise<
 
 export async function setDepartmentActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "department", id);
     await service.setDepartmentActive(audit, id, isActive);
     revalidatePath("/organization");
     return ok(undefined);
@@ -142,8 +157,10 @@ export async function setDepartmentActiveAction(id: string, isActive: boolean): 
 
 export async function createLocationAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const location = await service.createLocation(audit, parse(locationSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    const input = parse(locationSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const location = await service.createLocation(audit, input);
     revalidatePath("/organization");
     return ok({ id: location.id });
   } catch (error) {
@@ -153,8 +170,11 @@ export async function createLocationAction(raw: unknown): Promise<ActionResult<{
 
 export async function updateLocationAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const location = await service.updateLocation(audit, id, parse(locationSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "location", id);
+    const input = parse(locationSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const location = await service.updateLocation(audit, id, input);
     revalidatePath("/organization");
     return ok({ id: location.id });
   } catch (error) {
@@ -164,7 +184,8 @@ export async function updateLocationAction(id: string, raw: unknown): Promise<Ac
 
 export async function setLocationActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "location", id);
     await service.setLocationActive(audit, id, isActive);
     revalidatePath("/organization");
     return ok(undefined);
@@ -177,8 +198,10 @@ export async function setLocationActiveAction(id: string, isActive: boolean): Pr
 
 export async function createPositionAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const position = await service.createPosition(audit, parse(positionSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    const input = parse(positionSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const position = await service.createPosition(audit, input);
     revalidatePath("/organization");
     return ok({ id: position.id });
   } catch (error) {
@@ -188,8 +211,11 @@ export async function createPositionAction(raw: unknown): Promise<ActionResult<{
 
 export async function updatePositionAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const position = await service.updatePosition(audit, id, parse(positionSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "position", id);
+    const input = parse(positionSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const position = await service.updatePosition(audit, id, input);
     revalidatePath("/organization");
     return ok({ id: position.id });
   } catch (error) {
@@ -199,7 +225,8 @@ export async function updatePositionAction(id: string, raw: unknown): Promise<Ac
 
 export async function setPositionActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "position", id);
     await service.setPositionActive(audit, id, isActive);
     revalidatePath("/organization");
     return ok(undefined);
@@ -212,7 +239,7 @@ export async function setPositionActiveAction(id: string, isActive: boolean): Pr
 
 export async function createApprovalRoleAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
     const role = await service.createApprovalRole(audit, parse(approvalRoleSchema, raw));
     revalidatePath("/organization");
     return ok({ id: role.id });
@@ -223,7 +250,7 @@ export async function createApprovalRoleAction(raw: unknown): Promise<ActionResu
 
 export async function updateApprovalRoleAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
     const role = await service.updateApprovalRole(audit, id, parse(approvalRoleSchema, raw));
     revalidatePath("/organization");
     return ok({ id: role.id });
@@ -234,7 +261,7 @@ export async function updateApprovalRoleAction(id: string, raw: unknown): Promis
 
 export async function setApprovalRoleActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
     await service.setApprovalRoleActive(audit, id, isActive);
     revalidatePath("/organization");
     return ok(undefined);
@@ -245,8 +272,11 @@ export async function setApprovalRoleActiveAction(id: string, isActive: boolean)
 
 export async function assignApprovalRoleAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
-    const assignment = await service.assignApprovalRole(audit, parse(approvalRoleAssignmentSchema, raw));
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
+    const input = parse(approvalRoleAssignmentSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    await requireInScope(user, "person", input.personId);
+    const assignment = await service.assignApprovalRole(audit, input);
     revalidatePath("/organization");
     return ok({ id: assignment.id });
   } catch (error) {
@@ -256,8 +286,10 @@ export async function assignApprovalRoleAction(raw: unknown): Promise<ActionResu
 
 export async function assignApprovalRolePeopleAction(raw: unknown): Promise<ActionResult<{ count: number }>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
     const input = parse(approvalRoleAssignmentBulkSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    await requireAllInScope(user, "person", input.personIds);
     const result = await service.assignApprovalRolePeople(audit, input);
     revalidatePath("/organization");
     return ok(result);
@@ -268,7 +300,8 @@ export async function assignApprovalRolePeopleAction(raw: unknown): Promise<Acti
 
 export async function removeApprovalRoleAssignmentAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.approvalRoles.manage");
+    const { audit, user } = await requirePermission("organization.approvalRoles.manage");
+    await requireInScope(user, "approvalRoleAssignment", id);
     await service.removeApprovalRoleAssignment(audit, id);
     revalidatePath("/organization");
     return ok(undefined);
@@ -281,8 +314,11 @@ export async function removeApprovalRoleAssignmentAction(id: string): Promise<Ac
 
 export async function assignDepartmentHeadAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
-    const assignment = await service.assignDepartmentHead(audit, parse(departmentHeadSchema, raw));
+    const { audit, user } = await requirePermission("organization.manage");
+    const input = parse(departmentHeadSchema, raw);
+    await requireInScope(user, "department", input.departmentId);
+    await requireInScope(user, "person", input.personId);
+    const assignment = await service.assignDepartmentHead(audit, input);
     revalidatePath("/organization");
     return ok({ id: assignment.id });
   } catch (error) {
@@ -292,7 +328,8 @@ export async function assignDepartmentHeadAction(raw: unknown): Promise<ActionRe
 
 export async function removeDepartmentHeadAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    await requireInScope(user, "departmentHead", id);
     await service.removeDepartmentHead(audit, id);
     revalidatePath("/organization");
     return ok(undefined);

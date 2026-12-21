@@ -1,5 +1,7 @@
 "use server";
 
+import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import type { AuthenticatedUser } from "@/shared/auth/session";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -28,8 +30,10 @@ import {
 
 export async function createApplicationAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
-    const application = await service.createApplication(audit, parse(applicationSchema, raw));
+    const { audit, user } = await requirePermission("applications.manage");
+    const input = parse(applicationSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const application = await service.createApplication(audit, input);
     revalidatePath("/applications");
     return ok({ id: application.id });
   } catch (error) {
@@ -39,8 +43,11 @@ export async function createApplicationAction(raw: unknown): Promise<ActionResul
 
 export async function updateApplicationAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
-    const application = await service.updateApplication(audit, id, parse(applicationSchema, raw));
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "application", id);
+    const input = parse(applicationSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const application = await service.updateApplication(audit, id, input);
     revalidatePath("/applications");
     return ok({ id: application.id });
   } catch (error) {
@@ -50,7 +57,8 @@ export async function updateApplicationAction(id: string, raw: unknown): Promise
 
 export async function setApplicationActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "application", id);
     await service.setApplicationActive(audit, id, isActive);
     revalidatePath("/applications");
     return ok(undefined);
@@ -61,8 +69,10 @@ export async function setApplicationActiveAction(id: string, isActive: boolean):
 
 export async function createApplicationRoleAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
-    const role = await service.createApplicationRole(audit, parse(applicationRoleSchema, raw));
+    const { audit, user } = await requirePermission("applications.manage");
+    const input = parse(applicationRoleSchema, raw);
+    await requireInScope(user, "application", input.applicationId);
+    const role = await service.createApplicationRole(audit, input);
     revalidatePath("/applications");
     return ok({ id: role.id });
   } catch (error) {
@@ -72,8 +82,11 @@ export async function createApplicationRoleAction(raw: unknown): Promise<ActionR
 
 export async function updateApplicationRoleAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
-    const role = await service.updateApplicationRole(audit, id, parse(applicationRoleSchema, raw));
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "applicationRole", id);
+    const input = parse(applicationRoleSchema, raw);
+    await requireInScope(user, "application", input.applicationId);
+    const role = await service.updateApplicationRole(audit, id, input);
     revalidatePath("/applications");
     return ok({ id: role.id });
   } catch (error) {
@@ -83,7 +96,8 @@ export async function updateApplicationRoleAction(id: string, raw: unknown): Pro
 
 export async function setApplicationRoleActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "applicationRole", id);
     await service.setApplicationRoleActive(audit, id, isActive);
     revalidatePath("/applications");
     return ok(undefined);
@@ -94,7 +108,8 @@ export async function setApplicationRoleActiveAction(id: string, isActive: boole
 
 export async function deleteApplicationRoleAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "applicationRole", id);
     await service.deleteApplicationRole(audit, id);
     revalidatePath("/applications");
     return ok(undefined);
@@ -105,8 +120,11 @@ export async function deleteApplicationRoleAction(id: string): Promise<ActionRes
 
 export async function saveCredentialFieldAction(raw: unknown, fieldId?: string): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
-    const field = await service.saveCredentialField(audit, parse(credentialFieldSchema, raw), fieldId);
+    const { audit, user } = await requirePermission("applications.manage");
+    const input = parse(credentialFieldSchema, raw);
+    await requireInScope(user, "application", input.applicationId);
+    if (fieldId) await requireInScope(user, "credentialField", fieldId);
+    const field = await service.saveCredentialField(audit, input, fieldId);
     revalidatePath("/applications");
     return ok({ id: field.id });
   } catch (error) {
@@ -116,7 +134,8 @@ export async function saveCredentialFieldAction(raw: unknown, fieldId?: string):
 
 export async function setCredentialFieldActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "credentialField", id);
     await service.setCredentialFieldActive(audit, id, isActive);
     revalidatePath("/applications");
     return ok(undefined);
@@ -127,7 +146,8 @@ export async function setCredentialFieldActiveAction(id: string, isActive: boole
 
 export async function deleteApplicationAction(id: string): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.manage");
+    const { audit, user } = await requirePermission("applications.manage");
+    await requireInScope(user, "application", id);
     const result = await service.deleteApplication(audit, id);
     revalidatePath("/applications");
     return ok(result);
@@ -138,8 +158,10 @@ export async function deleteApplicationAction(id: string): Promise<ActionResult<
 
 export async function createAssignmentAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
-    const assignment = await service.createAssignment(audit, parse(assignmentSchema, raw));
+    const { audit, user } = await requirePermission("applications.assignments.manage");
+    const input = parse(assignmentSchema, raw);
+    await requireApplicationUse(user, input.applicationId, input.personId);
+    const assignment = await service.createAssignment(audit, input);
     revalidatePath("/applications");
     return ok({ id: assignment.id });
   } catch (error) {
@@ -161,7 +183,7 @@ export async function addApplicationAccessWithFormAction(
   formData: FormData,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
+    const { audit, user } = await requirePermission("applications.assignments.manage");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       throw new ValidationError(undefined, {
@@ -175,6 +197,7 @@ export async function addApplicationAccessWithFormAction(
       username: formData.get("username") || undefined,
       notes: formData.get("notes") || undefined,
     });
+    await requireApplicationUse(user, input.applicationId, input.personId);
 
     const person = await db.person.findFirst({
       where: { id: input.personId, deletedAt: null },
@@ -217,7 +240,7 @@ export async function changeAssignmentAccessAction(
   formData: FormData,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
+    const { audit, user } = await requirePermission("applications.assignments.manage");
     const assignmentId = String(formData.get("assignmentId") ?? "");
     if (!assignmentId) throw new ValidationError(undefined, { assignmentId: "Missing assignment." });
 
@@ -233,6 +256,7 @@ export async function changeAssignmentAccessAction(
       include: { application: true, person: true },
     });
     if (!assignment) throw new NotFoundError("Assignment not found.");
+    await requireApplicationUse(user, assignment.applicationId, assignment.personId);
 
     const documents = await import("@/modules/documents/service");
     const document = await documents.createUploadedDocument(audit, {
@@ -262,7 +286,8 @@ export async function changeAssignmentAccessAction(
 
 export async function updateAssignmentAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
+    const { audit, user } = await requirePermission("applications.assignments.manage");
+    await requireAssignment(user, id);
     const assignment = await service.updateAssignment(audit, id, parse(updateAssignmentSchema, raw));
     revalidatePath("/applications");
     return ok({ id: assignment.id });
@@ -276,7 +301,8 @@ export async function setAssignmentStatusAction(
   status: "ACTIVE" | "SUSPENDED",
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
+    const { audit, user } = await requirePermission("applications.assignments.manage");
+    await requireAssignment(user, id);
     await service.setAssignmentStatus(audit, id, status);
     revalidatePath("/applications");
     return ok(undefined);
@@ -287,8 +313,9 @@ export async function setAssignmentStatusAction(
 
 export async function removeAssignmentAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.assignments.manage");
+    const { audit, user } = await requirePermission("applications.assignments.manage");
     const input = parse(removeAssignmentSchema, raw);
+    await requireAssignment(user, input.assignmentId);
     await service.removeAssignment(audit, input.assignmentId, input.reason);
     revalidatePath("/applications");
     return ok(undefined);
@@ -407,4 +434,21 @@ export async function deleteIntegrationAction(applicationId: string, id: string)
   } catch (error) {
     return toActionError(error);
   }
+}
+
+/**
+ * Someone at your property, and an application of your property or a shared
+ * one (Doc 05 company scope; shared applications span properties).
+ */
+async function requireApplicationUse(user: AuthenticatedUser, applicationId: string, personId: string) {
+  const application = await db.application.findUnique({ where: { id: applicationId }, select: { companyId: true, isShared: true } });
+  if (!application) throw new NotFoundError("Application not found.");
+  await requireInScope(user, "person", personId);
+  if (!application.isShared) assertInCompany(user, application.companyId, "Application");
+}
+
+async function requireAssignment(user: AuthenticatedUser, assignmentId: string) {
+  const assignment = await db.applicationAssignment.findUnique({ where: { id: assignmentId }, select: { applicationId: true, personId: true } });
+  if (!assignment) throw new NotFoundError("Assignment not found.");
+  await requireApplicationUse(user, assignment.applicationId, assignment.personId);
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
@@ -726,7 +727,8 @@ export async function quickCreateCategoryAction(name: string): Promise<ActionRes
 
 export async function quickCreateLocationAction(companyId: string, name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    assertInCompany(user, companyId, "Company");
     const trimmed = name.trim();
     if (!trimmed) throw new BusinessRuleError("Enter a name.");
     const existing = await db.location.findFirst({ where: { companyId, name: { equals: trimmed, mode: "insensitive" }, deletedAt: null } });
@@ -743,7 +745,8 @@ export async function quickCreateLocationAction(companyId: string, name: string)
 
 export async function quickCreateDepartmentAction(companyId: string, name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    assertInCompany(user, companyId, "Company");
     const trimmed = name.trim();
     if (!trimmed) throw new BusinessRuleError("Enter a name.");
     const existing = await db.department.findFirst({ where: { companyId, name: { equals: trimmed, mode: "insensitive" }, deletedAt: null } });
@@ -761,7 +764,8 @@ export async function quickCreateDepartmentAction(companyId: string, name: strin
 
 export async function quickCreatePositionAction(companyId: string, name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("organization.manage");
+    const { audit, user } = await requirePermission("organization.manage");
+    assertInCompany(user, companyId, "Company");
     const trimmed = name.trim();
     if (!trimmed) throw new BusinessRuleError("Enter a name.");
     const existing = await db.position.findFirst({ where: { companyId, name: { equals: trimmed, mode: "insensitive" }, deletedAt: null } });

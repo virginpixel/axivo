@@ -1,5 +1,9 @@
 "use server";
 
+import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import type { AuthenticatedUser } from "@/shared/auth/session";
+import { db } from "@/shared/db";
+import { NotFoundError } from "@/shared/errors";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
@@ -14,8 +18,10 @@ const licenseStatusSchema = z.enum(["DRAFT", "ACTIVE", "SUSPENDED", "EXPIRED", "
 
 export async function createLicenseAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
-    const license = await service.createLicense(audit, parse(licenseSchema, raw));
+    const { audit, user } = await requirePermission("licenses.manage");
+    const input = parse(licenseSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const license = await service.createLicense(audit, input);
     revalidatePath("/licenses");
     return ok({ id: license.id });
   } catch (error) {
@@ -25,8 +31,11 @@ export async function createLicenseAction(raw: unknown): Promise<ActionResult<{ 
 
 export async function updateLicenseAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
-    const license = await service.updateLicense(audit, id, parse(licenseSchema, raw));
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "license", id);
+    const input = parse(licenseSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const license = await service.updateLicense(audit, id, input);
     revalidatePath("/licenses");
     return ok({ id: license.id });
   } catch (error) {
@@ -36,7 +45,8 @@ export async function updateLicenseAction(id: string, raw: unknown): Promise<Act
 
 export async function setLicenseStatusAction(id: string, status: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "license", id);
     await service.setLicenseStatus(audit, id, parse(licenseStatusSchema, status));
     revalidatePath("/licenses");
     return ok(undefined);
@@ -47,7 +57,8 @@ export async function setLicenseStatusAction(id: string, status: unknown): Promi
 
 export async function deleteLicenseAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "license", id);
     await service.deleteLicense(audit, id);
     revalidatePath("/licenses");
     return ok(undefined);
@@ -58,8 +69,10 @@ export async function deleteLicenseAction(id: string): Promise<ActionResult<unde
 
 export async function recordPurchaseAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
-    const purchase = await service.recordPurchase(audit, parse(licensePurchaseSchema, raw));
+    const { audit, user } = await requirePermission("licenses.manage");
+    const input = parse(licensePurchaseSchema, raw);
+    await requireInScope(user, "license", input.licenseId);
+    const purchase = await service.recordPurchase(audit, input);
     revalidatePath("/licenses");
     return ok({ id: purchase.id });
   } catch (error) {
@@ -73,8 +86,11 @@ export async function updatePurchaseAction(
   raw: unknown,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
-    const purchase = await service.updatePurchase(audit, id, parse(licensePurchaseSchema, raw));
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "licensePurchase", id);
+    const input = parse(licensePurchaseSchema, raw);
+    await requireInScope(user, "license", input.licenseId);
+    const purchase = await service.updatePurchase(audit, id, input);
     revalidatePath("/licenses");
     return ok({ id: purchase.id });
   } catch (error) {
@@ -85,7 +101,8 @@ export async function updatePurchaseAction(
 /** Remove a purchase recorded in error. Soft-deleted, and audited. */
 export async function deletePurchaseAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("licenses.manage");
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "licensePurchase", id);
     await service.deletePurchase(audit, id);
     revalidatePath("/licenses");
     return ok(undefined);
@@ -96,8 +113,10 @@ export async function deletePurchaseAction(id: string): Promise<ActionResult<und
 
 export async function assignLicenseAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("licenses.assignments.manage");
-    const assignment = await service.assignLicense(audit, parse(licenseAssignmentSchema, raw));
+    const { audit, user } = await requirePermission("licenses.assignments.manage");
+    const input = parse(licenseAssignmentSchema, raw);
+    await requireLicenseUse(user, input.licenseId, input.personId);
+    const assignment = await service.assignLicense(audit, input);
     revalidatePath("/licenses");
     return ok({ id: assignment.id });
   } catch (error) {
@@ -110,7 +129,8 @@ export async function setLicenseAssignmentStatusAction(
   status: "ACTIVE" | "SUSPENDED",
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("licenses.assignments.manage");
+    const { audit, user } = await requirePermission("licenses.assignments.manage");
+    await requireLicenseAssignment(user, id);
     await service.setLicenseAssignmentStatus(audit, id, status);
     revalidatePath("/licenses");
     return ok(undefined);
@@ -121,11 +141,29 @@ export async function setLicenseAssignmentStatusAction(
 
 export async function removeLicenseAssignmentAction(id: string, notes?: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("licenses.assignments.manage");
+    const { audit, user } = await requirePermission("licenses.assignments.manage");
+    await requireLicenseAssignment(user, id);
     await service.removeLicenseAssignment(audit, id, notes);
     revalidatePath("/licenses");
     return ok(undefined);
   } catch (error) {
     return toActionError(error);
   }
+}
+
+/**
+ * Someone at your property, and a license of your property or a shared one
+ * (Doc 05 company scope; shared licenses span properties).
+ */
+async function requireLicenseUse(user: AuthenticatedUser, licenseId: string, personId: string) {
+  const license = await db.license.findUnique({ where: { id: licenseId }, select: { companyId: true, isShared: true } });
+  if (!license) throw new NotFoundError("License not found.");
+  await requireInScope(user, "person", personId);
+  if (!license.isShared) assertInCompany(user, license.companyId, "License");
+}
+
+async function requireLicenseAssignment(user: AuthenticatedUser, assignmentId: string) {
+  const assignment = await db.licenseAssignment.findUnique({ where: { id: assignmentId }, select: { licenseId: true, personId: true } });
+  if (!assignment) throw new NotFoundError("Assignment not found.");
+  await requireLicenseUse(user, assignment.licenseId, assignment.personId);
 }

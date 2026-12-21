@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { publicAuditContext } from "@/shared/auth/guard";
@@ -16,8 +17,10 @@ import { workflowSchema, approvalActionSchema, delegationSchema } from "./valida
 
 export async function createWorkflowAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
-    const workflow = await definitions.createWorkflow(audit, parse(workflowSchema, raw));
+    const { audit, user } = await requirePermission("workflows.manage");
+    const input = parse(workflowSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const workflow = await definitions.createWorkflow(audit, input);
     revalidatePath("/workflows");
     return ok({ id: workflow.id });
   } catch (error) {
@@ -27,8 +30,11 @@ export async function createWorkflowAction(raw: unknown): Promise<ActionResult<{
 
 export async function updateWorkflowAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
-    const version = await definitions.updateWorkflow(audit, id, parse(workflowSchema, raw));
+    const { audit, user } = await requirePermission("workflows.manage");
+    await requireInScope(user, "workflow", id);
+    const input = parse(workflowSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const version = await definitions.updateWorkflow(audit, id, input);
     revalidatePath("/workflows");
     return ok({ id: version.id });
   } catch (error) {
@@ -38,7 +44,8 @@ export async function updateWorkflowAction(id: string, raw: unknown): Promise<Ac
 
 export async function setWorkflowActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
+    const { audit, user } = await requirePermission("workflows.manage");
+    await requireInScope(user, "workflow", id);
     await definitions.setWorkflowActive(audit, id, isActive);
     revalidatePath("/workflows");
     return ok(undefined);
@@ -49,7 +56,8 @@ export async function setWorkflowActiveAction(id: string, isActive: boolean): Pr
 
 export async function deleteWorkflowAction(id: string): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
+    const { audit, user } = await requirePermission("workflows.manage");
+    await requireInScope(user, "workflow", id);
     const result = await definitions.deleteWorkflow(audit, id);
     revalidatePath("/workflows");
     return ok(result);
@@ -60,8 +68,10 @@ export async function deleteWorkflowAction(id: string): Promise<ActionResult<{ i
 
 export async function createDelegationAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
-    const delegation = await definitions.createDelegation(audit, parse(delegationSchema, raw));
+    const { audit, user } = await requirePermission("workflows.manage");
+    const input = parse(delegationSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const delegation = await definitions.createDelegation(audit, input);
     revalidatePath("/workflows");
     return ok({ id: delegation.id });
   } catch (error) {
@@ -71,7 +81,8 @@ export async function createDelegationAction(raw: unknown): Promise<ActionResult
 
 export async function setDelegationActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("workflows.manage");
+    const { audit, user } = await requirePermission("workflows.manage");
+    await requireInScope(user, "delegation", id);
     await definitions.setDelegationActive(audit, id, isActive);
     revalidatePath("/workflows");
     return ok(undefined);
@@ -157,7 +168,8 @@ export async function portalApprovalAction(
 /** Re-resolve approvers and resend notification emails for a stalled step. */
 export async function resendApprovalNotificationsAction(stepInstanceId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("workflows.admin");
+    const { audit, user } = await requirePermission("workflows.admin");
+    await requireInScope(user, "stepInstance", stepInstanceId);
     const step = await db.workflowStepInstance.findUnique({
       where: { id: stepInstanceId },
       include: { workflowInstance: { include: { requestItem: { include: { request: true } } } } },
@@ -217,7 +229,9 @@ export async function transferStepApproverAction(
   personId: string,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("workflows.admin");
+    const { audit, user } = await requirePermission("workflows.admin");
+    await requireInScope(user, "stepInstance", stepInstanceId);
+    await requireInScope(user, "person", personId);
     const step = await db.workflowStepInstance.findUnique({
       where: { id: stepInstanceId },
       include: {

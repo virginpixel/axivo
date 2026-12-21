@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
@@ -16,8 +17,10 @@ const contractStatusSchema = z.enum(["DRAFT", "ACTIVE", "EXPIRING", "EXPIRED", "
 
 export async function createContractAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
-    const contract = await service.createContract(audit, parse(contractSchema, raw));
+    const { audit, user } = await requirePermission("contracts.manage");
+    const input = parse(contractSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const contract = await service.createContract(audit, input);
     revalidatePath("/contracts");
     return ok({ id: contract.id });
   } catch (error) {
@@ -27,8 +30,11 @@ export async function createContractAction(raw: unknown): Promise<ActionResult<{
 
 export async function updateContractAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
-    const contract = await service.updateContract(audit, id, parse(contractSchema, raw));
+    const { audit, user } = await requirePermission("contracts.manage");
+    await requireInScope(user, "contract", id);
+    const input = parse(contractSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const contract = await service.updateContract(audit, id, input);
     revalidatePath("/contracts");
     return ok({ id: contract.id });
   } catch (error) {
@@ -38,7 +44,8 @@ export async function updateContractAction(id: string, raw: unknown): Promise<Ac
 
 export async function setContractStatusAction(id: string, status: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
+    const { audit, user } = await requirePermission("contracts.manage");
+    await requireInScope(user, "contract", id);
     await service.setContractStatus(audit, id, parse(contractStatusSchema, status));
     revalidatePath("/contracts");
     return ok(undefined);
@@ -49,8 +56,10 @@ export async function setContractStatusAction(id: string, status: unknown): Prom
 
 export async function renewContractAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
-    const renewal = await service.renewContract(audit, parse(contractRenewalSchema, raw));
+    const { audit, user } = await requirePermission("contracts.manage");
+    const input = parse(contractRenewalSchema, raw);
+    await requireInScope(user, "contract", input.contractId);
+    const renewal = await service.renewContract(audit, input);
     revalidatePath("/contracts");
     return ok({ id: renewal.id });
   } catch (error) {
@@ -60,8 +69,10 @@ export async function renewContractAction(raw: unknown): Promise<ActionResult<{ 
 
 export async function linkContractAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
-    await service.linkContract(audit, parse(contractLinkSchema, raw));
+    const { audit, user } = await requirePermission("contracts.manage");
+    const input = parse(contractLinkSchema, raw);
+    await requireInScope(user, "contract", input.contractId);
+    await service.linkContract(audit, input);
     revalidatePath("/contracts");
     return ok(undefined);
   } catch (error) {
@@ -75,9 +86,10 @@ export async function attachContractPdfAction(
   formData: FormData,
 ): Promise<ActionResult<{ documentId: string }>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
+    const { audit, user } = await requirePermission("contracts.manage");
     const contract = await db.contract.findFirst({ where: { id: contractId, deletedAt: null } });
     if (!contract) throw new NotFoundError("Contract not found.");
+    assertInCompany(user, contract.companyId, "Contract");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       throw new ValidationError(undefined, { file: "Choose the contract PDF to attach." });
@@ -103,7 +115,8 @@ export async function attachContractPdfAction(
 /** Unlink a contract PDF (removes it from the contract's Documents list). */
 export async function removeContractPdfAction(contractId: string, documentId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
+    const { audit, user } = await requirePermission("contracts.manage");
+    await requireInScope(user, "contract", contractId);
     await db.documentLink.updateMany({
       where: { entityType: "contract", entityId: contractId, documentId, removedAt: null },
       data: { removedAt: new Date(), removedById: audit.actorUserId ?? null },
@@ -117,7 +130,8 @@ export async function removeContractPdfAction(contractId: string, documentId: st
 
 export async function unlinkContractAction(linkId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
+    const { audit, user } = await requirePermission("contracts.manage");
+    await requireInScope(user, "contractLink", linkId);
     await service.unlinkContract(audit, linkId);
     revalidatePath("/contracts");
     return ok(undefined);
@@ -128,7 +142,8 @@ export async function unlinkContractAction(linkId: string): Promise<ActionResult
 
 export async function deleteContractAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("contracts.manage");
+    const { audit, user } = await requirePermission("contracts.manage");
+    await requireInScope(user, "contract", id);
     await service.deleteContract(audit, id);
     revalidatePath("/contracts");
     return ok(undefined);

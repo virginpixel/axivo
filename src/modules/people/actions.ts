@@ -5,6 +5,7 @@ import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
 import { db } from "@/shared/db";
+import { assertCanManageAccount, assertInCompany, requireInScope } from "@/shared/auth/scope";
 import * as service from "./service";
 import {
   personSchema,
@@ -20,8 +21,10 @@ import {
 
 export async function createPersonAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("people.manage");
-    const person = await service.createPerson(audit, parse(createPersonSchema, raw));
+    const { audit, user } = await requirePermission("people.manage");
+    const input = parse(createPersonSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const person = await service.createPerson(audit, input);
     revalidatePath("/people");
     return ok({ id: person.id });
   } catch (error) {
@@ -32,7 +35,8 @@ export async function createPersonAction(raw: unknown): Promise<ActionResult<{ i
 /** Remove a document from a person's profile (unlinks it; the file stays in Documents). */
 export async function removePersonDocumentAction(personId: string, documentId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.manage");
+    const { audit, user } = await requirePermission("people.manage");
+    await requireInScope(user, "person", personId);
     const { db } = await import("@/shared/db");
     await db.documentLink.updateMany({
       where: { entityType: "person", entityId: personId, documentId, removedAt: null },
@@ -48,8 +52,10 @@ export async function removePersonDocumentAction(personId: string, documentId: s
 /** Quick-create a person inline from a dropdown; returns the option to select. */
 export async function quickCreatePersonAction(raw: unknown): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("people.manage");
-    const person = await service.createPerson(audit, parse(createPersonSchema, raw));
+    const { audit, user } = await requirePermission("people.manage");
+    const input = parse(createPersonSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const person = await service.createPerson(audit, input);
     revalidatePath("/people", "layout");
     revalidatePath("/assets", "layout");
     revalidatePath("/contracts", "layout");
@@ -67,8 +73,9 @@ export async function personOrgOptionsAction(
   companyId: unknown,
 ): Promise<ActionResult<{ departments: { value: string; label: string }[]; positions: { value: string; label: string }[] }>> {
   try {
-    await requirePermission("people.manage");
+    const { user } = await requirePermission("people.manage");
     const id = parse(uuidSchema, companyId);
+    assertInCompany(user, id, "Company");
     const where = { companyId: id, deletedAt: null, isActive: true };
     const [departments, positions] = await Promise.all([
       db.department.findMany({ where, orderBy: { name: "asc" }, select: { id: true, name: true } }),
@@ -85,8 +92,11 @@ export async function personOrgOptionsAction(
 
 export async function updatePersonAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("people.manage");
-    const person = await service.updatePerson(audit, id, parse(personSchema, raw));
+    const { audit, user } = await requirePermission("people.manage");
+    await requireInScope(user, "person", id);
+    const input = parse(personSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const person = await service.updatePerson(audit, id, input);
     revalidatePath("/people");
     return ok({ id: person.id });
   } catch (error) {
@@ -96,7 +106,8 @@ export async function updatePersonAction(id: string, raw: unknown): Promise<Acti
 
 export async function setEmploymentStatusAction(id: string, status: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.manage");
+    const { audit, user } = await requirePermission("people.manage");
+    await requireInScope(user, "person", id);
     await service.setEmploymentStatus(audit, id, parse(employmentStatusSchema, status));
     revalidatePath("/people");
     return ok(undefined);
@@ -107,8 +118,11 @@ export async function setEmploymentStatusAction(id: string, status: unknown): Pr
 
 export async function transferCompanyAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.transfer");
-    await service.transferCompany(audit, parse(transferCompanySchema, raw));
+    const { audit, user } = await requirePermission("people.transfer");
+    const input = parse(transferCompanySchema, raw);
+    // Moving someone away is the point; they must start at your property.
+    await requireInScope(user, "person", input.personId);
+    await service.transferCompany(audit, input);
     revalidatePath("/people");
     return ok(undefined);
   } catch (error) {
@@ -118,10 +132,13 @@ export async function transferCompanyAction(raw: unknown): Promise<ActionResult<
 
 export async function createSystemUserAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("people.accounts.manage");
-    const user = await service.createSystemUser(audit, parse(systemUserSchema, raw));
+    const { audit, user } = await requirePermission("people.accounts.manage");
+    const input = parse(systemUserSchema, raw);
+    await requireInScope(user, "person", input.personId);
+    await assertCanManageAccount(user, { giveRoleId: input.systemRoleId });
+    const account = await service.createSystemUser(audit, input);
     revalidatePath("/people");
-    return ok({ id: user.id });
+    return ok({ id: account.id });
   } catch (error) {
     return toActionError(error);
   }
@@ -129,8 +146,9 @@ export async function createSystemUserAction(raw: unknown): Promise<ActionResult
 
 export async function resetSystemUserPasswordAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.accounts.manage");
+    const { audit, user } = await requirePermission("people.accounts.manage");
     const input = parse(resetPasswordSchema, raw);
+    await assertCanManageAccount(user, { systemUserId: input.systemUserId });
     await service.resetSystemUserPassword(audit, input.systemUserId, input.newPassword);
     return ok(undefined);
   } catch (error) {
@@ -140,8 +158,9 @@ export async function resetSystemUserPasswordAction(raw: unknown): Promise<Actio
 
 export async function changeSystemUserRoleAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.accounts.manage");
+    const { audit, user } = await requirePermission("people.accounts.manage");
     const input = parse(changeRoleSchema, raw);
+    await assertCanManageAccount(user, { systemUserId: input.systemUserId, giveRoleId: input.systemRoleId });
     await service.changeSystemUserRole(audit, input.systemUserId, input.systemRoleId);
     revalidatePath("/people");
     return ok(undefined);
@@ -155,7 +174,8 @@ export async function setSystemUserEnabledAction(
   isEnabled: boolean,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.accounts.manage");
+    const { audit, user } = await requirePermission("people.accounts.manage");
+    await assertCanManageAccount(user, { systemUserId });
     await service.setSystemUserEnabled(audit, systemUserId, isEnabled);
     revalidatePath("/people");
     return ok(undefined);
@@ -166,7 +186,11 @@ export async function setSystemUserEnabledAction(
 
 export async function deletePersonAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("people.manage");
+    const { audit, user } = await requirePermission("people.manage");
+    await requireInScope(user, "person", id);
+    // Deleting someone with an account is managing that account too.
+    const account = await db.systemUser.findUnique({ where: { personId: id }, select: { id: true } });
+    if (account) await assertCanManageAccount(user, { systemUserId: account.id });
     await service.deletePerson(audit, id);
     revalidatePath("/people");
     return ok(undefined);

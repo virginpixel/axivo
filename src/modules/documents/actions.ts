@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission } from "@/shared/auth/guard";
@@ -25,7 +26,7 @@ const uploadMetaSchema = z
 
 export async function uploadDocumentAction(formData: FormData): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       throw new ValidationError(undefined, { file: "Please choose a file to upload." });
@@ -39,6 +40,8 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
       linkAssetIds: formData.getAll("linkAssetIds").filter((value) => typeof value === "string" && value),
       notes: formData.get("notes") || undefined,
     });
+    assertInCompany(user, meta.companyId, "Company");
+    await requireAllInScope(user, "asset", meta.linkAssetIds);
     const content = Buffer.from(await file.arrayBuffer());
     const document = await service.createUploadedDocument(audit, {
       companyId: meta.companyId,
@@ -67,13 +70,14 @@ export async function uploadNewVersionAction(
   formData: FormData,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) {
       throw new ValidationError(undefined, { file: "Please choose a file to upload." });
     }
     const changeSummary = String(formData.get("changeSummary") ?? "").trim() || undefined;
     const content = Buffer.from(await file.arrayBuffer());
+    await requireInScope(user, "document", documentId);
     await service.uploadNewVersion(audit, documentId, file.name, content, changeSummary);
     revalidatePath("/documents");
     return ok(undefined);
@@ -92,8 +96,9 @@ const linkSchema = z
 
 export async function addDocumentLinkAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
     const input = parse(linkSchema, raw);
+    await requireInScope(user, "document", input.documentId);
     await service.addDocumentLink(audit, input.documentId, {
       entityType: input.entityType,
       entityId: input.entityId,
@@ -110,7 +115,8 @@ export async function removeDocumentLinkAction(
   linkId: string,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
+    await requireInScope(user, "document", documentId);
     await service.removeDocumentLink(audit, documentId, linkId);
     revalidatePath("/documents");
     return ok(undefined);
@@ -126,7 +132,8 @@ export async function removeDocumentLinkAction(
  */
 export async function deleteDocumentAction(documentId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
+    await requireInScope(user, "document", documentId);
     await service.deleteDocument(audit, documentId);
     revalidatePath("/documents", "layout");
     revalidatePath("/people", "layout");
@@ -139,7 +146,8 @@ export async function deleteDocumentAction(documentId: string): Promise<ActionRe
 
 export async function restoreDocumentAction(documentId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
+    await requireInScope(user, "document", documentId);
     await service.restoreDocument(audit, documentId);
     revalidatePath("/documents", "layout");
     revalidatePath("/people", "layout");
@@ -156,7 +164,8 @@ export async function restoreDocumentAction(documentId: string): Promise<ActionR
  */
 export async function purgeDocumentAction(documentId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("documents.manage");
+    const { audit, user } = await requirePermission("documents.manage");
+    await requireInScope(user, "document", documentId);
     await service.purgeDocument(audit, documentId);
     revalidatePath("/documents", "layout");
     revalidatePath("/people", "layout");

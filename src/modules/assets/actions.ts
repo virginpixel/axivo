@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
@@ -23,7 +24,7 @@ import {
 
 export async function createAssetCategoryAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
     const category = await service.createAssetCategory(audit, parse(assetCategorySchema, raw));
     revalidatePath("/assets");
     return ok({ id: category.id });
@@ -34,7 +35,7 @@ export async function createAssetCategoryAction(raw: unknown): Promise<ActionRes
 
 export async function updateAssetCategoryAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
     const category = await service.updateAssetCategory(audit, id, parse(assetCategorySchema, raw));
     revalidatePath("/assets");
     return ok({ id: category.id });
@@ -45,7 +46,7 @@ export async function updateAssetCategoryAction(id: string, raw: unknown): Promi
 
 export async function setAssetCategoryActiveAction(id: string, isActive: boolean): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
     await service.setAssetCategoryActive(audit, id, isActive);
     revalidatePath("/assets");
     return ok(undefined);
@@ -56,7 +57,7 @@ export async function setAssetCategoryActiveAction(id: string, isActive: boolean
 
 export async function deleteAssetCategoryAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
     await service.deleteAssetCategory(audit, id);
     revalidatePath("/assets");
     revalidatePath("/settings");
@@ -68,8 +69,10 @@ export async function deleteAssetCategoryAction(id: string): Promise<ActionResul
 
 export async function createAssetAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
-    const asset = await service.createAsset(audit, parse(assetSchema, raw));
+    const { audit, user } = await requirePermission("assets.manage");
+    const input = parse(assetSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const asset = await service.createAsset(audit, input);
     revalidatePath("/assets");
     return ok({ id: asset.id });
   } catch (error) {
@@ -79,8 +82,11 @@ export async function createAssetAction(raw: unknown): Promise<ActionResult<{ id
 
 export async function updateAssetAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
-    const asset = await service.updateAsset(audit, id, parse(assetSchema, raw));
+    const { audit, user } = await requirePermission("assets.manage");
+    await requireInScope(user, "asset", id);
+    const input = parse(assetSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    const asset = await service.updateAsset(audit, id, input);
     revalidatePath("/assets");
     revalidatePath(`/assets/${id}`);
     return ok({ id: asset.id });
@@ -91,7 +97,8 @@ export async function updateAssetAction(id: string, raw: unknown): Promise<Actio
 
 export async function setAssetStatusAction(id: string, status: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
+    await requireInScope(user, "asset", id);
     await service.setAssetStatus(audit, id, parse(assetStatusSchema, status));
     revalidatePath("/assets");
     revalidatePath(`/assets/${id}`);
@@ -105,7 +112,7 @@ const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 
 export async function uploadAssetImageAction(assetId: string, formData: FormData): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
     const { db } = await import("@/shared/db");
     const asset = await db.asset.findFirst({ where: { id: assetId, deletedAt: null } });
     if (!asset) throw new BusinessRuleError("Asset not found.");
@@ -127,10 +134,11 @@ export async function uploadAssetImageAction(assetId: string, formData: FormData
 
 export async function removeAssetImageAction(assetId: string): Promise<ActionResult<undefined>> {
   try {
-    await requirePermission("assets.manage");
+    const { user } = await requirePermission("assets.manage");
     const { db } = await import("@/shared/db");
     const asset = await db.asset.findFirst({ where: { id: assetId, deletedAt: null } });
     if (!asset) throw new BusinessRuleError("Asset not found.");
+    assertInCompany(user, asset.companyId, "Asset");
     if (asset.imagePath) {
       const { storage } = await import("@/shared/storage/storage");
       await storage.delete(asset.imagePath).catch(() => undefined);
@@ -145,10 +153,12 @@ export async function removeAssetImageAction(assetId: string): Promise<ActionRes
 
 export async function assignAssetAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
     // Manual assignment does not auto-generate/email the handover: assign as many
     // assets as needed, then use "Generate handover form" to send one email.
-    const result = await service.assignAsset(audit, parse(assetAssignmentSchema, raw), { skipHandover: true });
+    const input = parse(assetAssignmentSchema, raw);
+    await requireInScope(user, "asset", input.assetId);
+    const result = await service.assignAsset(audit, input, { skipHandover: true });
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
     return ok({ id: result.assignment.id });
@@ -166,8 +176,9 @@ export async function cancelAssignmentAction(
   reason: string,
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
     const input = parse(assignmentCancelSchema, { assignmentId, reason });
+    await requireInScope(user, "assetAssignment", input.assignmentId);
     const assignment = await service.cancelAssignment(audit, input.assignmentId, input.reason);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -180,8 +191,9 @@ export async function cancelAssignmentAction(
 /** Check an asset back in after a period of leave (Doc 11). */
 export async function checkInAssetCheckoutAction(checkoutId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
     const { checkInAsset } = await import("./checkouts");
+    await requireInScope(user, "assetCheckout", checkoutId);
     await checkInAsset(audit, checkoutId);
     revalidatePath("/people", "layout");
     revalidatePath("/assets", "layout");
@@ -194,7 +206,8 @@ export async function checkInAssetCheckoutAction(checkoutId: string): Promise<Ac
 
 export async function returnAssetAction(assignmentId: string, notes?: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "assetAssignment", assignmentId);
     await service.returnAsset(audit, assignmentId, notes);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -210,8 +223,9 @@ const handoverSchema = z
 
 export async function createHandoverAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
     const input = parse(handoverSchema, raw);
+    await requireAllInScope(user, "assetAssignment", input.assignmentIds);
     const handover = await service.createHandoverForAssignments(audit, input.personId, input.assignmentIds);
     revalidatePath("/assets");
     return ok({ id: handover.id });
@@ -229,7 +243,8 @@ export async function generatePersonHandoverAction(
   personId: string,
 ): Promise<ActionResult<{ id: string; documentId: string | null }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "person", personId);
     const { db } = await import("@/shared/db");
     const activeAssignments = await db.assetAssignment.findMany({
       where: { personId, status: "ASSIGNED", deletedAt: null },
@@ -261,10 +276,11 @@ export async function sendHandoverForAssetsAction(
   assignmentIds: string[],
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
     if (assignmentIds.length === 0) {
       throw new BusinessRuleError("Select at least one asset to include on the handover form.");
     }
+    await requireAllInScope(user, "assetAssignment", assignmentIds);
     const handover = await service.createHandoverForAssignments(audit, personId, assignmentIds, true);
     revalidatePath(`/people/${personId}`);
     revalidatePath("/documents", "layout");
@@ -280,7 +296,8 @@ export async function sendHandoverAction(
   overrideEmail?: string,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "handover", handoverId);
     await service.sendHandover(audit, handoverId, overrideEmail || undefined);
     revalidatePath("/people", "layout");
     revalidatePath("/requests", "layout");
@@ -292,7 +309,8 @@ export async function sendHandoverAction(
 
 export async function startClearanceAction(personId: string, notes?: string): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "person", personId);
     const clearance = await service.startClearance(audit, personId, notes);
     revalidatePath("/assets", "layout");
     revalidatePath(`/people/${personId}`);
@@ -304,8 +322,10 @@ export async function startClearanceAction(personId: string, notes?: string): Pr
 
 export async function verifyClearanceItemAction(raw: unknown): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
-    await service.verifyClearanceItem(audit, parse(clearanceVerifySchema, raw));
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    const input = parse(clearanceVerifySchema, raw);
+    await requireInScope(user, "clearanceItem", input.clearanceItemId);
+    await service.verifyClearanceItem(audit, input);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
     return ok(undefined);
@@ -319,7 +339,8 @@ export async function completeClearanceAction(
   finalStatus: "RESIGNED" | "TERMINATED",
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "clearance", clearanceId);
     await service.completeClearance(audit, clearanceId, finalStatus);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -331,7 +352,8 @@ export async function completeClearanceAction(
 
 export async function cancelClearanceAction(clearanceId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "clearance", clearanceId);
     await service.cancelClearance(audit, clearanceId);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -343,7 +365,8 @@ export async function cancelClearanceAction(clearanceId: string): Promise<Action
 
 export async function removeClearanceItemAction(clearanceItemId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.assignments.manage");
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    await requireInScope(user, "clearanceItem", clearanceItemId);
     await service.removeClearanceItem(audit, clearanceItemId);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -355,8 +378,10 @@ export async function removeClearanceItemAction(clearanceItemId: string): Promis
 
 export async function createMaintenanceAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.maintenance.manage");
-    const maintenance = await service.createMaintenance(audit, parse(maintenanceSchema, raw));
+    const { audit, user } = await requirePermission("assets.maintenance.manage");
+    const input = parse(maintenanceSchema, raw);
+    await requireInScope(user, "asset", input.assetId);
+    const maintenance = await service.createMaintenance(audit, input);
     revalidatePath("/assets", "layout");
     return ok({ id: maintenance.id });
   } catch (error) {
@@ -369,7 +394,8 @@ export async function setMaintenanceStatusAction(
   status: "IN_PROGRESS" | "COMPLETED" | "CANCELLED",
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("assets.maintenance.manage");
+    const { audit, user } = await requirePermission("assets.maintenance.manage");
+    await requireInScope(user, "maintenance", id);
     await service.setMaintenanceStatus(audit, id, status);
     revalidatePath("/assets", "layout");
     return ok(undefined);
@@ -380,8 +406,10 @@ export async function setMaintenanceStatusAction(
 
 export async function discardAssetsAction(raw: unknown): Promise<ActionResult<{ count: number }>> {
   try {
-    const { audit } = await requirePermission("assets.disposal.manage");
-    const result = await service.discardAssets(audit, parse(disposalSchema, raw));
+    const { audit, user } = await requirePermission("assets.disposal.manage");
+    const input = parse(disposalSchema, raw);
+    await requireAllInScope(user, "asset", input.assetIds);
+    const result = await service.discardAssets(audit, input);
     revalidatePath("/assets", "layout");
     revalidatePath("/documents");
     return ok(result);
@@ -392,7 +420,8 @@ export async function discardAssetsAction(raw: unknown): Promise<ActionResult<{ 
 
 export async function deleteAssetAction(id: string): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
+    const { audit, user } = await requirePermission("assets.manage");
+    await requireInScope(user, "asset", id);
     const result = await service.deleteAsset(audit, parse(uuidSchema, id));
     revalidatePath("/assets", "layout");
     return ok(result);
@@ -403,8 +432,11 @@ export async function deleteAssetAction(id: string): Promise<ActionResult<{ id: 
 
 export async function transferAssetAction(raw: unknown): Promise<ActionResult<{ id: string; changes: string[] }>> {
   try {
-    const { audit } = await requirePermission("assets.manage");
-    const result = await service.transferAsset(audit, parse(assetTransferSchema, raw));
+    const { audit, user } = await requirePermission("assets.manage");
+    const input = parse(assetTransferSchema, raw);
+    // The asset leaves your property; it has to start there.
+    await requireInScope(user, "asset", input.assetId);
+    const result = await service.transferAsset(audit, input);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
     return ok(result);

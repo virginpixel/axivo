@@ -169,6 +169,27 @@ a grid of every permission against every role.
   release is still given to the roles it is meant for.
 - There are no custom roles in this version.
 
+Checked on the server (decided 21 December 2026, after a review of every
+action):
+
+- Every action checks its permission itself. Hiding a button is never
+  the only guard. A test calls every action as Staff, Read Only, IT
+  Support and IT Administrator and expects a refusal wherever the role
+  lacks the permission. A new action without a check fails that test.
+- Company scope (Document 05) is checked in every action, not only on
+  the pages: anyone but a System Administrator can only change records
+  of their own property. Another property's record is answered as "not
+  found". Shared applications and licenses can be given to people at
+  your property. Moving a person or an asset away starts from your
+  property.
+- Accounts: nobody changes their own role. Only someone who holds every
+  permission of a role can give it, or reset the password of, disable,
+  delete or change an account that has it. So only a System
+  Administrator can create, promote to, or touch a System
+  Administrator.
+- Ticket properties beyond your own are set only by a System
+  Administrator.
+
 ------------------------------------------------------------------------
 
 # 8. Forms

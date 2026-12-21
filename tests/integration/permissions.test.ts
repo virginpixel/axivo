@@ -1,0 +1,283 @@
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { execSync } from "node:child_process";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import path from "node:path";
+
+/**
+ * Permissions as they are enforced, not as the menus show them (SDS Doc 05
+ * Ch3, Doc 00 §7). Every server action is called as each role through the
+ * real guard, with only the session swapped in:
+ *
+ * - every action a role has no permission for is refused;
+ * - nobody but a System Administrator can make or take over a System
+ *   Administrator account;
+ * - an IT Administrator cannot touch another property's records.
+ */
+
+const DB_NAME = "axivo_integration_permissions";
+const TEST_DB_URL = `postgresql://axivo:axivo@localhost:5432/${DB_NAME}?schema=public`;
+
+(process.env as Record<string, string>).NODE_ENV = "test";
+process.env.APP_URL = "http://localhost:3000";
+process.env.DATABASE_URL = TEST_DB_URL;
+process.env.REDIS_URL = "redis://localhost:6379";
+process.env.SESSION_SECRET = "integration-session-secret-0123456789abcdef0123456789";
+process.env.ENCRYPTION_KEY = "integration-encryption-key-0123456789abcdef0123456789";
+process.env.TOKEN_SIGNING_KEY = "integration-token-key-0123456789abcdef0123456789abcd";
+process.env.STORAGE_PATH = "./storage-integration-test";
+
+type User = import("@/shared/auth/session").AuthenticatedUser;
+let currentUser: User | null = null;
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ get: () => undefined, set: () => undefined, delete: () => undefined }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+vi.mock("@/shared/auth/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/auth/session")>()),
+  getCurrentUser: async () => currentUser,
+}));
+// Nothing here may reach the mail or job queues.
+vi.mock("@/shared/queue/queue", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/shared/queue/queue")>()),
+  enqueue: async () => undefined,
+}));
+
+let db: typeof import("@/shared/db").db;
+const ids: Record<string, string> = {};
+
+const ACTION_DIR = path.resolve(__dirname, "../../src/modules");
+/** Reached without an account by design: sign-in, first-run setup and email links. */
+const PUBLIC_ACTIONS = new Set([
+  "loginAction", "requestLoginCodeAction", "verifyLoginCodeAction", "logoutAction", "changeOwnPasswordAction",
+  "completeSetupAction", "submitCorrectionAction", "acknowledgeHandoverAction", "acknowledgeCredentialsAction", "tokenApprovalAction",
+]);
+
+interface ActionInfo { module: string; name: string; permissions: string[] | null; guarded: boolean }
+
+/** Each exported action and the permission its own code asks for, read from the source. */
+function actionCatalogue(): ActionInfo[] {
+  const found: ActionInfo[] = [];
+  for (const module of readdirSync(ACTION_DIR)) {
+    for (const file of ["actions.ts", "general-actions.ts"]) {
+      const full = path.join(ACTION_DIR, module, file);
+      if (!existsSync(full)) continue;
+      const source = readFileSync(full, "utf8");
+      if (!source.includes('"use server"')) continue;
+      const parts = source.split(/\nexport async function (\w+)\(/);
+      for (let i = 1; i < parts.length; i += 2) {
+        const name = parts[i]!;
+        const body = parts[i + 1]!.split(/\n(?:export |async function |function )/)[0]!;
+        const call = body.match(/requirePermission\(([^)]*)\)/);
+        const literal = call && /^\s*("[\w.]+"\s*,?\s*)+$/.test(call[1]!) ? [...call[1]!.matchAll(/"([\w.]+)"/g)].map((m) => m[1]!) : null;
+        // Some actions check in a helper they call first; those count as guarded.
+        const guarded = /require(Permission|User)\(|saveLogoSetEntry|clearLogoSetEntry|guardField/.test(body);
+        found.push({ module: `${module}/${file}`, name, permissions: literal, guarded });
+      }
+    }
+  }
+  return found;
+}
+
+async function load(key: string, companyId: string): Promise<User> {
+  const account = await db.systemUser.findFirstOrThrow({
+    where: { systemRole: { key }, person: { companyId } },
+    include: { person: true, systemRole: { include: { permissions: true } } },
+  });
+  return {
+    userId: account.id,
+    personId: account.personId,
+    username: account.username,
+    displayName: `${account.person.firstName} ${account.person.lastName}`,
+    email: account.person.email,
+    companyId: account.person.companyId,
+    systemRoleId: account.systemRoleId,
+    systemRoleKey: account.systemRole.key,
+    systemRoleName: account.systemRole.name,
+    permissions: new Set(account.systemRole.permissions.map((p) => p.permission)) as User["permissions"],
+    sessionId: "test",
+  };
+}
+
+async function as<T>(user: User, run: () => Promise<T>): Promise<T> {
+  currentUser = user;
+  try {
+    return await run();
+  } finally {
+    currentUser = null;
+  }
+}
+
+beforeAll(async () => {
+  execSync(
+    `docker exec axivo-dev-pg psql -U axivo -d postgres -c "DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE);" -c "CREATE DATABASE ${DB_NAME};"`,
+    { stdio: "pipe" },
+  );
+  execSync(`npx prisma migrate deploy`, { cwd: process.cwd(), env: { ...process.env, DATABASE_URL: TEST_DB_URL }, stdio: "pipe" });
+  execSync(`npx tsx prisma/seed.ts`, {
+    cwd: process.cwd(),
+    env: { ...process.env, DATABASE_URL: TEST_DB_URL, SEED_ADMIN_USERNAME: "", SEED_ADMIN_EMAIL: "", SEED_ADMIN_PASSWORD: "" },
+    stdio: "pipe",
+  });
+  ({ db } = await import("@/shared/db"));
+
+  const cxr = await db.company.create({ data: { name: "Crossroads" } });
+  const hrh = await db.company.create({ data: { name: "Hard Rock Hotel" } });
+  ids.cxr = cxr.id;
+  ids.hrh = hrh.id;
+  const roles = Object.fromEntries((await db.systemRole.findMany()).map((role) => [role.key, role.id]));
+  ids.roleSysAdmin = roles.SYSTEM_ADMINISTRATOR!;
+  ids.roleItSupport = roles.IT_SUPPORT!;
+  ids.roleItAdmin = roles.IT_ADMINISTRATOR!;
+  let n = 0;
+  for (const [key, company] of [
+    ["SYSTEM_ADMINISTRATOR", cxr.id], ["IT_ADMINISTRATOR", hrh.id], ["IT_ADMINISTRATOR", cxr.id], ["IT_SUPPORT", hrh.id],
+    ["READ_ONLY", hrh.id], ["STAFF", hrh.id],
+  ] as const) {
+    n += 1;
+    const person = await db.person.create({ data: { companyId: company, firstName: key, lastName: `P${n}`, email: `p${n}@test.local`, employeeId: `E${n}` } });
+    await db.systemUser.create({ data: { personId: person.id, systemRoleId: roles[key]!, username: `u${n}`, passwordHash: "x" } });
+  }
+  const cxrPerson = await db.person.create({ data: { companyId: cxr.id, firstName: "Aisha", lastName: "Cxr", email: "aisha@test.local", employeeId: "C1" } });
+  const hrhPerson = await db.person.create({ data: { companyId: hrh.id, firstName: "Ali", lastName: "Hrh", email: "ali@test.local", employeeId: "H1" } });
+  ids.cxrPerson = cxrPerson.id;
+  ids.hrhPerson = hrhPerson.id;
+  const category = await db.assetCategory.create({ data: { name: "Laptop" } });
+  ids.cxrAsset = (await db.asset.create({ data: { companyId: cxr.id, categoryId: category.id, name: "CXR laptop", assetTag: "CXR-1" } })).id;
+  const vendor = await db.vendor.create({ data: { name: "Vendor" } });
+  ids.cxrContract = (await db.contract.create({ data: { companyId: cxr.id, name: "CXR support", vendorId: vendor.id, category: "Support" } })).id;
+  ids.cxrLicense = (await db.license.create({ data: { companyId: cxr.id, name: "CXR Office", licenseType: "SUBSCRIPTION" } })).id;
+  ids.cxrApp = (await db.application.create({ data: { companyId: cxr.id, name: "CXR Opera" } })).id;
+  ids.cxrDepartment = (await db.department.create({ data: { companyId: cxr.id, name: "Front Office" } })).id;
+  ids.cxrPosition = (await db.position.create({ data: { companyId: cxr.id, name: "Clerk" } })).id;
+}, 300_000);
+
+afterAll(async () => {
+  await db?.$disconnect();
+});
+
+describe("every action checks its permission", () => {
+  it("has a guard on every action, apart from sign-in, setup and email links", () => {
+    const unguarded = actionCatalogue().filter((action) => !action.guarded && !PUBLIC_ACTIONS.has(action.name));
+    expect(unguarded.map((action) => `${action.module} ${action.name}`)).toEqual([]);
+  });
+
+  for (const roleKey of ["STAFF", "READ_ONLY", "IT_SUPPORT", "IT_ADMINISTRATOR"] as const) {
+    it(`refuses ${roleKey} every action it has no permission for`, async () => {
+      const user = await load(roleKey, ids.hrh!);
+      const modules = new Map<string, Record<string, (...args: unknown[]) => Promise<{ ok: boolean; kind?: string }>>>();
+      const wrong: string[] = [];
+      let checked = 0;
+      for (const action of actionCatalogue()) {
+        if (!action.permissions || action.permissions.some((permission) => user.permissions.has(permission as never))) continue;
+        if (!modules.has(action.module)) {
+          modules.set(action.module, await import(`@/modules/${action.module.replace(/\.ts$/, "")}`));
+        }
+        const fn = modules.get(action.module)![action.name]!;
+        const id = "00000000-0000-4000-8000-000000000000";
+        const result = await as(user, () => fn(id, id, id));
+        checked += 1;
+        if (result.ok || result.kind !== "authorization") wrong.push(`${action.name} (${action.permissions.join("|")}) -> ${JSON.stringify(result).slice(0, 120)}`);
+      }
+      expect(wrong).toEqual([]);
+      expect(checked).toBeGreaterThan(roleKey === "IT_ADMINISTRATOR" ? 20 : 60);
+      // Each refusal is in the audit log.
+      expect(await db.auditEvent.count({ where: { actorUserId: user.userId, eventType: "authorization.denied" } })).toBe(checked);
+    }, 120_000);
+  }
+});
+
+describe("accounts", () => {
+  it("stops an IT Administrator making anyone a System Administrator or taking over one's account", async () => {
+    const people = await import("@/modules/people/actions");
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const sysAdmin = await load("SYSTEM_ADMINISTRATOR", ids.cxr!);
+
+    const promoteSelf = await as(itAdmin, () => people.changeSystemUserRoleAction({ systemUserId: itAdmin.userId, systemRoleId: ids.roleSysAdmin }));
+    expect(promoteSelf).toMatchObject({ ok: false });
+    const reset = await as(itAdmin, () => people.resetSystemUserPasswordAction({ systemUserId: sysAdmin.userId, newPassword: "A-very-long-password-123!" }));
+    expect(reset).toMatchObject({ ok: false });
+    const disable = await as(itAdmin, () => people.setSystemUserEnabledAction(sysAdmin.userId, false));
+    expect(disable).toMatchObject({ ok: false });
+    const create = await as(itAdmin, () =>
+      people.createSystemUserAction({ personId: ids.hrhPerson, systemRoleId: ids.roleSysAdmin, username: "sneaky", password: "A-very-long-password-123!" }),
+    );
+    expect(create).toMatchObject({ ok: false });
+    const deleteAdmin = await as(itAdmin, () => people.deletePersonAction(sysAdmin.personId));
+    expect(deleteAdmin).toMatchObject({ ok: false });
+
+    // Nothing changed.
+    expect((await db.systemUser.findUniqueOrThrow({ where: { id: itAdmin.userId } })).systemRoleId).toBe(ids.roleItAdmin);
+    expect(await db.systemUser.count({ where: { username: "sneaky" } })).toBe(0);
+    expect((await db.systemUser.findUniqueOrThrow({ where: { id: sysAdmin.userId } })).isEnabled).toBe(true);
+
+    // What they may do: give IT Support to someone at their own property.
+    const ok = await as(itAdmin, () =>
+      people.createSystemUserAction({ personId: ids.hrhPerson, systemRoleId: ids.roleItSupport, username: "ali.hrh", password: "A-very-long-password-123!" }),
+    );
+    expect(ok).toMatchObject({ ok: true });
+    // A System Administrator can do all of it.
+    const promote = await as(sysAdmin, () => people.changeSystemUserRoleAction({ systemUserId: itAdmin.userId, systemRoleId: ids.roleItSupport }));
+    expect(promote).toMatchObject({ ok: true });
+    await db.systemUser.update({ where: { id: itAdmin.userId }, data: { systemRoleId: ids.roleItAdmin } });
+  });
+
+  it("keeps role permissions to System Administrators", async () => {
+    const roles = await import("@/modules/roles/actions");
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const result = await as(itAdmin, () => roles.saveRolePermissionsAction({ roles: [{ roleId: ids.roleItAdmin, permissions: ["settings.security.manage"] }] }));
+    expect(result).toMatchObject({ ok: false, kind: "authorization" });
+  });
+});
+
+describe("each property's records stay with it", () => {
+  it("answers 'not found' when a Hard Rock IT Administrator reaches for Crossroads records", async () => {
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const assets = await import("@/modules/assets/actions");
+    const people = await import("@/modules/people/actions");
+    const contracts = await import("@/modules/contracts/actions");
+    const licenses = await import("@/modules/licenses/actions");
+    const apps = await import("@/modules/applications/actions");
+    const org = await import("@/modules/organization/actions");
+
+    const attempts = await as(itAdmin, async () => ({
+      assetStatus: await assets.setAssetStatusAction(ids.cxrAsset!, "UNDER_REPAIR"),
+      assetDelete: await assets.deleteAssetAction(ids.cxrAsset!),
+      personStatus: await people.setEmploymentStatusAction(ids.cxrPerson!, "TERMINATED"),
+      personDelete: await people.deletePersonAction(ids.cxrPerson!),
+      contractDelete: await contracts.deleteContractAction(ids.cxrContract!),
+      licenseDelete: await licenses.deleteLicenseAction(ids.cxrLicense!),
+      licenseGive: await licenses.assignLicenseAction({ licenseId: ids.cxrLicense, personId: ids.hrhPerson }),
+      appDelete: await apps.deleteApplicationAction(ids.cxrApp!),
+      departmentDelete: await org.deleteDepartmentAction(ids.cxrDepartment!),
+      newPersonThere: await people.createPersonAction({
+        companyId: ids.cxr, employeeId: "X1", firstName: "X", lastName: "Y", email: "x@y.local", departmentId: ids.cxrDepartment, positionId: ids.cxrPosition,
+      }),
+    }));
+    for (const [name, result] of Object.entries(attempts)) {
+      expect(result, name).toMatchObject({ ok: false });
+      expect((result as { error?: string }).error, name).toMatch(/not found/i);
+    }
+
+    // Untouched.
+    expect(await db.asset.findUniqueOrThrow({ where: { id: ids.cxrAsset } })).toMatchObject({ deletedAt: null });
+    expect(await db.person.findUniqueOrThrow({ where: { id: ids.cxrPerson } })).toMatchObject({ deletedAt: null });
+    expect(await db.contract.findUniqueOrThrow({ where: { id: ids.cxrContract } })).toMatchObject({ deletedAt: null });
+    expect(await db.license.findUniqueOrThrow({ where: { id: ids.cxrLicense } })).toMatchObject({ deletedAt: null });
+
+    // The Crossroads IT Administrator can.
+    const cxrAdmin = await load("IT_ADMINISTRATOR", ids.cxr!);
+    expect(await as(cxrAdmin, () => assets.setAssetStatusAction(ids.cxrAsset!, "UNDER_REPAIR"))).toMatchObject({ ok: true });
+  });
+
+  it("uses the field's real owner, not the one the browser sends", async () => {
+    const fields = await import("@/modules/request-fields/actions");
+    const field = await db.requestField.create({ data: { applicationId: ids.cxrApp!, label: "Username", fieldKey: "username", fieldType: "TEXT" } });
+    // An IT Administrator of another property, claiming the field is an asset category's.
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const result = await as(itAdmin, () => fields.setRequestFieldActiveAction(field.id, false, { assetCategoryId: "x" }));
+    expect(result).toMatchObject({ ok: false });
+    expect((await db.requestField.findUniqueOrThrow({ where: { id: field.id } })).isActive).toBe(true);
+  });
+});

@@ -1,5 +1,6 @@
 "use server";
 
+import { assertInCompany, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission, publicAuditContext } from "@/shared/auth/guard";
 import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
@@ -24,7 +25,7 @@ export async function submitPublicRequestAction(
   try {
     // Request forms sit behind sign-in (Doc 26); the action checks too, since
     // a server action can be called without loading its page.
-    const { audit } = await requirePermission("tickets.submit");
+    const { audit, user } = await requirePermission("tickets.submit");
     const input = parse(publicSubmissionSchema, raw);
     const result = await service.submitPublicRequest(audit, input);
     return ok({
@@ -155,10 +156,11 @@ export async function completeImplementationAction(raw: unknown): Promise<Action
 
 export async function cancelRequestAction(requestId: string, reason: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("requests.admin");
+    const { audit, user } = await requirePermission("requests.admin");
     if (!reason || reason.trim().length === 0) {
       throw new BusinessRuleError("A cancellation reason is required.");
     }
+    await requireInScope(user, "request", requestId);
     await service.cancelRequest(audit, requestId, reason.trim());
     revalidatePath("/requests");
     return ok(undefined);
@@ -173,7 +175,8 @@ export async function resendCredentialDeliveryAction(
   overrideEmail?: string,
 ): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.credentials.deliver");
+    const { audit, user } = await requirePermission("applications.credentials.deliver");
+    await requireInScope(user, "credentialDelivery", deliveryId);
     await credentialsService.resendDelivery(audit, deliveryId, newSecret || undefined, overrideEmail || undefined);
     revalidatePath("/requests", "layout");
     revalidatePath("/people", "layout");
@@ -185,7 +188,8 @@ export async function resendCredentialDeliveryAction(
 
 export async function revokeCredentialDeliveryAction(deliveryId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("applications.credentials.deliver");
+    const { audit, user } = await requirePermission("applications.credentials.deliver");
+    await requireInScope(user, "credentialDelivery", deliveryId);
     await credentialsService.revokeDelivery(audit, deliveryId);
     revalidatePath("/requests");
     return ok(undefined);
@@ -210,9 +214,10 @@ export async function createRequestedForPersonAction(
   },
 ): Promise<ActionResult<{ personId: string }>> {
   try {
-    const { audit } = await requirePermission("people.manage");
+    const { audit, user } = await requirePermission("people.manage");
     const request = await db.request.findFirst({ where: { id: requestId } });
     if (!request) throw new BusinessRuleError("Request not found.");
+    assertInCompany(user, request.companyId, "Request");
     if (request.requestedForPersonId) {
       return ok({ personId: request.requestedForPersonId });
     }
@@ -299,7 +304,8 @@ export async function createRequestedForPersonAction(
 
 export async function deleteRequestAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("requests.admin");
+    const { audit, user } = await requirePermission("requests.admin");
+    await requireInScope(user, "request", id);
     await service.deleteRequest(audit, id);
     revalidatePath("/requests", "layout");
     return ok(undefined);
