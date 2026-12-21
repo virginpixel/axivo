@@ -123,8 +123,13 @@ change is recorded.
 ## Comments
 - The requester and IT can add comments and photos to an open ticket.
 - IT can add internal notes that the requester does not see.
-- A comment on a completed ticket within 7 days does not reopen it. It
-  is added and the assignee is told.
+- A completed ticket takes no comments. The requester reopens it to
+  talk about it again. IT can still add internal notes (decided
+  2026-12-21).
+- The completion note is optional. On hold and Cancel need a reason
+  (decided 2026-12-21).
+- A ticket raised from an old one starts with the title "REF: " and the
+  old title.
 
 ## Notifications
 | Event | Requester (email) | IT (in-app) | Telegram |
@@ -191,9 +196,10 @@ private chat with the bot (decided 2026-12-21).
   and **Complete** (or **Resume** and **Complete** while on hold).
   There is no Start button in Telegram; completing from Acknowledged is
   allowed.
-- On hold and Complete need a note. The bot asks ("Send the completion
-  note for TKT-2026-000123"). The next message becomes the note.
-  /cancel stops it. The question lapses after 15 minutes.
+- On hold needs a reason; the bot asks, and the next message becomes
+  it. Complete asks for an optional note, with a "Complete without a
+  note" button. /cancel stops either. The question lapses after 15
+  minutes.
 - The requester's comments go to the assignee here.
 - **Replying:** replying to one of the bot's messages about a ticket
   adds a comment, which is emailed to the requester as usual. Internal

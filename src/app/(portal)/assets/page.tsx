@@ -6,7 +6,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
-import { fullName, personHint, enumLabel } from "@/shared/utils";
+import { fullName, personHint, enumLabel, personNameMatch } from "@/shared/utils";
 import { AssetDialog, AssetRowActions } from "./asset-dialogs";
 import { HolderList } from "@/shared/ui/holder-list";
 import type { Prisma, AssetStatus } from "@prisma/client";
@@ -49,6 +49,16 @@ export default async function AssetsPage({
             { serialNumber: { contains: q, mode: "insensitive" } },
             { manufacturer: { contains: q, mode: "insensitive" } },
             { model: { contains: q, mode: "insensitive" } },
+            { location: { name: { contains: q, mode: "insensitive" } } },
+            {
+              assignments: {
+                some: {
+                  status: { in: ["ASSIGNED", "PENDING"] },
+                  deletedAt: null,
+                  person: { OR: personNameMatch(q) as Prisma.PersonWhereInput[] },
+                },
+              },
+            },
           ],
         }
       : {}),
@@ -212,7 +222,7 @@ export default async function AssetsPage({
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <LiveSearch placeholder="Search name, tag, serial, model" className="w-full sm:w-64" />
+        <LiveSearch placeholder="Search name, tag, serial, model, location, holder" className="w-full sm:w-80" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={q} />
           <Select name="status" defaultValue={params.status ?? ""} className="w-full sm:w-44" aria-label="Filter by status">

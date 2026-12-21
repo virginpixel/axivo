@@ -85,16 +85,11 @@ export type InlineKeyboard = InlineButton[][];
 export interface SendOptions {
   keyboard?: InlineKeyboard;
   replyTo?: number;
-  /** Ask the app to open a reply to this message, with this hint in the box. */
-  forceReply?: string;
   /** Post in this topic of a group with topics. */
   threadId?: number;
 }
 
 function replyMarkup(options: SendOptions): unknown {
-  if (options.forceReply !== undefined) {
-    return { force_reply: true, input_field_placeholder: options.forceReply.slice(0, 64) };
-  }
   return { inline_keyboard: options.keyboard ?? [] };
 }
 

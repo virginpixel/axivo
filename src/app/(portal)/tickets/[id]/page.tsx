@@ -75,7 +75,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
           {canComment ? (
             <Card>
               <CardContent className="pt-6">
-                <CommentBox ticketId={ticket.id} allowInternal />
+                <CommentBox ticketId={ticket.id} allowInternal internalOnly={ticket.status === "COMPLETED"} />
               </CardContent>
             </Card>
           ) : null}

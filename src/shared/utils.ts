@@ -151,3 +151,24 @@ export function slugify(value: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
 }
+
+/**
+ * Prisma conditions matching a person's name to what was typed: either name
+ * on its own, or "first last" across both, so "Aisha Ahmed" finds her.
+ */
+export function personNameMatch(q: string) {
+  const words = q.trim().split(/\s+/);
+  const conditions: Record<string, unknown>[] = [
+    { firstName: { contains: q.trim(), mode: "insensitive" } },
+    { lastName: { contains: q.trim(), mode: "insensitive" } },
+  ];
+  if (words.length > 1) {
+    conditions.push({
+      AND: [
+        { firstName: { contains: words[0], mode: "insensitive" } },
+        { lastName: { contains: words.slice(1).join(" "), mode: "insensitive" } },
+      ],
+    });
+  }
+  return conditions;
+}

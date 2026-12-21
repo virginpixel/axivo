@@ -59,6 +59,10 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
         <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
           This ticket is closed. If you still need help, raise a new ticket from it.
         </p>
+      ) : ticket.status === "COMPLETED" ? (
+        <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
+          This ticket is completed. If it is still not working, reopen it above.
+        </p>
       ) : (
         <div className="rounded-2xl border bg-card p-5">
           <CommentBox ticketId={ticket.id} allowInternal={false} />

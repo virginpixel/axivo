@@ -13,12 +13,15 @@ import { Dialog, DialogContent } from "@/shared/ui/dialog";
 import { FieldError, Label, Textarea } from "@/shared/ui/input";
 import { PhotoInput, ticketFormData } from "./photo-input";
 
-/** Comment box under the timeline. IT can mark a note as internal. */
-export function CommentBox({ ticketId, allowInternal }: { ticketId: string; allowInternal: boolean }) {
+/**
+ * Comment box under the timeline. IT can mark a note as internal. On a
+ * completed ticket IT can only add internal notes (internalOnly).
+ */
+export function CommentBox({ ticketId, allowInternal, internalOnly = false }: { ticketId: string; allowInternal: boolean; internalOnly?: boolean }) {
   const { run, loading, fieldErrors } = useAction();
   const [note, setNote] = useState("");
   const [files, setFiles] = useState<File[]>([]);
-  const [internal, setInternal] = useState(false);
+  const [internal, setInternal] = useState(internalOnly);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -28,27 +31,33 @@ export function CommentBox({ ticketId, allowInternal }: { ticketId: string; allo
     if (sent) {
       setNote("");
       setFiles([]);
-      setInternal(false);
+      setInternal(internalOnly);
     }
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-3">
-      <Label htmlFor="comment">{allowInternal ? "Comment or note" : "Add a comment"}</Label>
+      <Label htmlFor="comment">{internalOnly ? "Internal note" : allowInternal ? "Comment or note" : "Add a comment"}</Label>
       <Textarea
         id="comment"
         rows={3}
         value={note}
         maxLength={4000}
         onChange={(event) => setNote(event.target.value)}
-        placeholder={allowInternal ? "The requester sees comments. Tick internal to keep it to IT." : "Anything IT should know?"}
+        placeholder={
+          internalOnly
+            ? "This ticket is completed, so only IT sees notes added now."
+            : allowInternal
+              ? "The requester sees comments. Tick internal to keep it to IT."
+              : "Anything IT should know?"
+        }
         aria-invalid={!!fieldErrors.note}
         className={internal ? "border-warning/60 bg-warning/5" : undefined}
       />
       <FieldError message={fieldErrors.note} />
       <PhotoInput id="comment-photos" files={files} onChange={setFiles} />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {allowInternal ? (
+        {allowInternal && !internalOnly ? (
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"

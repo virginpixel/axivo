@@ -138,7 +138,7 @@ const NOTIFICATION_TEMPLATES: { key: string; name: string; type: string; subject
     name: "Ticket Completed",
     type: "TICKET_UPDATE",
     subject: "Ticket {{ticketNumber}} is completed",
-    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} is completed.<br/>{{assigneeName}}: {{note}}<br/><br/>If it is still not working, you can reopen it from the ticket page within {{reopenDays}} days.{{ticketButton}}",
+    body: "Dear {{recipientName}},<br/><br/>Your ticket <strong>{{ticketNumber}}</strong>: {{ticketTitle}} was completed by {{assigneeName}}.{{note}}<br/><br/>If it is still not working, you can reopen it from the ticket page within {{reopenDays}} days.{{ticketButton}}",
     variables: ["recipientName", "ticketNumber", "ticketTitle", "assigneeName", "note", "reopenDays", "ticketButton"],
   },
   {

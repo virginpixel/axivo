@@ -485,7 +485,8 @@ const ACTION_RULES: Record<ItAction, { from: TicketStatus[]; to: TicketStatus; e
   start: { from: ["ACKNOWLEDGED"], to: "IN_PROGRESS", event: "STARTED", assigneeOnly: true, needsNote: false },
   hold: { from: ["ACKNOWLEDGED", "IN_PROGRESS"], to: "ON_HOLD", event: "ON_HOLD", assigneeOnly: true, needsNote: true },
   resume: { from: ["ON_HOLD"], to: "IN_PROGRESS", event: "RESUMED", assigneeOnly: true, needsNote: false },
-  complete: { from: ["ACKNOWLEDGED", "IN_PROGRESS", "ON_HOLD"], to: "COMPLETED", event: "COMPLETED", assigneeOnly: true, needsNote: true },
+  // The completion note is optional; a hold needs its reason (decided 2026-12-21).
+  complete: { from: ["ACKNOWLEDGED", "IN_PROGRESS", "ON_HOLD"], to: "COMPLETED", event: "COMPLETED", assigneeOnly: true, needsNote: false },
   cancel: { from: ["NEW", "ACKNOWLEDGED", "IN_PROGRESS", "ON_HOLD"], to: "CANCELLED", event: "CANCELLED", assigneeOnly: false, needsNote: true },
   release: { from: ["ACKNOWLEDGED", "IN_PROGRESS", "ON_HOLD"], to: "NEW", event: "RELEASED", assigneeOnly: false, needsNote: false },
 };
@@ -534,7 +535,7 @@ export async function changeStatus(
   }
   const trimmed = note?.trim() || null;
   if (rule.needsNote && !trimmed) {
-    throw new ValidationError(undefined, { note: action === "complete" ? "Say what was done." : "Give a reason." });
+    throw new ValidationError(undefined, { note: "Give a reason." });
   }
 
   const now = new Date();
@@ -596,7 +597,7 @@ export async function changeStatus(
   if (action === "acknowledge") await emailRequester(full, "ticket_acknowledged", {}, null);
   if (action === "hold") await emailRequester(full, "ticket_on_hold", { note: noteHtml(trimmed!) }, null);
   if (action === "complete") {
-    await emailRequester(full, "ticket_completed", { note: noteHtml(trimmed!), reopenDays: String(settings.reopenDays) }, null);
+    await emailRequester(full, "ticket_completed", { note: trimmed ? `<br/>${noteHtml(trimmed)}` : "", reopenDays: String(settings.reopenDays) }, null);
   }
   if (action === "cancel") {
     await emailRequester(full, "ticket_cancelled", { note: noteHtml(trimmed!) }, null);
@@ -849,6 +850,11 @@ export async function addComment(
   if (input.internal && !asIt) throw new AuthorizationError("Only IT can add internal notes.");
 
   if (ticket.status === "CANCELLED") throw new BusinessRuleError("This ticket is cancelled.");
+  // Completed means closed: reopen it to talk about it again. IT can still
+  // add internal notes (decided 2026-12-21).
+  if (ticket.status === "COMPLETED" && !(input.internal && asIt)) {
+    throw new BusinessRuleError("This ticket is completed. Reopen it to add a comment.");
+  }
   if (ticket.status === "COMPLETED") {
     const { reopenDays } = await getSetting<{ reopenDays: number }>(SETTING_KEYS.TICKET_SETTINGS);
     if (!withinReopenWindow(ticket.completedAt, reopenDays)) {

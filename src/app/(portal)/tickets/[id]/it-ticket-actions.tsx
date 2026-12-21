@@ -48,12 +48,15 @@ export function ItTicketActions({
     </Button>
   );
 
-  const withNote = (action: Action, props: { label: string; title: string; noteLabel: string; confirm: string; message: string; variant?: "primary" | "outline" | "ghost" }) => (
+  const withNote = (
+    action: Action,
+    props: { label: string; title: string; noteLabel: string; confirm: string; message: string; variant?: "primary" | "outline" | "ghost"; optional?: boolean },
+  ) => (
     <NoteActionButton
       label={props.label}
       title={props.title}
       noteLabel={props.noteLabel}
-      required
+      required={!props.optional}
       confirmLabel={props.confirm}
       variant={props.variant ?? "outline"}
       successMessage={props.message}
@@ -82,6 +85,7 @@ export function ItTicketActions({
             title: "Complete this ticket",
             noteLabel: "What was done? The requester sees this.",
             confirm: "Complete",
+            optional: true,
             message: "Ticket completed.",
             variant: status === "IN_PROGRESS" ? "primary" : "outline",
           })

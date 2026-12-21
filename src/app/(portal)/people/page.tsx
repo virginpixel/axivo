@@ -6,7 +6,7 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
-import { fullName, enumLabel } from "@/shared/utils";
+import { fullName, enumLabel, personNameMatch } from "@/shared/utils";
 import { PersonDialog } from "./person-dialogs";
 import { TicketAccessBulkDialog } from "./ticket-access-bulk";
 import type { Prisma } from "@prisma/client";
@@ -38,9 +38,12 @@ export default async function PeoplePage({
       ? {
           OR: [
             { employeeId: { contains: params.q, mode: "insensitive" } },
-            { firstName: { contains: params.q, mode: "insensitive" } },
-            { lastName: { contains: params.q, mode: "insensitive" } },
+            ...(personNameMatch(params.q) as Prisma.PersonWhereInput[]),
             { email: { contains: params.q, mode: "insensitive" } },
+            { phone: { contains: params.q, mode: "insensitive" } },
+            { extension: { contains: params.q, mode: "insensitive" } },
+            { position: { name: { contains: params.q, mode: "insensitive" } } },
+            { location: { name: { contains: params.q, mode: "insensitive" } } },
           ],
         }
       : {}),
@@ -133,7 +136,7 @@ export default async function PeoplePage({
       />
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <LiveSearch placeholder="Search ID, name, email" className="w-full sm:w-64" />
+        <LiveSearch placeholder="Search name, ID, email, phone, position, location" className="w-full sm:w-80" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={params.q ?? ""} />
           {isGlobalAdmin ? (

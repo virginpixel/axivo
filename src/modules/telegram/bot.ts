@@ -72,6 +72,18 @@ async function rememberCard(message: TgMessage | null, ticketId: string, systemU
   });
 }
 
+/** The bot's question for a note, so its button can be cleared once answered. */
+async function rememberPrompt(message: TgMessage, ticketId: string, systemUserId: string) {
+  await db.telegramMessage.create({
+    data: { ticketId, kind: "PRIVATE_NOTE", chatId: BigInt(message.chat.id), messageId: message.message_id, systemUserId },
+  });
+}
+
+async function clearPromptButtons(api: TelegramApi, ticketId: string, systemUserId: string, since: Date) {
+  const prompts = await db.telegramMessage.findMany({ where: { ticketId, systemUserId, kind: "PRIVATE_NOTE", createdAt: { gte: since } } });
+  for (const prompt of prompts) await api.clearButtons(prompt.chatId.toString(), prompt.messageId).catch(() => undefined);
+}
+
 async function sendCard(api: TelegramApi, account: Linked, ticketId: string) {
   const loaded = await loadTicketView(ticketId);
   if (!loaded) return;
@@ -220,10 +232,25 @@ async function onCallback(api: TelegramApi, query: TgCallbackQuery) {
         data: { pendingAction: kind === "h" ? "hold" : "complete", pendingTicketId: ticket.id, pendingAt: new Date() },
       });
       await api.answerCallback(query.id);
-      const ask = kind === "h" ? `Why is <b>${esc(ticket.number)}</b> on hold? Send the reason.` : `Send the completion note for <b>${esc(ticket.number)}</b>: what was done.`;
-      await api.sendMessage(account.link.chatId.toString(), `${ask}\n\n<i>/cancel to stop.</i>`, {
-        forceReply: kind === "h" ? "The reason it's on hold" : "What was done",
-      });
+      // A plain question, not a forced reply: Telegram Desktop kept the
+      // forced reply box open after the note was sent.
+      const prompt =
+        kind === "h"
+          ? await api.sendMessage(account.link.chatId.toString(), `Why is <b>${esc(ticket.number)}</b> on hold? Send the reason.\n\n<i>/cancel to stop.</i>`)
+          : await api.sendMessage(
+              account.link.chatId.toString(),
+              `Send a completion note for <b>${esc(ticket.number)}</b>: what was done. The requester sees it.\n\nOr complete it without a note.\n\n<i>/cancel to stop.</i>`,
+              { keyboard: [[{ text: "Complete without a note", callback_data: `n:${ticket.id}` }]] },
+            );
+      await rememberPrompt(prompt, ticket.id, account.user.userId);
+      return;
+    }
+    if (kind === "n") {
+      await db.telegramLink.update({ where: { id: account.link.id }, data: { pendingAction: null, pendingTicketId: null, pendingAt: null } });
+      const done = await tickets.changeStatus(account.user, account.audit, ticket.id, "complete", null, { source: "TELEGRAM" });
+      await api.answerCallback(query.id);
+      if (query.message) await api.clearButtons(query.message.chat.id, query.message.message_id);
+      await api.sendMessage(account.link.chatId.toString(), `<b>${esc(done.number)}</b> is completed.`);
       return;
     }
     if (kind === "s") {
@@ -285,6 +312,9 @@ async function onPrivateMessage(api: TelegramApi, message: TgMessage) {
 
   if (name === "/cancel") {
     const had = !!account.link.pendingAction;
+    if (had && account.link.pendingTicketId && account.link.pendingAt) {
+      await clearPromptButtons(api, account.link.pendingTicketId, account.user.userId, account.link.pendingAt);
+    }
     await db.telegramLink.update({ where: { id: account.link.id }, data: { pendingAction: null, pendingTicketId: null, pendingAt: null } });
     await api.sendMessage(chatId, had ? "Stopped. Nothing was changed." : "There was nothing to stop.");
     return;
@@ -313,6 +343,7 @@ async function onPrivateMessage(api: TelegramApi, message: TgMessage) {
     const action = account.link.pendingAction as "hold" | "complete";
     const ticketId = account.link.pendingTicketId!;
     await db.telegramLink.update({ where: { id: account.link.id }, data: { pendingAction: null, pendingTicketId: null, pendingAt: null } });
+    await clearPromptButtons(api, ticketId, account.user.userId, account.link.pendingAt!);
     try {
       const done = await tickets.changeStatus(account.user, account.audit, ticketId, action, text, { source: "TELEGRAM" });
       await api.sendMessage(chatId, action === "hold" ? `<b>${esc(done.number)}</b> is on hold. The requester was told why.` : `<b>${esc(done.number)}</b> is completed. The requester was sent your note.`);

@@ -249,9 +249,11 @@ describe("Telegram bot", () => {
     expect(lastCall("sendMessage")!.params.text).toContain("emailed to the requester");
   });
 
-  it("asks for a note on Complete, and /cancel stops it", async () => {
+  it("asks for an optional note on Complete, and /cancel stops it", async () => {
     await bot.handleUpdate(api, tap(501, `c:${ticketId}`, 501));
-    expect(lastCall("sendMessage")!.params.reply_markup).toMatchObject({ force_reply: true });
+    // A plain question with a "without a note" button, not a forced reply box.
+    const prompt = lastCall("sendMessage")!;
+    expect(prompt.params.reply_markup).toEqual({ inline_keyboard: [[{ text: "Complete without a note", callback_data: `n:${ticketId}` }]] });
     await bot.handleUpdate(api, privateMessage(501, "/cancel"));
     expect(lastCall("sendMessage")!.params.text).toContain("Nothing was changed");
     expect((await db.ticket.findUniqueOrThrow({ where: { id: ticketId } })).status).toBe("ACKNOWLEDGED");
@@ -276,6 +278,22 @@ describe("Telegram bot", () => {
     expect(reply.params.reply_parameters).toMatchObject({ message_id: postId });
     expect(reply.params.text).toContain("completed by Imran Test");
     expect(sent.filter((call) => call.method === "sendMessage")).toHaveLength(1);
+  });
+
+  it("completes without a note from the button", async () => {
+    const category = await db.ticketCategory.findFirstOrThrow({ where: { kind: "STANDARD" } });
+    const other = await tickets.createTicket(staff, audit, {
+      companyId: cxr.id, categoryId: category.id, applicationId: null, topic: null, locationId: null, assetId: null,
+      title: "Mouse missing", description: "No mouse at desk 4.", requestedForPersonId: null, relatedTicketId: null,
+    });
+    await bot.handleUpdate(api, tap(501, `a:${other.id}`));
+    await bot.handleUpdate(api, tap(501, `c:${other.id}`, 501));
+    await bot.handleUpdate(api, tap(501, `n:${other.id}`, 501));
+    const done = await db.ticket.findUniqueOrThrow({ where: { id: other.id }, include: { events: true } });
+    expect(done.status).toBe("COMPLETED");
+    expect(done.events.find((event) => event.type === "COMPLETED")!.note).toBeNull();
+    expect(lastCall("sendMessage")!.params.text).toContain("is completed.");
+    await runJobs();
   });
 
   it("answers /mine and /ticket", async () => {

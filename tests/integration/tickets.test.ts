@@ -150,7 +150,7 @@ describe("tickets", () => {
     expect(await db.notification.count({ where: { entityId: ticketId, eventType: "ticket.acknowledged" } })).toBe(1);
   });
 
-  it("keeps work steps to the assignee and needs a note to hold or complete", async () => {
+  it("keeps work steps to the assignee and needs a reason to hold", async () => {
     await expect(tickets.changeStatus(itCxr2, audit, ticketId, "start", null)).rejects.toThrow(/assigned to/);
     await tickets.changeStatus(itCxr, audit, ticketId, "start", null);
     await expect(tickets.changeStatus(itCxr, audit, ticketId, "hold", "  ")).rejects.toMatchObject({ fieldErrors: { note: expect.any(String) } });
@@ -169,7 +169,19 @@ describe("tickets", () => {
     const ticket = await db.ticket.findUniqueOrThrow({ where: { id: ticketId } });
     expect(ticket).toMatchObject({ status: "ACKNOWLEDGED", assigneeUserId: itCxr.userId, reopenCount: 1, completedAt: null });
 
-    await tickets.changeStatus(itCxr, audit, ticketId, "complete", "New laptop given.");
+    // The completion note is optional.
+    await tickets.changeStatus(itCxr, audit, ticketId, "complete", null);
+    const completed = await db.notification.findFirstOrThrow({
+      where: { entityId: ticketId, eventType: "ticket.completed" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(completed.body).toContain("was completed by Imran Test.");
+
+    // Completed means closed: no comments, but IT can still add internal notes.
+    await expect(tickets.addComment(staff, audit, ticketId, { note: "Thanks!", internal: false })).rejects.toThrow(/Reopen it/);
+    await expect(tickets.addComment(itCxr, audit, ticketId, { note: "Done", internal: false })).rejects.toThrow(/Reopen it/);
+    await tickets.addComment(itCxr, audit, ticketId, { note: "Old charger kept in store", internal: true });
+
     await db.ticket.update({ where: { id: ticketId }, data: { completedAt: new Date(Date.now() - 8 * 86400_000) } });
     await expect(tickets.reopenTicket(staff, audit, ticketId, "Again")).rejects.toThrow(/new ticket/);
     // The first completion time stays for the reports.

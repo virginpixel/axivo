@@ -3,7 +3,7 @@ import { uuidSchema, requiredText, optionalText, nullableUuid } from "@/shared/v
 import { TICKET_CHANNELS, TICKET_PRIORITIES } from "@/modules/tickets/labels";
 
 /** What a person fills in to raise a ticket (Doc 26). */
-export const ticketSchema = z
+const ticketFields = z
   .object({
     companyId: uuidSchema,
     categoryId: uuidSchema,
@@ -15,11 +15,19 @@ export const ticketSchema = z
     description: requiredText("Description", 5000),
     requestedForPersonId: nullableUuid(),
     relatedTicketId: nullableUuid(),
+    /** Staff ticked "It is for someone else": then they must pick who. */
+    forSomeoneElse: z.boolean().optional(),
   })
   .strict();
 
+export const ticketSchema = ticketFields.superRefine((value, context) => {
+  if (value.forSomeoneElse && !value.requestedForPersonId) {
+    context.addIssue({ code: z.ZodIssueCode.custom, path: ["requestedForPersonId"], message: "Pick who it is for, or untick the box." });
+  }
+});
+
 /** IT logging a ticket for someone who phoned, walked in or emailed. */
-export const loggedTicketSchema = ticketSchema
+export const loggedTicketSchema = ticketFields
   .extend({
     requesterPersonId: uuidSchema,
     channel: z.enum(TICKET_CHANNELS),

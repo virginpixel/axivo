@@ -51,7 +51,7 @@ export function TicketForm({
   const [topic, setTopic] = useState(related?.topic ?? "");
   const [locationId, setLocationId] = useState("");
   const [assetId, setAssetId] = useState("");
-  const [title, setTitle] = useState(related ? `Again: ${related.title}`.slice(0, 150) : "");
+  const [title, setTitle] = useState(related ? `REF: ${related.title}`.slice(0, 150) : "");
   const [description, setDescription] = useState("");
   const [forSomeoneElse, setForSomeoneElse] = useState(false);
   const [requestedForPersonId, setRequestedForPersonId] = useState("");
@@ -84,6 +84,7 @@ export function TicketForm({
       requestedForPersonId: forSomeoneElse ? requestedForPersonId || null : null,
       relatedTicketId: related?.id ?? null,
     };
+    if (mode === "staff") payload.forSomeoneElse = forSomeoneElse;
     if (mode === "it") Object.assign(payload, { requesterPersonId, channel, priority, acknowledge });
     const data = ticketFormData(payload, files);
     await run(() => (mode === "it" ? logTicketAction(data) : raiseTicketAction(data)), {
