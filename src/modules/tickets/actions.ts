@@ -1,6 +1,6 @@
 "use server";
 
-import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
+import { requireAllInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requirePermission, requireUser } from "@/shared/auth/guard";
