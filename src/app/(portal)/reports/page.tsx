@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { recordAudit } from "@/shared/audit/audit";
-import { STANDARD_REPORTS, getReport, buildReportView, canSeeReport } from "@/modules/reports/definitions";
+import { STANDARD_REPORTS, getReport, buildReportView, canSeeReport, scopeReportFilters } from "@/modules/reports/definitions";
 import { formatDateTimeWithZone } from "@/shared/utils";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -25,7 +25,7 @@ export default async function ReportsPage({
   const visibleReports = STANDARD_REPORTS.filter((report) => canSeeReport(user, report));
   const canExport = user.permissions.has("reports.export");
   // Filter values come straight from the query string (minus "report").
-  const activeFilters: Record<string, string | undefined> = { ...params };
+  const activeFilters: Record<string, string | undefined> = scopeReportFilters(user, { ...params });
   delete activeFilters.report;
 
   if (!selected) {

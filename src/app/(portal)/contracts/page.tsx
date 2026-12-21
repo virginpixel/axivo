@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -28,14 +29,14 @@ export default async function ContractsPage({
   const q = params.q?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("contracts.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const where: Prisma.ContractWhereInput = {
     deletedAt: null,
     ...companyScope,
-    ...(isGlobalAdmin && params.company ? { companyId: params.company } : {}),
+    ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}),
     ...(params.status && CONTRACT_STATUSES.includes(params.status as ContractStatus)
       ? { status: params.status as ContractStatus }
       : {}),
@@ -66,7 +67,7 @@ export default async function ContractsPage({
     }),
     db.contract.count({ where }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true },
     }),
     db.contract.count({ where: { deletedAt: null, ...companyScope, status: { in: ["ACTIVE", "EXPIRING", "RENEWED"] } } }),
@@ -138,7 +139,7 @@ export default async function ContractsPage({
         <LiveSearch placeholder="Search number, name, vendor" className="w-full sm:w-64" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={q} />
-          {isGlobalAdmin ? (
+          {companies.length > 1 ? (
             <Select name="company" defaultValue={params.company ?? ""} className="w-full sm:w-40" aria-label="Filter by company">
               <option value="">All companies</option>
               {companies.map((company) => (

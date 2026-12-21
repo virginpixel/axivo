@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -31,14 +32,14 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 export default async function DeviceDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requirePermission("infrastructure.view");
   const { id } = await params;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.manage");
   const canManageLogins = user.permissions.has("infrastructure.credentials.manage");
   const canReveal = user.permissions.has("infrastructure.credentials.reveal");
   const canViewConfigs = user.permissions.has("infrastructure.configs.view");
 
   const device = await db.infraDevice.findFirst({
-    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
     include: {
       company: { select: { name: true } },
       type: { select: { name: true } },
@@ -70,7 +71,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
     db.location.findMany({ where: { companyId: device.companyId, deletedAt: null }, select: { id: true, name: true, parentId: true } }),
     device.ipAddress
       ? db.infraDevice.findMany({
-          where: { ipAddress: device.ipAddress, deletedAt: null, id: { not: device.id }, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+          where: { ipAddress: device.ipAddress, deletedAt: null, id: { not: device.id }, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
           select: { id: true, name: true, status: true },
         })
       : [],
@@ -96,7 +97,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
     }),
     canManage
       ? db.infraDevice.findMany({
-          where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+          where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
           orderBy: { name: "asc" },
           select: { id: true, name: true, ipAddress: true, type: { select: { name: true } } },
         })
@@ -324,7 +325,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
                 ]}
                 rows={connections.map(({ link, port, other, otherPort, loop }) => {
-                  const ownCompanyOnly = isGlobalAdmin || (link.deviceA.companyId === user.companyId && link.deviceB.companyId === user.companyId);
+                  const ownCompanyOnly = isGlobalAdmin || (user.companyIds.includes(link.deviceA.companyId) && user.companyIds.includes(link.deviceB.companyId));
                   const recorded = link.source === "DISCOVERY" ? `Discovered${link.lastSeenAt ? `, seen ${formatDate(link.lastSeenAt)}` : ""}` : "Added by hand";
                   return {
                     key: link.id,
@@ -334,7 +335,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                         sortValue: loop ? "" : other.name,
                         node: loop ? (
                           <span className="text-xs font-medium text-danger">Loop back to this device</span>
-                        ) : isGlobalAdmin || other.companyId === user.companyId ? (
+                        ) : isGlobalAdmin || user.companyIds.includes(other.companyId) ? (
                           <Link href={`/infrastructure/devices/${other.id}`} className="font-medium hover:underline">{other.name}</Link>
                         ) : (
                           <span className="text-muted-foreground">{other.name}</span>

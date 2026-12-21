@@ -1,6 +1,6 @@
 "use server";
 
-import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { assertInCompany, requireInScope, isGlobal } from "@/shared/auth/scope";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
@@ -332,7 +332,8 @@ function registerScope(context: ActionContext): register.RegisterScope {
   return {
     audit: context.audit,
     companyId: context.user.companyId,
-    isGlobalAdmin: context.user.systemRoleKey === "SYSTEM_ADMINISTRATOR",
+    companyIds: context.user.companyIds,
+    isGlobalAdmin: isGlobal(context.user),
   };
 }
 

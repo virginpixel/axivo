@@ -34,8 +34,8 @@ let hrh: { id: string };
 let switchType: { id: string };
 let vmType: { id: string };
 
-const admin = () => ({ audit, companyId: cxr.id, isGlobalAdmin: true });
-const hrhUser = () => ({ audit, companyId: hrh.id, isGlobalAdmin: false });
+const admin = () => ({ audit, companyId: cxr.id, companyIds: [cxr.id], isGlobalAdmin: true });
+const hrhUser = () => ({ audit, companyId: hrh.id, companyIds: [hrh.id], isGlobalAdmin: false });
 
 function device(overrides: Record<string, unknown>) {
   return {

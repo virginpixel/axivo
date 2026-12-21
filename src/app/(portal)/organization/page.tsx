@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -53,8 +54,8 @@ export default async function OrganizationPage({
   const canManage = user.permissions.has("organization.manage");
   const canManageCompanies = user.permissions.has("organization.company.manage");
   const canManageRoles = user.permissions.has("organization.approvalRoles.manage");
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const companyScope = isGlobalAdmin ? {} : { id: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const companyScope = isGlobalAdmin ? {} : { id: { in: user.companyIds } };
 
   const companies = await db.company.findMany({
     where: { deletedAt: null, ...companyScope },
@@ -120,7 +121,7 @@ export default async function OrganizationPage({
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         {/* Company filter as pills for the departments/positions tabs. */}
-        {isGlobalAdmin && (tab === "departments" || tab === "positions") ? (
+        {companies.length > 1 && (tab === "departments" || tab === "positions") ? (
           <nav aria-label="Filter by company" className="flex flex-wrap gap-2">
             <CompanyPill href={`/organization?tab=${tab}`} label="All companies" active={!selectedCompanyId} />
             {companyOptions.map((company) => (

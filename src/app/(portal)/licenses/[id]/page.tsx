@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -54,7 +55,7 @@ export default async function LicenseDetailPage({
     },
   });
   if (!license) notFound();
-  if (!license.isShared && license.companyId !== user.companyId && user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") notFound();
+  if (!license.isShared && !user.companyIds.includes(license.companyId) && !isGlobal(user)) notFound();
 
   const availability = await getLicenseAvailability(license.id);
   const coverage = getLicenseCoverage(license.purchases);

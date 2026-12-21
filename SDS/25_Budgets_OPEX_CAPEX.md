@@ -90,22 +90,26 @@ split) or removed, and every step with its reason.
 | budgets.approve | System Admin |
 
 ## Each property's lines
-Decided 21 December 2026. A budget covers every property, but only a
-System Administrator sees all of it. Everyone else:
-- sees only the lines their property pays for. On a shared line they
-  see only their share and their percent: not the other properties,
-  not the whole amount, months or unit price. Totals, months, export,
-  the budget list and the budget's recent changes follow the same rule.
-- adds, changes, removes and imports lines paid wholly by their own
-  property. A shared line moves other properties' figures, so only a
-  System Administrator changes or removes it.
+Decided 21 December 2026. A budget covers every property, but only
+someone who covers every property (Document 00 §7, property access)
+sees all of it. Everyone else:
+- sees only the lines the properties they cover pay for. On a line
+  shared with other properties they see only their properties' share
+  and percent: not the other properties, not the whole amount, months
+  or unit price. Totals, months, export, the budget list and the
+  budget's recent changes follow the same rule.
+- adds, changes, removes and imports lines paid wholly by properties
+  they cover, split among them as they like. A line shared with a
+  property they do not cover moves its figures, so only someone who
+  covers it changes or removes it.
 - cannot create, delete, submit, approve, return or reopen a budget.
-  Those steps cover every property and stay with a System
-  Administrator.
-- links to an application only the lines their property pays for, and
+  Those steps cover every property and stay with someone who covers
+  every property.
+- links to an application only the lines their properties pay for, and
   sees their share there.
 
-Someone who needs every property's lines is a System Administrator.
+Someone who covers more than one property can view one of them at a
+time or all of theirs together.
 
 ## Applications
 An OPEX line may be linked to the application it pays for, from the

@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -32,7 +33,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
   const { user } = context;
   const { id } = await params;
   const canManage = user.permissions.has("infrastructure.manage");
-  const scope = { audit: context.audit, companyId: user.companyId, isGlobalAdmin: user.systemRoleKey === "SYSTEM_ADMINISTRATOR" };
+  const scope = { audit: context.audit, companyId: user.companyId, companyIds: user.companyIds, isGlobalAdmin: isGlobal(user) };
 
   let data: Awaited<ReturnType<typeof loadSubnet>>;
   try {

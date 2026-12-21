@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { LiveSearch } from "@/shared/ui/live-search";
@@ -30,11 +31,11 @@ export default async function AuditPage({
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 50;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canExport = user.permissions.has("audit.export");
 
   const where: Prisma.AuditEventWhereInput = {
-    ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { companyId: null }] }),
+    ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
     ...(params.module ? { module: params.module } : {}),
     ...(params.outcome ? { outcome: params.outcome as never } : {}),
     ...(params.actor ? { actorLabel: { contains: params.actor, mode: "insensitive" } } : {}),

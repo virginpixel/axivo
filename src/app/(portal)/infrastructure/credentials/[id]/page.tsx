@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -21,7 +22,7 @@ export const metadata = { title: "Credential set" };
 export default async function CredentialSetPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requirePermission("infrastructure.view");
   const { id } = await params;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.credentials.manage");
   const canReveal = user.permissions.has("infrastructure.credentials.reveal");
 
@@ -29,13 +30,13 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
     where: {
       id,
       deletedAt: null,
-      ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { companyId: null }] }),
+      ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
     },
     select: {
       id: true, name: true, username: true, notes: true, companyId: true, passwordChangedAt: true, createdAt: true,
       company: { select: { name: true } },
       devices: {
-        where: { device: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) } },
+        where: { device: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) } },
         orderBy: { device: { name: "asc" } },
         include: {
           device: {
@@ -51,7 +52,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
 
   const [companies, candidates, history] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -60,7 +61,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
           where: {
             deletedAt: null,
             ...(set.companyId ? { companyId: set.companyId } : {}),
-            ...(isGlobalAdmin ? {} : { companyId: user.companyId }),
+            ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }),
             credentials: { none: { credentialSetId: set.id } },
           },
           orderBy: { name: "asc" },

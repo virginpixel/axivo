@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { LiveSearch } from "@/shared/ui/live-search";
@@ -26,9 +27,9 @@ export default async function DocumentsPage({
   const q = params.q?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("documents.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   // Deleted documents are hidden by default and reachable through this filter,
   // which is what makes the soft delete recoverable.
   const showDeleted = params.deleted === "1";
@@ -65,7 +66,7 @@ export default async function DocumentsPage({
       orderBy: { name: "asc" },
     }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

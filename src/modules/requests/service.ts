@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
@@ -629,7 +630,7 @@ export async function submitCorrection(
 // ---------------------------------------------------------------------------
 
 async function assertUserMayImplement(user: AuthenticatedUser, requestItemId: string): Promise<void> {
-  if (user.systemRoleKey === "SYSTEM_ADMINISTRATOR") return;
+  if (isGlobal(user)) return;
   const item = await db.requestItem.findFirst({
     where: { id: requestItemId },
     include: { request: true },

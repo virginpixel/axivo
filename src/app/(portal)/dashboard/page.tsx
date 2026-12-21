@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { db } from "@/shared/db";
 import { requirePermission } from "@/shared/auth/guard";
@@ -24,8 +25,8 @@ const label = (value: string) =>
 /** Portal dashboard (SDS Doc 15 Ch4): live KPIs, charts and drill-down links. */
 export default async function DashboardPage() {
   const { user } = await requirePermission("reports.view");
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const companyFilter = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const companyFilter = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const [
     pendingApprovals,
@@ -75,7 +76,7 @@ export default async function DashboardPage() {
     .map((entry) => ({ name: categoryNames.get(entry.categoryId) ?? "Unknown", count: entry._count }))
     .sort((a, b) => b.count - a.count);
 
-  // Tickets waiting on this person: new ones in their ticket properties that
+  // Tickets waiting on this person: new ones in the properties they cover that
   // nobody has picked up, plus open ones assigned to them (Doc 26).
   let ticketQueue: (typeof queues)[number] | null = null;
   let tickets: Awaited<ReturnType<typeof ticketDashboard>> | null = null;

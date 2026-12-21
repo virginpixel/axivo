@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -31,12 +32,12 @@ export default async function FormsPage({
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
   const { user } = await requirePermission("forms.view");
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("forms.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   // A specific company also surfaces all-company forms (companyId null), which serve everyone.
   const companyFilter =
-    isGlobalAdmin && params.company ? { OR: [{ companyId: params.company }, { companyId: null }] } : {};
+    chosenCompany(user, params.company) ? { OR: [{ companyId: params.company }, { companyId: null }] } : {};
   const kindFilter =
     params.kind && FORM_REQUEST_KINDS.some((entry) => entry.value === params.kind)
       ? { requestType: { kind: params.kind as never } }
@@ -58,9 +59,11 @@ export default async function FormsPage({
       },
     }),
     db.form.count({ where: formWhere }),
-    isGlobalAdmin
-      ? db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
-      : Promise.resolve([]),
+    db.company.findMany({
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
 
   const baseUrl = await publicBaseUrl();
@@ -81,9 +84,9 @@ export default async function FormsPage({
         }
       />
 
-      {isGlobalAdmin || FORM_REQUEST_KINDS.length > 0 ? (
+      {companies.length > 1 || FORM_REQUEST_KINDS.length > 0 ? (
         <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-          {isGlobalAdmin ? (
+          {companies.length > 1 ? (
             <Select name="company" defaultValue={params.company ?? ""} className="w-full sm:w-44" aria-label="Filter by company">
               <option value="">All companies</option>
               {companies.map((company) => (

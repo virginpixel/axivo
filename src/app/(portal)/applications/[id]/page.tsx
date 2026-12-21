@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -52,7 +53,7 @@ export default async function ApplicationDetailPage({
   const { user } = await requirePermission("applications.view");
   const { id } = await params;
   const { tab } = await searchParams;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canAssign = user.permissions.has("applications.assignments.manage");
   const canViewContracts = user.permissions.has("contracts.view");
   const canViewBudgets = user.permissions.has("budgets.view");
@@ -71,7 +72,7 @@ export default async function ApplicationDetailPage({
       // Budget lines: anyone but a System Administrator sees only those their
       // property pays for, and their share (Doc 25).
       budgetLines: {
-        where: isGlobalAdmin ? {} : { allocations: { some: { companyId: user.companyId } } },
+        where: isGlobalAdmin ? {} : { allocations: { some: { companyId: { in: user.companyIds } } } },
         include: { budget: { select: { id: true, year: true } }, allocations: { select: { companyId: true, percent: true } } },
         orderBy: { createdAt: "asc" },
       },
@@ -80,9 +81,9 @@ export default async function ApplicationDetailPage({
     },
   });
   if (!application) notFound();
-  if (!application.isShared && application.companyId !== user.companyId && !isGlobalAdmin) notFound();
+  if (!application.isShared && !user.companyIds.includes(application.companyId) && !isGlobalAdmin) notFound();
   // Only the owning company (or a System Administrator) changes it.
-  const canManage = user.permissions.has("applications.manage") && (isGlobalAdmin || application.companyId === user.companyId);
+  const canManage = user.permissions.has("applications.manage") && (isGlobalAdmin || user.companyIds.includes(application.companyId));
 
   const contractLinks = await db.contractLink.findMany({ where: { entityType: "application", entityId: application.id } });
   const [integrations, integrationTypes, integrationTargets] = await Promise.all([
@@ -132,7 +133,7 @@ export default async function ApplicationDetailPage({
             where: {
               deletedAt: null,
               id: { notIn: contractLinks.map((l) => l.contractId) },
-              ...(application.isShared ? (isGlobalAdmin ? {} : { companyId: user.companyId }) : { companyId: application.companyId }),
+              ...(application.isShared ? (isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) : { companyId: application.companyId }),
             },
             orderBy: { name: "asc" },
             select: { id: true, name: true, vendor: { select: { name: true } }, company: { select: { name: true } } },
@@ -143,7 +144,7 @@ export default async function ApplicationDetailPage({
             where: {
               applicationId: null,
               budget: { kind: "OPEX" },
-              ...(isGlobalAdmin ? {} : { allocations: { some: { companyId: user.companyId } } }),
+              ...(isGlobalAdmin ? {} : { allocations: { some: { companyId: { in: user.companyIds } } } }),
             },
             orderBy: [{ budget: { year: "desc" } }, { sortOrder: "asc" }],
             select: { id: true, reference: true, description: true, budget: { select: { year: true } } },
@@ -413,7 +414,10 @@ export default async function ApplicationDetailPage({
                               {formatMoney(
                                 isGlobalAdmin
                                   ? Number(line.amount)
-                                  : share(Number(line.amount), Number(line.allocations.find((a) => a.companyId === user.companyId)?.percent ?? 0)),
+                                  : share(
+                                      Number(line.amount),
+                                      line.allocations.filter((a) => user.companyIds.includes(a.companyId)).reduce((sum, a) => sum + Number(a.percent), 0),
+                                    ),
                                 "USD",
                               )}
                             </span>

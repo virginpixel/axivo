@@ -14,21 +14,23 @@ const MODULE = "infrastructure";
 
 export interface Scope {
   audit: AuditContext;
-  /** The acting user's own company. */
+  /** The acting user's own company: where new records go unless another is picked. */
   companyId: string;
-  /** System Administrators work across every company. */
+  /** Every property the user covers (Doc 00 §7). */
+  companyIds: string[];
+  /** Covers every property: a System Administrator, or given All properties. */
   isGlobalAdmin: boolean;
 }
 
-export function companyFilter(scope: Scope): { companyId?: string } {
-  return scope.isGlobalAdmin ? {} : { companyId: scope.companyId };
+export function companyFilter(scope: Scope): { companyId?: { in: string[] } } {
+  return scope.isGlobalAdmin ? {} : { companyId: { in: scope.companyIds } };
 }
 
 export function assertCompanyAccess(scope: Scope, companyId: string | null): void {
   if (scope.isGlobalAdmin) return;
   // A null company is a shared credential set: visible to every company, but
   // only a System Administrator may change it.
-  if (companyId !== scope.companyId) throw new AuthorizationError();
+  if (!companyId || !scope.companyIds.includes(companyId)) throw new AuthorizationError();
 }
 
 /** Exported for the importer, which resolves the same references in bulk. */

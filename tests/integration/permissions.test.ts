@@ -83,8 +83,10 @@ function actionCatalogue(): ActionInfo[] {
 async function load(key: string, companyId: string): Promise<User> {
   const account = await db.systemUser.findFirstOrThrow({
     where: { systemRole: { key }, person: { companyId } },
-    include: { person: true, systemRole: { include: { permissions: true } } },
+    include: { person: true, systemRole: { include: { permissions: true } }, companyAccess: { select: { companyId: true } } },
   });
+  const { accessFor } = await import("@/shared/auth/access");
+  const access = await accessFor(account);
   return {
     userId: account.id,
     personId: account.personId,
@@ -92,6 +94,8 @@ async function load(key: string, companyId: string): Promise<User> {
     displayName: `${account.person.firstName} ${account.person.lastName}`,
     email: account.person.email,
     companyId: account.person.companyId,
+    companyIds: access.companyIds,
+    allCompanies: access.all,
     systemRoleId: account.systemRoleId,
     systemRoleKey: account.systemRole.key,
     systemRoleName: account.systemRole.name,
@@ -239,7 +243,7 @@ describe("budgets", () => {
     const others = await db.budgetLine.create({
       data: { budgetId: budget.id, description: "Crossroads printers", amount: 500, allocations: { create: [{ companyId: ids.cxr!, percent: 100 }] } },
     });
-    expect(await as(itAdmin, () => budgetActions.createBudgetAction({ kind: "CAPEX", year: 2033, copyFromId: null, notes: null }))).toMatchObject({ ok: false, error: expect.stringMatching(/System Administrator/) });
+    expect(await as(itAdmin, () => budgetActions.createBudgetAction({ kind: "CAPEX", year: 2033, copyFromId: null, notes: null }))).toMatchObject({ ok: false, error: expect.stringMatching(/covers every property/) });
     expect(await as(itAdmin, () => budgetActions.deleteBudgetAction(budget.id))).toMatchObject({ ok: false });
     expect(await as(itAdmin, () => budgetActions.moveBudgetAction(budget.id, "submit"))).toMatchObject({ ok: false });
     expect(await as(itAdmin, () => budgetActions.deleteLineAction(others.id))).toMatchObject({ ok: false, kind: "not_found" });
@@ -318,5 +322,58 @@ describe("each property's records stay with it", () => {
     const result = await as(itAdmin, () => fields.setRequestFieldActiveAction(field.id, false, { assetCategoryId: "x" }));
     expect(result).toMatchObject({ ok: false });
     expect((await db.requestField.findUniqueOrThrow({ where: { id: field.id } })).isActive).toBe(true);
+  });
+});
+
+describe("property access", () => {
+  it("gives only properties you cover, never to yourself, and keeps the System Administrator role to System Administrators", async () => {
+    const people = await import("@/modules/people/actions");
+    const assets = await import("@/modules/assets/actions");
+    const sysAdmin = await load("SYSTEM_ADMINISTRATOR", ids.cxr!);
+    let hrhAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const support = await load("IT_SUPPORT", ids.hrh!);
+    const readOnly = await load("READ_ONLY", ids.hrh!);
+    const give = (actor: User, target: User, input: { all?: boolean; companyIds?: string[] }) =>
+      as(actor, () => people.setPropertyAccessAction({ systemUserId: target.userId, all: input.all ?? false, companyIds: input.companyIds ?? [] }));
+
+    // Only properties you cover, never All unless you cover every one, never yourself.
+    expect(await give(hrhAdmin, support, { companyIds: [ids.cxr!] })).toMatchObject({ ok: false, error: expect.stringMatching(/properties you cover/) });
+    expect(await give(hrhAdmin, support, { all: true })).toMatchObject({ ok: false, error: expect.stringMatching(/every property/) });
+    expect(await give(hrhAdmin, hrhAdmin, { companyIds: [ids.hrh!] })).toMatchObject({ ok: false, error: expect.stringMatching(/your own/) });
+
+    // An account covering a property you do not is not yours to change.
+    expect(await give(sysAdmin, readOnly, { companyIds: [ids.cxr!] })).toMatchObject({ ok: true });
+    expect(await as(hrhAdmin, () => people.setSystemUserEnabledAction(readOnly.userId, false))).toMatchObject({ ok: false, error: expect.stringMatching(/covers properties you do not/) });
+
+    // Given Crossroads, the Hard Rock IT Administrator works there too, and can pass it on.
+    expect(await give(sysAdmin, hrhAdmin, { companyIds: [ids.cxr!] })).toMatchObject({ ok: true });
+    hrhAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    expect(hrhAdmin.companyIds).toEqual([ids.hrh, ids.cxr]);
+    expect(await as(hrhAdmin, () => assets.setAssetStatusAction(ids.cxrAsset!, "AVAILABLE"))).toMatchObject({ ok: true });
+    expect(await as(hrhAdmin, () => people.setSystemUserEnabledAction(readOnly.userId, true))).toMatchObject({ ok: true });
+    expect(await give(hrhAdmin, support, { companyIds: [ids.cxr!] })).toMatchObject({ ok: true });
+
+    // All properties is scope, not the System Administrator role.
+    expect(await give(sysAdmin, hrhAdmin, { all: true })).toMatchObject({ ok: true });
+    hrhAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    expect(hrhAdmin.allCompanies).toBe(true);
+    expect(await as(hrhAdmin, () => people.changeSystemUserRoleAction({ systemUserId: support.userId, systemRoleId: ids.roleSysAdmin }))).toMatchObject({ ok: false });
+    expect(await give(hrhAdmin, sysAdmin, { companyIds: [] })).toMatchObject({ ok: false });
+  });
+});
+
+describe("report filters", () => {
+  it("drops a company the user does not cover, so a typed URL cannot widen a report", async () => {
+    const { scopeReportFilters, getReport } = await import("@/modules/reports/definitions");
+    // Covers Hard Rock only (IT Support was given Crossroads above).
+    const support = await load("STAFF", ids.hrh!);
+    const sysAdmin = await load("SYSTEM_ADMINISTRATOR", ids.cxr!);
+    expect(scopeReportFilters(support, { companyId: ids.cxr, q: "x" })).toEqual({ q: "x" });
+    expect(scopeReportFilters(support, { companyId: ids.hrh })).toEqual({ companyId: ids.hrh });
+    expect(scopeReportFilters(sysAdmin, { companyId: ids.cxr })).toEqual({ companyId: ids.cxr });
+    const report = getReport("assets-by-status")!;
+    const result = await report.run(support, scopeReportFilters(support, { companyId: ids.cxr }));
+    expect(JSON.stringify(result)).not.toContain("CXR laptop");
+    expect(JSON.stringify(await report.run(sysAdmin, { companyId: ids.cxr }))).toContain("CXR laptop");
   });
 });

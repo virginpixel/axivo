@@ -6,6 +6,7 @@ import { randomToken, sha256 } from "@/shared/crypto/encryption";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { publicBaseUrl } from "@/shared/settings/runtime";
 import type { Permission } from "@/shared/auth/permissions";
+import { accessFor } from "@/shared/auth/access";
 
 /**
  * Server-managed session handling (SDS Doc 05 Ch5).
@@ -22,7 +23,12 @@ export interface AuthenticatedUser {
   username: string;
   displayName: string;
   email: string;
+  /** The account's own company: where new records go unless another is picked. */
   companyId: string;
+  /** Every property the account covers, its own first (Doc 00 §7). */
+  companyIds: string[];
+  /** Covers every property: a System Administrator, or given All properties. */
+  allCompanies: boolean;
   systemRoleId: string;
   systemRoleKey: string;
   systemRoleName: string;
@@ -114,6 +120,7 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
         include: {
           person: true,
           systemRole: { include: { permissions: true } },
+          companyAccess: { select: { companyId: true } },
         },
       },
     },
@@ -146,6 +153,7 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
     },
   });
 
+  const access = await accessFor(systemUser);
   return {
     userId: systemUser.id,
     personId: systemUser.personId,
@@ -153,6 +161,8 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
     displayName: `${systemUser.person.firstName} ${systemUser.person.lastName}`,
     email: systemUser.person.email,
     companyId: systemUser.person.companyId,
+    companyIds: access.companyIds,
+    allCompanies: access.all,
     systemRoleId: systemUser.systemRoleId,
     systemRoleKey: systemUser.systemRole.key,
     systemRoleName: systemUser.systemRole.name,

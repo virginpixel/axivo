@@ -58,9 +58,9 @@ export async function requestBackup(scope: Scope, deviceIds?: string[]) {
   } else {
     if (await runInProgress()) throw new BusinessRuleError("A backup is already running. It will show here when it finishes.");
     if (!scope.isGlobalAdmin) {
-      // Only this company's devices; another company's switches are not theirs to log in to.
+      // Only the properties they cover; another property's switches are not theirs to log in to.
       const own = await db.infraDevice.findMany({
-        where: { deletedAt: null, kind: "NETWORK", status: "ACTIVE", configBackup: true, companyId: scope.companyId },
+        where: { deletedAt: null, kind: "NETWORK", status: "ACTIVE", configBackup: true, companyId: { in: scope.companyIds } },
         select: { id: true },
       });
       ids = own.map((device) => device.id);

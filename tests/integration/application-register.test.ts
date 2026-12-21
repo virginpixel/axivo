@@ -32,8 +32,8 @@ let hrh: { id: string };
 let vendor: { id: string };
 let server: { id: string };
 let hrhServer: { id: string };
-const admin = () => ({ audit, companyId: cxr.id, isGlobalAdmin: true });
-const hrhUser = () => ({ audit, companyId: hrh.id, isGlobalAdmin: false });
+const admin = () => ({ audit, companyId: cxr.id, companyIds: [cxr.id], isGlobalAdmin: true });
+const hrhUser = () => ({ audit, companyId: hrh.id, companyIds: [hrh.id], isGlobalAdmin: false });
 
 const details = (values: Record<string, unknown>) =>
   validators.applicationDetailsSchema.parse({
@@ -271,7 +271,7 @@ describe("applications by property report", () => {
     const reports = await import("@/modules/reports/definitions");
     const report = reports.getReport("applications-by-property")!;
     const asUser = (companyId: string, key: string) =>
-      ({ companyId, systemRoleKey: key, permissions: new Set() }) as unknown as import("@/shared/auth/session").AuthenticatedUser;
+      ({ companyId, companyIds: [companyId], allCompanies: key === "SYSTEM_ADMINISTRATOR", systemRoleKey: key, permissions: new Set() }) as unknown as import("@/shared/auth/session").AuthenticatedUser;
 
     // Own application, on our server, with the vendor's general contact.
     await db.vendor.update({ where: { id: vendor.id }, data: { contactName: "Oracle Support", contactEmail: "support@oracle.test" } });

@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -24,13 +25,13 @@ export default async function CredentialVaultPage({
   const { user } = await requirePermission("infrastructure.view");
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.credentials.manage");
   const canReveal = user.permissions.has("infrastructure.credentials.reveal");
 
   const visible: Prisma.CredentialSetWhereInput = isGlobalAdmin
     ? {}
-    : { OR: [{ companyId: user.companyId }, { companyId: null }] };
+    : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] };
   const companyFilter: Prisma.CredentialSetWhereInput =
     params.company === "shared" ? { companyId: null } : params.company ? { companyId: params.company } : {};
   const where: Prisma.CredentialSetWhereInput = {
@@ -62,7 +63,7 @@ export default async function CredentialVaultPage({
       },
     }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

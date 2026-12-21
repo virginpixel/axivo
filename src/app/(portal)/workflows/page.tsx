@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader, Pagination } from "@/shared/ui/page";
@@ -27,10 +28,11 @@ export default async function WorkflowsPage({
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
   const { user } = await requirePermission("workflows.view");
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("workflows.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
-  const companyFilter = isGlobalAdmin && params.company ? { companyId: params.company } : {};
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
+  const picked = chosenCompany(user, params.company);
+  const companyFilter = picked ? { companyId: picked } : {};
   const workflowWhere = { deletedAt: null, ...companyScope, ...companyFilter };
 
   const [workflows, workflowTotal, approvalRoles, companies, delegations, people] = await Promise.all([
@@ -55,7 +57,7 @@ export default async function WorkflowsPage({
       select: { id: true, name: true, key: true },
     }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -66,7 +68,7 @@ export default async function WorkflowsPage({
       take: 50,
     }),
     db.person.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
       orderBy: { lastName: "asc" },
       select: { id: true, firstName: true, lastName: true, companyId: true, employeeId: true },
     }),
@@ -89,7 +91,7 @@ export default async function WorkflowsPage({
         actions={canManage ? <WorkflowDialog companies={companies} approvalRoles={approvalRoles} /> : undefined}
       />
 
-      {isGlobalAdmin ? (
+      {companies.length > 1 ? (
         <nav aria-label="Filter by company" className="mb-4 flex flex-wrap gap-2">
           <CompanyPill href="/workflows" label="All companies" active={!params.company} />
           {companies.map((company) => (

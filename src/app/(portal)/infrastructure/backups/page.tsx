@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { PageHeader, StatCard } from "@/shared/ui/page";
@@ -49,11 +50,11 @@ export default async function ConfigBackupsPage({ searchParams }: { searchParams
   const params = await searchParams;
   const show = params.show ?? "";
   const q = params.q?.trim() ?? "";
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.manage");
   const canSchedule = user.permissions.has("settings.manage");
   const [{ settings, runs, rows, running }, timeZone] = await Promise.all([
-    loadBackupOverview({ audit: context.audit, companyId: user.companyId, isGlobalAdmin }),
+    loadBackupOverview({ audit: context.audit, companyId: user.companyId, companyIds: user.companyIds, isGlobalAdmin }),
     appTimeZone(),
   ]);
 
@@ -140,7 +141,7 @@ export default async function ConfigBackupsPage({ searchParams }: { searchParams
           columns={[
             { key: "device", label: "Device" },
             { key: "ip", label: "IP address" },
-            ...(isGlobalAdmin ? [{ key: "company", label: "Company" }] : []),
+            ...(isGlobalAdmin || user.companyIds.length > 1 ? [{ key: "company", label: "Company" }] : []),
             { key: "result", label: "Result" },
             { key: "lastChange", label: "Last change" },
             { key: "copies", label: "Copies" },

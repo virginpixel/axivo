@@ -1,3 +1,4 @@
+import { isGlobal, isSystemAdministrator } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -111,7 +112,7 @@ export default async function SettingsPage({
           {tab === "vendors" ? <VendorsTab canManage={canManage} /> : null}
           {tab === "custom-fields" ? <CustomFieldsTab canManage={canManage} /> : null}
           {tab === "asset-categories" ? <AssetCategoriesTab canManage={canManage} /> : null}
-          {tab === "locations" ? <LocationsTab canManage={canManage} isGlobalAdmin={user.systemRoleKey === "SYSTEM_ADMINISTRATOR"} companyId={user.companyId} /> : null}
+          {tab === "locations" ? <LocationsTab canManage={canManage} isGlobalAdmin={isGlobal(user)} companyIds={user.companyIds} /> : null}
           {tab === "contract-categories" ? <ContractCategoriesTab canManage={canManage} /> : null}
           {tab === "integration-types" ? <IntegrationTypesTab /> : null}
           {tab === "currencies" ? <CurrenciesTab canManage={canManage} /> : null}
@@ -125,7 +126,7 @@ export default async function SettingsPage({
           {tab === "health" ? (
             <HealthTab
               canBackup={user.permissions.has("settings.backup.manage")}
-              canRestore={user.systemRoleKey === "SYSTEM_ADMINISTRATOR"}
+              canRestore={isSystemAdministrator(user)}
             />
           ) : null}
           {tab === "sessions" ? <SessionsTab canManage={canSecurity} currentSessionId={user.sessionId} /> : null}
@@ -669,15 +670,15 @@ async function AssetCategoriesTab({ canManage }: { canManage: boolean }) {
 async function LocationsTab({
   canManage,
   isGlobalAdmin,
-  companyId,
+  companyIds,
 }: {
   canManage: boolean;
   isGlobalAdmin: boolean;
-  companyId: string;
+  companyIds: string[];
 }) {
   const [locations, companies] = await Promise.all([
     db.location.findMany({
-      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId }) },
+      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: companyIds } }) },
       orderBy: { name: "asc" },
       include: {
         company: { select: { name: true } },
@@ -686,7 +687,7 @@ async function LocationsTab({
       },
     }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -814,8 +815,9 @@ async function RolesTab({ canManage }: { canManage: boolean }) {
           ))}
         </dl>
         <p className="mt-3 text-sm text-muted-foreground">
-          A person has one role, set on their account in People. System Administrator always has every permission and is
-          the only role that sees every property. Staff only raise tickets. Neither can be changed here.
+          A person has one role, set on their account in People. The role is what they can do; their property access,
+          also set in People, is where. System Administrator always has every permission and covers every property. Staff
+          only raise tickets. Neither can be changed here.
         </p>
       </Section>
       <Section title="Permissions">

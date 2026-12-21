@@ -268,7 +268,8 @@ export interface SubnetSummary {
 
 /** Every VLAN and subnet in scope, and which subnets overlap. */
 export async function loadPlan(scope: Scope, companyId?: string) {
-  const where = { ...companyFilter(scope), ...(companyId && scope.isGlobalAdmin ? { companyId } : {}) };
+  const picked = companyId && (scope.isGlobalAdmin || scope.companyIds.includes(companyId)) ? companyId : undefined;
+  const where = { ...companyFilter(scope), ...(picked ? { companyId: picked } : {}) };
   const [vlans, subnets] = await Promise.all([
     db.vlan.findMany({ where, orderBy: [{ companyId: "asc" }, { number: "asc" }], include: { company: { select: { name: true } } } }),
     db.subnet.findMany({ where, orderBy: [{ rangeStart: "asc" }, { prefix: "asc" }], include: { company: { select: { name: true } } } }),
@@ -441,7 +442,7 @@ async function analyse(scope: Scope, file: File): Promise<Analysis> {
   if (total > MAX_ROWS) throw new ValidationError(undefined, { file: `Import at most ${MAX_ROWS} rows at a time.` });
 
   const companies = await db.company.findMany({
-    where: { deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: scope.companyId }) },
+    where: { deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: { in: scope.companyIds } }) },
     select: { id: true, name: true },
   });
   const companyName = new Map(companies.map((c) => [c.id, c.name]));

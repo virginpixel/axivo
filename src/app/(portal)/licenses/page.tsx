@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -21,10 +22,10 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
   const q = params.q?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("licenses.manage");
   const canAssign = user.permissions.has("licenses.assignments.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const licenseWhere = {
     deletedAt: null,
@@ -50,7 +51,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
     }),
     db.license.count({ where: licenseWhere }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true },
     }),
     db.application.findMany({

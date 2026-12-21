@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { getCurrentUser, getClientIp } from "@/shared/auth/session";
@@ -34,7 +35,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
           userAgent: requestHeaders.get("user-agent")?.slice(0, 512) ?? null,
         },
         companyId: user.companyId,
-        isGlobalAdmin: user.systemRoleKey === "SYSTEM_ADMINISTRATOR",
+        companyIds: user.companyIds,
+        isGlobalAdmin: isGlobal(user),
       },
       backup.deviceId,
       id,

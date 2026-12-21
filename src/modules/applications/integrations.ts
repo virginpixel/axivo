@@ -19,7 +19,7 @@ async function loadOwnApplication(scope: RegisterScope, id: string) {
     select: { id: true, name: true, companyId: true, isShared: true },
   });
   if (!application) throw new NotFoundError("Application not found.");
-  if (!scope.isGlobalAdmin && application.companyId !== scope.companyId) {
+  if (!scope.isGlobalAdmin && !scope.companyIds.includes(application.companyId)) {
     throw new AuthorizationError("You do not have permission to change another company's application.");
   }
   return application;

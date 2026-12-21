@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -24,14 +25,14 @@ export default async function PeoplePage({
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("people.manage");
 
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   const where: Prisma.PersonWhereInput = {
     deletedAt: null,
     ...companyScope,
-    ...(params.company && isGlobalAdmin ? { companyId: params.company } : {}),
+    ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}),
     ...(params.department ? { departmentId: params.department } : {}),
     ...(params.status ? { employmentStatus: params.status as never } : {}),
     ...(params.q
@@ -64,22 +65,22 @@ export default async function PeoplePage({
     }),
     db.person.count({ where }),
     db.company.findMany({
-      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
     db.department.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true },
     }),
     db.position.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true },
     }),
     db.location.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true },
     }),
@@ -139,7 +140,7 @@ export default async function PeoplePage({
         <LiveSearch placeholder="Search name, ID, email, phone, position, location" className="w-full sm:w-80" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={params.q ?? ""} />
-          {isGlobalAdmin ? (
+          {companies.length > 1 ? (
             <Select name="company" defaultValue={params.company ?? ""} className="w-full sm:w-48" aria-label="Filter by company">
               <option value="">All companies</option>
               {companies.map((company) => (
@@ -151,7 +152,7 @@ export default async function PeoplePage({
             <option value="">All departments</option>
             {departments.map((department) => (
               <option key={department.id} value={department.id}>
-                {isGlobalAdmin
+                {companies.length > 1
                   ? `${department.name} — ${companies.find((c) => c.id === department.companyId)?.name ?? ""}`
                   : department.name}
               </option>

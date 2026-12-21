@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { db, type DbClient } from "@/shared/db";
 import { storage, validateUpload, fileExtension, mimeForExtension, sanitizeFileName } from "@/shared/storage/storage";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
@@ -514,8 +515,8 @@ export async function getDocumentFileForUser(
   }
   // Company isolation: System Administrators may access all companies.
   if (
-    document.companyId !== user.companyId &&
-    user.systemRoleKey !== "SYSTEM_ADMINISTRATOR"
+    !user.companyIds.includes(document.companyId) &&
+    !isGlobal(user)
   ) {
     await recordAudit(context, {
       module: "documents",

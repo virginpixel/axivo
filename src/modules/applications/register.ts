@@ -16,6 +16,8 @@ const MODULE = "applications";
 export interface RegisterScope {
   audit: AuditContext;
   companyId: string;
+  /** Every property the user covers (Doc 00 §7). */
+  companyIds: string[];
   isGlobalAdmin: boolean;
 }
 
@@ -23,7 +25,7 @@ async function loadApplication(scope: RegisterScope, id: string) {
   const application = await db.application.findFirst({ where: { id, deletedAt: null } });
   if (!application) throw new NotFoundError("Application not found.");
   // Only the owning company (or a System Administrator) changes its register details.
-  if (!scope.isGlobalAdmin && application.companyId !== scope.companyId) {
+  if (!scope.isGlobalAdmin && !scope.companyIds.includes(application.companyId)) {
     throw new AuthorizationError("You do not have permission to change another company's application.");
   }
   return application;
@@ -187,9 +189,9 @@ export async function unlinkContract(scope: RegisterScope, applicationId: string
 
 export async function linkBudgetLine(scope: RegisterScope, applicationId: string, budgetLineId: string) {
   const application = await loadApplication(scope, applicationId);
-  // Anyone but a System Administrator links only lines their property pays for.
+  // Anyone who does not cover every property links only lines their properties pay for.
   const line = await db.budgetLine.findFirst({
-    where: { id: budgetLineId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: scope.companyId } } }) },
+    where: { id: budgetLineId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: { in: scope.companyIds } } } }) },
     include: { budget: { select: { kind: true, year: true } }, application: { select: { name: true } } },
   });
   if (!line) throw new NotFoundError("Budget line not found.");
@@ -214,7 +216,7 @@ export async function linkBudgetLine(scope: RegisterScope, applicationId: string
 export async function unlinkBudgetLine(scope: RegisterScope, applicationId: string, budgetLineId: string) {
   const application = await loadApplication(scope, applicationId);
   const line = await db.budgetLine.findFirst({
-    where: { id: budgetLineId, applicationId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: scope.companyId } } }) },
+    where: { id: budgetLineId, applicationId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: { in: scope.companyIds } } } }) },
     include: { budget: { select: { year: true } } },
   });
   if (!line) throw new NotFoundError("That budget line is not linked.");

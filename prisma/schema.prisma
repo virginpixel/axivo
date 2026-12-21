@@ -374,7 +374,7 @@ model Company {
   ipAddresses             IpAddress[]
 
   tickets     Ticket[]
-  ticketUsers SystemUserTicketCompany[]
+  accessUsers SystemUserCompany[]
 
   @@index([isActive])
   @@map("companies")
@@ -651,6 +651,9 @@ model SystemUser {
   isEnabled         Boolean   @default(true) @map("is_enabled")
   lastLoginAt       DateTime? @map("last_login_at")
   passwordChangedAt DateTime? @map("password_changed_at")
+  /// Every property, now and later, not only the ones listed (Doc 00 §7).
+  /// A System Administrator always covers every property.
+  allCompanies      Boolean   @default(false) @map("all_companies")
   createdAt         DateTime  @default(now()) @map("created_at")
   createdById       String?   @map("created_by") @db.Uuid
   updatedAt         DateTime  @updatedAt @map("updated_at")
@@ -664,7 +667,7 @@ model SystemUser {
   inAppNotifications InAppNotification[]
 
   loginCodes      LoginCode[]
-  ticketCompanies SystemUserTicketCompany[]
+  companyAccess   SystemUserCompany[]
   telegramLink    TelegramLink?
   telegramCodes   TelegramLinkCode[]
   ticketsAssigned Ticket[]                  @relation("TicketAssignee")
@@ -2950,9 +2953,9 @@ model LoginCode {
   @@map("login_codes")
 }
 
-/// The properties whose tickets an IT account can see and work. No rows
-/// means the account's own company. A scope on data, not a permission.
-model SystemUserTicketCompany {
+/// Properties an account can access besides its own company (Doc 00 §7):
+/// their records, budgets and tickets. A scope on data, not a permission.
+model SystemUserCompany {
   systemUserId String   @map("system_user_id") @db.Uuid
   companyId    String   @map("company_id") @db.Uuid
   createdAt    DateTime @default(now()) @map("created_at")
@@ -2962,7 +2965,7 @@ model SystemUserTicketCompany {
 
   @@id([systemUserId, companyId])
   @@index([companyId])
-  @@map("system_user_ticket_companies")
+  @@map("system_user_companies")
 }
 
 enum TicketCategoryKind {

@@ -16,14 +16,14 @@ function revalidate() {
   revalidatePath("/budgets", "layout");
 }
 
-/** The property this user's budget work is limited to; none for a System Administrator. */
-function ownProperty(user: AuthenticatedUser): string | undefined {
-  return isGlobal(user) ? undefined : user.companyId;
+/** The properties this user's budget work is limited to; none when they cover every property. */
+function ownProperty(user: AuthenticatedUser): string[] | undefined {
+  return isGlobal(user) ? undefined : user.companyIds;
 }
 
-/** A budget covers every property, so creating, deleting and moving one is a System Administrator's. */
+/** A budget covers every property, so creating, deleting and moving one needs someone who covers them all. */
 function requireWholeGroup(user: AuthenticatedUser, what: string) {
-  if (!isGlobal(user)) throw new BusinessRuleError(`Only a System Administrator can ${what}, because a budget covers every property.`);
+  if (!isGlobal(user)) throw new BusinessRuleError(`Only someone who covers every property can ${what}, because a budget covers them all.`);
 }
 
 export async function createBudgetAction(raw: unknown): Promise<ActionResult<{ id: string }>> {

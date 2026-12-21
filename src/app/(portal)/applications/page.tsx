@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -38,22 +39,23 @@ export default async function ApplicationsPage({
   // at a time, so the page stays about applications.
   const assignmentPage = Math.max(1, Number(params.apage) || 1);
   const assignmentPageSize = 5;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("applications.manage");
   const canAssign = user.permissions.has("applications.assignments.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
-  const companyFilter = isGlobalAdmin && params.company ? { companyId: params.company } : {};
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
+  const picked = chosenCompany(user, params.company);
+  const companyFilter = picked ? { companyId: picked } : {};
 
   const hosting = HOSTING_TYPES.includes(params.hosting as HostingType) ? (params.hosting as HostingType) : undefined;
   // Every company sees the shared applications too: they are used at its property.
-  const visible: Prisma.ApplicationWhereInput = isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { isShared: true }] };
+  const visible: Prisma.ApplicationWhereInput = isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { isShared: true }] };
   // "Used at" a property: its own applications, and shared ones not narrowed to other properties.
-  const usedAtFilter: Prisma.ApplicationWhereInput = params.company
+  const usedAtFilter: Prisma.ApplicationWhereInput = picked
     ? {
         OR: [
-          { companyId: params.company },
+          { companyId: picked },
           { isShared: true, usedAt: { none: {} } },
-          { isShared: true, usedAt: { some: { companyId: params.company } } },
+          { isShared: true, usedAt: { some: { companyId: picked } } },
         ],
       }
     : {};
@@ -104,7 +106,7 @@ export default async function ApplicationsPage({
       },
     }),
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -173,7 +175,7 @@ export default async function ApplicationsPage({
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {isGlobalAdmin ? (
+        {companies.length > 1 ? (
           <nav aria-label="Filter by company" className="flex flex-wrap gap-2">
             <CompanyPill href={filterHref({ company: "" })} label="All properties" active={!params.company} />
             {companies.map((company) => (
@@ -245,7 +247,7 @@ export default async function ApplicationsPage({
               },
               contractsOf(application.id),
             );
-            const ownsIt = isGlobalAdmin || application.companyId === user.companyId;
+            const ownsIt = isGlobalAdmin || user.companyIds.includes(application.companyId);
             return {
               key: application.id,
               cells: {

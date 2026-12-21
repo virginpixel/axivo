@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -21,18 +22,20 @@ export default async function TopologyPage({
 }) {
   const { user, audit } = await requirePermission("infrastructure.view");
   const params = await searchParams;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.manage");
-  const scope = { audit, companyId: user.companyId, isGlobalAdmin };
+  const scope = { audit, companyId: user.companyId, companyIds: user.companyIds, isGlobalAdmin };
 
   const [data, companies, devices] = await Promise.all([
     loadTopology(scope, params.company),
-    isGlobalAdmin
-      ? db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } })
-      : [],
+    db.company.findMany({
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
     canManage
       ? db.infraDevice.findMany({
-          where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+          where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
           orderBy: { name: "asc" },
           select: { id: true, name: true, ipAddress: true, type: { select: { name: true } }, company: { select: { name: true } } },
         })
@@ -42,7 +45,7 @@ export default async function TopologyPage({
   const deviceOptions = devices.map((d) => ({
     id: d.id,
     name: d.name,
-    hint: [d.type.name, d.ipAddress, isGlobalAdmin ? d.company.name : null].filter(Boolean).join(" · "),
+    hint: [d.type.name, d.ipAddress, companies.length > 1 ? d.company.name : null].filter(Boolean).join(" · "),
   }));
   // Dates are formatted here, on the server, in the organisation's timezone.
   const links = data.links.map((link) => ({ ...link, seenLabel: link.lastSeenAt ? formatDate(new Date(link.lastSeenAt)) : null }));
@@ -54,7 +57,7 @@ export default async function TopologyPage({
         description="Which switch connects to which, and from which port."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {isGlobalAdmin && companies.length > 1 ? (
+            {companies.length > 1 ? (
               <CompanyFilter companies={companies} value={params.company ?? ""} />
             ) : null}
             {canManage ? <LinkDialog devices={deviceOptions} /> : null}

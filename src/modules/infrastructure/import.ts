@@ -123,7 +123,7 @@ export async function previewImport(scope: Scope, kind: DeviceKind, file: File):
   const sheet = await parseFile(file);
   const [companies, types] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: scope.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: { in: scope.companyIds } }) },
       select: { id: true, name: true },
     }),
     db.infraDeviceType.findMany({ where: { deletedAt: null, isActive: true }, select: { id: true, name: true, kind: true } }),
@@ -229,7 +229,7 @@ export async function commitImport(scope: Scope, file: File, options: ImportOpti
 
   const companyIds = [...new Set(Object.values(options.companyMap).filter(Boolean))];
   const companies = await db.company.findMany({
-    where: { id: { in: companyIds }, deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: scope.companyId }) },
+    where: { id: { in: companyIds }, deletedAt: null, isActive: true, ...(scope.isGlobalAdmin ? {} : { id: { in: scope.companyIds } }) },
     select: { id: true, name: true },
   });
   if (companies.length !== companyIds.length) throw new BusinessRuleError("One of the chosen companies is not available.");

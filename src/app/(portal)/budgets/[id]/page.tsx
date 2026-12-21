@@ -40,11 +40,12 @@ export default async function BudgetPage({
   const { user } = await requirePermission("budgets.view");
   const { id } = await params;
   const query = await searchParams;
-  // Anyone but a System Administrator sees their property's lines and share
-  // only, changes only lines their property pays for alone, and leaves the
-  // whole budget's steps (submit, approve, delete) to a System Administrator.
+  // Anyone who does not cover every property sees their properties' lines and
+  // share only, changes only lines paid wholly by properties they cover, and
+  // leaves the whole budget's steps (submit, approve, delete) to someone who
+  // covers every property.
   const global = isGlobal(user);
-  const own = global ? undefined : user.companyId;
+  const own = global ? undefined : user.companyIds;
   const canManage = user.permissions.has("budgets.manage");
   const canWhole = global && canManage;
   const canApprove = global && user.permissions.has("budgets.approve");
@@ -61,15 +62,18 @@ export default async function BudgetPage({
   const draft = budget.status === "DRAFT";
   const editable = draft && canManage;
   const monthsView = !capex && query.view === "months";
-  const viewCompany = own ?? query.company;
+  const viewCompany =
+    query.company && (!own || own.includes(query.company)) ? query.company : own?.length === 1 ? own[0] : undefined;
+  // Pick a property when there is more than one to pick from.
+  const showsCompanies = byCompany.length > 1;
   const companyName = viewCompany ? byCompany.find((c) => c.id === viewCompany)?.name ?? null : null;
 
   const [companies, vendors, history] = await Promise.all([
-    db.company.findMany({ where: { deletedAt: null, isActive: true, ...(own ? { id: own } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.company.findMany({ where: { deletedAt: null, isActive: true, ...(own ? { id: { in: own } } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     editable ? db.vendor.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
     db.auditEvent.findMany({
       // Other properties' changes name their lines and amounts.
-      where: { targetType: "budget", targetId: budget.id, ...(own ? { companyId: own } : {}) },
+      where: { targetType: "budget", targetId: budget.id, ...(own ? { companyId: { in: own } } : {}) },
       orderBy: { occurredAt: "desc" },
       take: 8,
       select: { id: true, action: true, actorLabel: true, occurredAt: true },
@@ -82,7 +86,7 @@ export default async function BudgetPage({
     canCreateVendors: user.permissions.has("settings.manage") || user.permissions.has("budgets.manage"),
   };
   const lastShares = own
-    ? [{ companyId: own, percent: "100" }]
+    ? [{ companyId: user.companyId, percent: "100" }]
     : lines.length > 0
     ? lines[lines.length - 1]!.allocations.map((a) => ({ companyId: a.companyId, percent: String(a.percent) }))
     : companies.length > 0 ? [{ companyId: companies[0]!.id, percent: "100" }] : [];
@@ -146,11 +150,11 @@ export default async function BudgetPage({
 
       <div className="mb-5 flex flex-wrap items-end gap-x-10 gap-y-4 rounded-2xl border bg-card px-5 py-4">
         <div>
-          <p className="label-caps text-muted-foreground">{companyName ? `${companyName}'s share` : "Total"}{query.q ? ", lines found" : ""}</p>
+          <p className="label-caps text-muted-foreground">{companyName ? `${companyName}'s share` : own ? "Your properties' share" : "Total"}{query.q ? ", lines found" : ""}</p>
           <p className="mt-2 font-display text-5xl tabular-nums leading-none">{usd(total)}</p>
           <p className="mt-1.5 text-xs text-muted-foreground">{lines.length} lines</p>
         </div>
-        {!own && byCompany.length > 0 ? (
+        {showsCompanies ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
             {byCompany.map((c) => (
               <div key={c.id}>
@@ -184,9 +188,9 @@ export default async function BudgetPage({
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <LiveSearch placeholder={capex ? "Search item or ref" : "Search product or vendor"} className="w-full sm:w-72" />
-        {global ? (
+        {showsCompanies ? (
           <>
-            <CompanyPill href={href({ company: "" })} label="All companies" active={!query.company} />
+            <CompanyPill href={href({ company: "" })} label={own ? "All your properties" : "All companies"} active={!query.company} />
             {byCompany.map((c) => (
               <CompanyPill key={c.id} href={href({ company: c.id })} label={c.name} active={query.company === c.id} />
             ))}

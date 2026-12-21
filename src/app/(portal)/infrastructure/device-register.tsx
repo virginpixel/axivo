@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { db } from "@/shared/db";
 import type { AuthenticatedUser } from "@/shared/auth/session";
@@ -34,9 +35,9 @@ export async function DeviceRegister({
   user: AuthenticatedUser;
   params: RegisterParams;
 }) {
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   const q = params.q?.trim() ?? "";
   const status = DEVICE_STATUSES.includes(params.status as DeviceStatus) ? (params.status as DeviceStatus) : undefined;
   const isServer = kind === "SERVER";
@@ -52,7 +53,7 @@ export async function DeviceRegister({
     deletedAt: null,
     kind,
     ...companyScope,
-    ...(isGlobalAdmin && params.company ? { companyId: params.company } : {}),
+    ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}),
     ...(params.type ? { typeId: params.type } : {}),
     // Decommissioned devices stay on record but out of the way unless asked for.
     ...(status ? { status } : { status: { not: "DECOMMISSIONED" } }),
@@ -91,7 +92,7 @@ export async function DeviceRegister({
     }),
     db.infraDevice.groupBy({
       by: ["status"],
-      where: { deletedAt: null, kind, ...companyScope, ...(isGlobalAdmin && params.company ? { companyId: params.company } : {}) },
+      where: { deletedAt: null, kind, ...companyScope, ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}) },
       _count: { _all: true },
     }),
     loadDeviceCatalogs(user),
@@ -131,7 +132,7 @@ export async function DeviceRegister({
         <LiveSearch placeholder={isServer ? "Search name, IP, serial, model or service" : "Search name, IP, serial, model"} className="w-full sm:w-72" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={q} />
-          {isGlobalAdmin ? (
+          {catalogs.companies.length > 1 ? (
             <Select name="company" defaultValue={params.company ?? ""} className="w-full sm:w-44" aria-label="Filter by company">
               <option value="">All companies</option>
               {catalogs.companies.map((company) => (
@@ -177,7 +178,7 @@ export async function DeviceRegister({
             { key: "name", label: "Name" },
             { key: "type", label: "Type" },
             { key: "ip", label: "IP address" },
-            ...(isGlobalAdmin ? [{ key: "company", label: "Company" }] : []),
+            ...(catalogs.companies.length > 1 ? [{ key: "company", label: "Company" }] : []),
             { key: "location", label: "Location" },
             { key: "make", label: "Make / model" },
             { key: "software", label: isServer ? "OS" : "Firmware" },

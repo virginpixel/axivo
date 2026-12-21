@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { db } from "@/shared/db";
@@ -22,9 +23,9 @@ export async function GET(request: Request): Promise<Response> {
   const from = url.searchParams.get("from") ?? undefined;
   const to = url.searchParams.get("to") ?? undefined;
 
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const where: Prisma.AuditEventWhereInput = {
-    ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { companyId: null }] }),
+    ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
     ...(moduleFilter ? { module: moduleFilter } : {}),
     ...(eventType ? { eventType: { contains: eventType, mode: "insensitive" } } : {}),
     ...(actor ? { actorLabel: { contains: actor, mode: "insensitive" } } : {}),

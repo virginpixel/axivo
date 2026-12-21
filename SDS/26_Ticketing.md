@@ -113,9 +113,11 @@ change is recorded.
   and the note.
 
 ## Property access for IT
-- Each IT account has a list of properties whose tickets it can see and
-  work: a "Ticket properties" setting on the user, set by a System
-  Administrator. A new IT account starts with its own company.
+- IT sees and works the tickets of the properties its account covers:
+  the account's property access (Document 00 §7), which also covers
+  every other record. A new account covers its own company. (This
+  replaced the separate "Ticket properties" setting on 21 December
+  2026.)
 - This is a scope on data, not a permission. What a user can do still
   comes from their role (Document 00 §7).
 - The Tickets page has a property filter. It starts on all of the
@@ -227,7 +229,7 @@ Calendar time, no working hours and no targets in this version.
 - Reopens: how many times a ticket was reopened.
 
 ## Reports
-Reports → Tickets. Each report covers the user's ticket properties,
+Reports → Tickets. Each report covers the properties the user covers,
 filters by property and date range, and exports to CSV and Excel like
 the other reports. They need tickets.view as well as reports.view, so
 every IT role sees them, per-person figures included, and Staff do not.
@@ -276,8 +278,8 @@ complete over the last 30 days, and raised and completed for the last
 | tickets.manage | No | No | No | No | Yes |
 | requests.submit | Yes | Yes | Yes | Yes | Yes |
 
-tickets.manage covers ticket categories, ticket settings, Telegram
-and users' ticket properties.
+tickets.manage covers ticket categories, ticket settings and Telegram.
+Property access is set in People (people.accounts.manage).
 
 ## Audit
 Raising, every status change, priority change, assignment, comment,

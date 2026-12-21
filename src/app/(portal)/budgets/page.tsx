@@ -16,11 +16,11 @@ const STATUS_BADGE = { DRAFT: "default", SUBMITTED: "warning", APPROVED: "succes
 /** Yearly IT budgets: OPEX and CAPEX, each company's share (SDS Doc 25). */
 export default async function BudgetsPage() {
   const { user } = await requirePermission("budgets.view");
-  // A budget covers every property; anyone but a System Administrator sees
-  // their property's lines and share only, and cannot create one.
+  // A budget covers every property; anyone who does not cover them all sees
+  // their properties' lines and share only, and cannot create one.
   const global = isGlobal(user);
   const canCreate = global && user.permissions.has("budgets.manage");
-  const budgets = await listBudgets(global ? undefined : user.companyId);
+  const budgets = await listBudgets(global ? undefined : user.companyIds);
   const years = [...new Set(budgets.map((b) => b.year))];
 
   return (
@@ -30,7 +30,7 @@ export default async function BudgetsPage() {
         description={
           global
             ? "Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Shared lines are split between companies."
-            : "Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Your property's lines, and its share of shared ones."
+            : "Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Your properties' lines, and their share of shared ones."
         }
         actions={canCreate ? <NewBudgetDialog earlier={budgets.map((b) => ({ id: b.id, kind: b.kind, year: b.year }))} /> : undefined}
       />

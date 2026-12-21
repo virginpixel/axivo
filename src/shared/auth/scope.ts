@@ -1,21 +1,51 @@
 import { db } from "@/shared/db";
 import { BusinessRuleError, NotFoundError } from "@/shared/errors";
 import type { AuthenticatedUser } from "@/shared/auth/session";
+import { accessForUser } from "@/shared/auth/access";
 
 /**
- * Company scope for server actions (SDS Doc 05 Ch3, step 3): a System
- * Administrator works at every property; everyone else only at their own.
+ * Company scope for server actions (SDS Doc 05 Ch3, step 3; Doc 00 §7):
+ * everyone works only at the properties their account covers. A System
+ * Administrator, and an account given All properties, covers every one.
  * A record of another property is answered as "not found", the same as the
  * pages do, so its existence is not confirmed.
  */
 
-export function isGlobal(user: Pick<AuthenticatedUser, "systemRoleKey">): boolean {
+type ScopeUser = Pick<AuthenticatedUser, "systemRoleKey"> & Partial<Pick<AuthenticatedUser, "allCompanies" | "companyIds" | "companyId">>;
+
+/** Covers every property. Scope only: what the account may do is its role. */
+export function isGlobal(user: ScopeUser): boolean {
+  return user.systemRoleKey === "SYSTEM_ADMINISTRATOR" || !!user.allCompanies;
+}
+
+/** The System Administrator role itself: for authority no property list gives. */
+export function isSystemAdministrator(user: Pick<AuthenticatedUser, "systemRoleKey">): boolean {
   return user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
 }
 
-export function assertInCompany(user: AuthenticatedUser, companyId: string | null | undefined, what = "Record"): void {
-  if (isGlobal(user)) return;
-  if (!companyId || companyId !== user.companyId) throw new NotFoundError(`${what} not found.`);
+/** The properties covered (every company for a global account). */
+export function companyIdsOf(user: ScopeUser): string[] {
+  return user.companyIds ?? (user.companyId ? [user.companyId] : []);
+}
+
+/** Whether a property is covered. */
+export function coversCompany(user: ScopeUser, companyId: string | null | undefined): boolean {
+  if (isGlobal(user)) return true;
+  return !!companyId && companyIdsOf(user).includes(companyId);
+}
+
+/** The property picked in a filter, when the user covers it; otherwise none. */
+export function chosenCompany(user: ScopeUser, companyId: string | null | undefined): string | undefined {
+  return companyId && coversCompany(user, companyId) ? companyId : undefined;
+}
+
+/** A where-clause for records owned by a covered property. */
+export function companyWhere(user: ScopeUser): { companyId?: { in: string[] } } {
+  return isGlobal(user) ? {} : { companyId: { in: companyIdsOf(user) } };
+}
+
+export function assertInCompany(user: ScopeUser, companyId: string | null | undefined, what = "Record"): void {
+  if (!coversCompany(user, companyId)) throw new NotFoundError(`${what} not found.`);
 }
 
 /** The property each kind of record belongs to. */
@@ -137,6 +167,14 @@ export async function assertCanManageAccount(
     if (account && !holdsRole(user, account.systemRole)) {
       throw new BusinessRuleError(`Only a System Administrator can change a ${account.systemRole.name} account.`);
     }
+    // An account that covers more properties than you is not yours to change:
+    // resetting its password would hand you those properties.
+    if (!isGlobal(user)) {
+      const access = await accessForUser(target.systemUserId);
+      if (access.all || access.companyIds.some((id) => !coversCompany(user, id))) {
+        throw new BusinessRuleError("This account covers properties you do not, so only someone who covers them can change it.");
+      }
+    }
   }
   if (target.giveRoleId) {
     const role = await db.systemRole.findUnique({
@@ -150,8 +188,27 @@ export async function assertCanManageAccount(
 }
 
 function holdsRole(user: AuthenticatedUser, role: { key: string; permissions: { permission: string }[] }): boolean {
-  if (isGlobal(user)) return true;
+  if (isSystemAdministrator(user)) return true;
   // System Administrator also means every property, which no permission covers.
   if (role.key === "SYSTEM_ADMINISTRATOR") return false;
   return role.permissions.every((p) => user.permissions.has(p.permission as never));
+}
+
+/**
+ * Who may set an account's property access (Doc 00 §7): someone who may
+ * manage the account, never their own, and only properties they cover
+ * themselves. All properties needs someone who covers every property.
+ */
+export async function assertCanGiveAccess(
+  user: AuthenticatedUser,
+  target: { systemUserId: string; all: boolean; companyIds: readonly string[] },
+): Promise<void> {
+  if (target.systemUserId === user.userId) throw new BusinessRuleError("You cannot change your own property access.");
+  await assertCanManageAccount(user, { systemUserId: target.systemUserId });
+  if (target.all && !isGlobal(user)) {
+    throw new BusinessRuleError("Only someone who covers every property can give All properties.");
+  }
+  for (const companyId of target.companyIds) {
+    if (!coversCompany(user, companyId)) throw new BusinessRuleError("You can only give properties you cover yourself.");
+  }
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { isGlobal } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
@@ -28,7 +29,8 @@ function scopeOf(context: ActionContext): service.Scope {
   return {
     audit: context.audit,
     companyId: context.user.companyId,
-    isGlobalAdmin: context.user.systemRoleKey === "SYSTEM_ADMINISTRATOR",
+    companyIds: context.user.companyIds,
+    isGlobalAdmin: isGlobal(context.user),
   };
 }
 
@@ -415,7 +417,7 @@ export async function commitLinkImportAction(formData: FormData): Promise<Action
 // ---------------------------------------------------------------------------
 
 function assetScope(context: ActionContext): string[] | null {
-  return context.user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? null : [context.user.companyId];
+  return isGlobal(context.user) ? null : context.user.companyIds;
 }
 
 export async function previewAssetLinksAction(raw: unknown): Promise<ActionResult<AssetLinkRow[]>> {

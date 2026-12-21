@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getEmailChrome } from "@/modules/notifications/service";
@@ -26,9 +27,9 @@ export default async function NotificationsPage({
   const q = params.q?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 10;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("notifications.manage");
-  const companyScope = isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { companyId: null }] };
+  const companyScope = isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] };
 
   const where: Prisma.NotificationWhereInput = {
     ...companyScope,

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { setTicketCompaniesAction, turnOnStaffAccessAction } from "@/modules/tickets/actions";
-import { setSystemUserEnabledAction } from "@/modules/people/actions";
+import { turnOnStaffAccessAction } from "@/modules/tickets/actions";
+import { setPropertyAccessAction, setSystemUserEnabledAction } from "@/modules/people/actions";
 import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
@@ -67,49 +67,78 @@ export function TicketAccessSwitch({
   );
 }
 
-/** Which properties' tickets an IT account sees and works (Doc 26). */
-export function TicketPropertiesDialog({
+/**
+ * The properties an account covers (Doc 00 §7): its own company always, plus
+ * any picked here, or every property. Only properties the signed-in user
+ * covers are offered.
+ */
+export function PropertyAccessDialog({
   systemUserId,
+  homeCompany,
   companies,
   selected,
+  all,
+  canGiveAll,
 }: {
   systemUserId: string;
+  homeCompany: { id: string; name: string };
   companies: { id: string; name: string }[];
   selected: string[];
+  all: boolean;
+  canGiveAll: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<string[]>(selected);
+  const [every, setEvery] = useState(all);
   const { run, loading } = useAction();
+  const others = companies.filter((company) => company.id !== homeCompany.id);
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
         setOpen(value);
-        if (value) setChosen(selected);
+        if (value) {
+          setChosen(selected);
+          setEvery(all);
+        }
       }}
     >
       <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setOpen(true)}>
         Change
       </Button>
-      <DialogContent title="Ticket properties" description="This account sees and works tickets for these properties.">
+      <DialogContent
+        title="Property access"
+        description="The properties whose records, budgets and tickets this account sees and works on. Their role still decides what they can do."
+      >
         <form
           className="space-y-4"
           onSubmit={async (event) => {
             event.preventDefault();
-            const done = await run(() => setTicketCompaniesAction({ systemUserId, companyIds: chosen }), {
-              successMessage: "Ticket properties saved.",
+            const done = await run(() => setPropertyAccessAction({ systemUserId, all: every, companyIds: every ? [] : chosen }), {
+              successMessage: "Property access saved.",
             });
             if (done) setOpen(false);
           }}
         >
           <fieldset className="space-y-2">
             <legend className="sr-only">Properties</legend>
-            {companies.map((company) => (
+            {canGiveAll ? (
+              <label className="flex items-center gap-2 border-b pb-2 text-sm font-medium">
+                <input type="checkbox" className="h-4 w-4 rounded border-input" checked={every} onChange={(event) => setEvery(event.target.checked)} />
+                All properties, including ones added later
+              </label>
+            ) : null}
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input type="checkbox" className="h-4 w-4 rounded border-input" checked disabled />
+              {homeCompany.name} (their own company)
+            </label>
+            {others.map((company) => (
               <label key={company.id} className="flex items-center gap-2 text-sm">
                 <input
                   type="checkbox"
                   className="h-4 w-4 rounded border-input"
-                  checked={chosen.includes(company.id)}
+                  disabled={every}
+                  checked={every || chosen.includes(company.id)}
                   onChange={(event) =>
                     setChosen((current) =>
                       event.target.checked ? [...current, company.id] : current.filter((id) => id !== company.id),
@@ -124,7 +153,7 @@ export function TicketPropertiesDialog({
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" loading={loading} disabled={chosen.length === 0}>
+            <Button type="submit" loading={loading}>
               Save
             </Button>
           </div>

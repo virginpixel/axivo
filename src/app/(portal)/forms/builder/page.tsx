@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -15,12 +16,12 @@ export default async function FormBuilderPage({
 }) {
   const { user } = await requirePermission("forms.manage");
   const { id } = await searchParams;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const [companies, requestTypes, workflows, assetCategories, applications] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

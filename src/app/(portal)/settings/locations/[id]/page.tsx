@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -10,9 +11,9 @@ export const dynamic = "force-dynamic";
 export default async function LocationDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requirePermission("settings.view");
   const { id } = await params;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const location = await db.location.findFirst({
-    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
     include: { company: { select: { name: true } } },
   });
   if (!location) notFound();

@@ -1,3 +1,4 @@
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
 import { fullName, formatDate, formatDateTime } from "@/shared/utils";
 import type { AuthenticatedUser } from "@/shared/auth/session";
@@ -181,15 +182,28 @@ export function readableEnum(value: string): string {
     .join(" ");
 }
 
-function companyScope(user: AuthenticatedUser): { companyId?: string } {
-  return user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? {} : { companyId: user.companyId };
+function companyScope(user: AuthenticatedUser): { companyId?: { in: string[] } } {
+  return isGlobal(user) ? {} : { companyId: { in: user.companyIds } };
 }
 
-/** Company options for a report filter, empty for a single-company user. */
+/**
+ * The filters a report runs with. A company the user does not cover is
+ * dropped: reports put the picked company after their scope, so it must
+ * never be one outside it.
+ */
+export function scopeReportFilters<T extends Record<string, string | undefined>>(user: AuthenticatedUser, filters: T): T {
+  const scoped = { ...filters };
+  for (const key of ["companyId", "company"] as const) {
+    if (scoped[key] && !coversCompany(user, scoped[key])) delete scoped[key];
+  }
+  return scoped;
+}
+
+/** Company options for a report filter, empty for someone who covers one property. */
 async function companyFilterOptions(user: AuthenticatedUser): Promise<{ value: string; label: string }[]> {
-  if (user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") return [];
+  if (!isGlobal(user) && user.companyIds.length < 2) return [];
   const companies = await db.company.findMany({
-    where: { deletedAt: null, isActive: true },
+    where: { deletedAt: null, isActive: true, ...(isGlobal(user) ? {} : { id: { in: user.companyIds } }) },
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
@@ -368,7 +382,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
         db.company.findMany({
           where: {
             deletedAt: null,
-            ...(user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? {} : { id: user.companyId }),
+            ...(isGlobal(user) ? {} : { id: { in: user.companyIds } }),
           },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
@@ -806,14 +820,14 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
     searchPlaceholder: "Application, vendor or server",
     companyColumn: "Property",
     run: async (user) => {
-      const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+      const isGlobalAdmin = isGlobal(user);
       const [applications, companies] = await Promise.all([
         db.application.findMany({
           where: {
             deletedAt: null,
             isActive: true,
             // A property sees its own applications and the shared ones.
-            ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { isShared: true }] }),
+            ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { isShared: true }] }),
           },
           orderBy: { name: "asc" },
           include: {
@@ -825,7 +839,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
           },
         }),
         db.company.findMany({
-          where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+          where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
         }),
@@ -1259,9 +1273,9 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
         by: ["eventType", "status"],
         _count: true,
         where:
-          user.systemRoleKey === "SYSTEM_ADMINISTRATOR"
+          isGlobal(user)
             ? {}
-            : { OR: [{ companyId: user.companyId }, { companyId: null }] },
+            : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] },
       });
       return {
         headers: ["Event type", "Status", "Count"],

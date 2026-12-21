@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -18,11 +19,11 @@ export const dynamic = "force-dynamic";
 export default async function ContractDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { user } = await requirePermission("contracts.view");
   const { id } = await params;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("contracts.manage");
 
   const contract = await db.contract.findFirst({
-    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: user.companyId }) },
+    where: { id, deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
     include: {
       company: { select: { id: true, name: true } },
       vendor: { select: { id: true, name: true } },
@@ -34,7 +35,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
 
   const [companies, docLinks, vendorItems, categoryItems] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true },
     }),
     db.documentLink.findMany({

@@ -24,7 +24,7 @@ const VIEWS: { value: QueueView; label: string }[] = [
   { value: "all", label: "All" },
 ];
 
-/** The IT ticket queue (Doc 26), for the user's ticket properties. */
+/** The IT ticket queue (Doc 26), for the properties the user covers. */
 export default async function TicketsPage({
   searchParams,
 }: {
@@ -68,7 +68,7 @@ export default async function TicketsPage({
     <div>
       <PageHeader
         title="Tickets"
-        description="Problems staff have reported, for your ticket properties."
+        description="Problems staff have reported, for the properties you cover."
         actions={
           canWork ? (
             <Link

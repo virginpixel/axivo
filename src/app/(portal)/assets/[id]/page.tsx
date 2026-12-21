@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -41,7 +42,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
     },
   });
   if (!asset) notFound();
-  if (asset.companyId !== user.companyId && user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") notFound();
+  if (!user.companyIds.includes(asset.companyId) && !isGlobal(user)) notFound();
 
   const canManage = user.permissions.has("assets.manage");
   const canAssign = user.permissions.has("assets.assignments.manage");
@@ -50,13 +51,13 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
 
   // Transfers reach across companies, so locations, people and documents are
   // loaded for every company the user may see, not just the asset's own.
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const [companies, categories, locations, people, departments, manufacturers, models, vendors, currencies, documents, assetDocuments, otherAssets] =
     await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true, currency: true },
     }),
     db.assetCategory.findMany({

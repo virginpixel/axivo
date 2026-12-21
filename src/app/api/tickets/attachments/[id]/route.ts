@@ -4,7 +4,7 @@ import { storage } from "@/shared/storage/storage";
 import { getAttachmentForUser } from "@/modules/tickets/service";
 
 /**
- * A ticket picture (Doc 26). IT sees pictures for their ticket properties; the
+ * A ticket picture (Doc 26). IT sees pictures for the properties they cover; the
  * requester sees their own ticket's pictures, never ones added with an
  * internal note.
  */

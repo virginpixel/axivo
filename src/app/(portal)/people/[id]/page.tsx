@@ -29,7 +29,9 @@ import { deletePersonAction } from "@/modules/people/actions";
 import { Eye, Download } from "lucide-react";
 import { AssignmentRowActions } from "../../applications/application-dialogs";
 import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
-import { TicketPropertiesDialog, TicketAccessSwitch } from "./ticket-access";
+import { PropertyAccessDialog, TicketAccessSwitch } from "./ticket-access";
+import { coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
+import { accessFor } from "@/shared/auth/access";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +50,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       systemUser: {
         include: {
           systemRole: { include: { permissions: { where: { permission: "tickets.view" } } } },
-          ticketCompanies: { include: { company: { select: { id: true, name: true } } } },
+          companyAccess: { select: { companyId: true } },
         },
       },
       applicationAssignments: {
@@ -62,7 +64,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     },
   });
   if (!person) notFound();
-  if (person.companyId !== user.companyId && user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") notFound();
+  if (!coversCompany(user, person.companyId)) notFound();
 
   const canManage = user.permissions.has("people.manage");
   const canManageAccounts = user.permissions.has("people.accounts.manage");
@@ -329,7 +331,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
 
   const [orgCompanies, orgDepartments, orgPositions, orgLocations, systemRoles] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, ...(user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, ...(coversEvery(user) ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true },
     }),
     db.department.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
@@ -342,22 +344,29 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     }),
   ]);
   // Only roles this user could give (Doc 00 §7): the server refuses the rest.
-  const isGlobal = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isSysAdmin = isSystemAdministrator(user);
   const giveable = systemRoles
-    .filter((role) => isGlobal || (role.key !== "SYSTEM_ADMINISTRATOR" && role.permissions.every((p) => user.permissions.has(p.permission as never))))
+    .filter((role) => isSysAdmin || (role.key !== "SYSTEM_ADMINISTRATOR" && role.permissions.every((p) => user.permissions.has(p.permission as never))))
     .map(({ id, name, key }) => ({ id, name, key }));
-  const canTouchAccount = !person.systemUser || giveable.some((role) => role.id === person.systemUser!.systemRoleId);
   const allCompanies = await db.company.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const account = person.systemUser;
   const isStaffAccount = account?.systemRole.key === "STAFF";
-  // IT accounts that see tickets get a list of ticket properties (Doc 26).
-  // A System Administrator sees every property, so there is nothing to pick.
-  const seesAllTicketProperties = account?.systemRole.key === "SYSTEM_ADMINISTRATOR";
-  const showsTicketProperties = !!account && !isStaffAccount && account.systemRole.permissions.length > 0;
-  const ticketProperties =
-    account && account.ticketCompanies.length > 0
-      ? account.ticketCompanies.map((row) => row.company)
-      : allCompanies.filter((company) => company.id === person.companyId);
+  // Property access (Doc 00 §7): IT accounts cover their own company, any
+  // others given, or every property. Staff accounts only raise tickets.
+  const access = account ? await accessFor({ ...account, person: { companyId: person.companyId } }) : null;
+  const showsPropertyAccess = !!account && !isStaffAccount;
+  const accessNames = access?.all
+    ? "All properties"
+    : allCompanies
+        .filter((company) => access?.companyIds.includes(company.id))
+        .sort((a, b) => (a.id === person.companyId ? -1 : b.id === person.companyId ? 1 : a.name.localeCompare(b.name)))
+        .map((company) => company.name)
+        .join(", ");
+  // An account covering a property this user does not is not theirs to change.
+  const coversAccount = !access || coversEvery(user) || (!access.all && access.companyIds.every((id) => coversCompany(user, id)));
+  const canTouchAccount = coversAccount && (!person.systemUser || giveable.some((role) => role.id === person.systemUser!.systemRoleId));
+  const canGiveAccess =
+    canManageAccounts && canTouchAccount && !!account && account.id !== user.userId && account.systemRole.key !== "SYSTEM_ADMINISTRATOR";
 
   return (
     <div>
@@ -483,24 +492,23 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   />
                   <ProfileRow label="Role" value={person.systemUser.systemRole.name} />
                   {isStaffAccount ? <ProfileRow label="Sign-in" value="Email code" /> : null}
-                  {showsTicketProperties ? (
+                  {showsPropertyAccess && access ? (
                     <ProfileRow
-                      label="Ticket properties"
+                      label="Property access"
                       value={
-                        seesAllTicketProperties ? (
-                          "All properties"
-                        ) : (
-                          <span className="flex flex-wrap items-center gap-x-2">
-                            {ticketProperties.map((company) => company.name).join(", ")}
-                            {user.permissions.has("tickets.manage") ? (
-                              <TicketPropertiesDialog
-                                systemUserId={person.systemUser.id}
-                                companies={allCompanies}
-                                selected={ticketProperties.map((company) => company.id)}
-                              />
-                            ) : null}
-                          </span>
-                        )
+                        <span className="flex flex-wrap items-center gap-x-2">
+                          {accessNames}
+                          {canGiveAccess ? (
+                            <PropertyAccessDialog
+                              systemUserId={person.systemUser.id}
+                              homeCompany={{ id: person.company.id, name: person.company.name }}
+                              companies={allCompanies.filter((company) => coversCompany(user, company.id))}
+                              selected={access.all ? [] : access.companyIds}
+                              all={access.all}
+                              canGiveAll={coversEvery(user)}
+                            />
+                          ) : null}
+                        </span>
                       }
                     />
                   ) : null}

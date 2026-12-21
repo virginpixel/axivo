@@ -7,7 +7,7 @@ import { formatDuration, OPEN_STATUSES, STATUS_LABELS } from "@/modules/tickets/
 import type { ReportDefinition, ReportFilter, ReportFilters } from "./definitions";
 
 /**
- * Ticket reports (SDS Doc 26). Each one covers the ticket properties the
+ * Ticket reports (SDS Doc 26). Each one covers the properties the
  * user works, takes a property filter, and a date range on when tickets
  * were raised (or reopened). "Repeat" means more than one ticket in the
  * range picked (decided 2026-12-21). All IT roles see the per-person

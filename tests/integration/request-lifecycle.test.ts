@@ -204,6 +204,8 @@ describe("end-to-end request lifecycle", () => {
       displayName: "IT Support",
       email: itPerson.email,
       companyId: company.id,
+      companyIds: [company.id],
+      allCompanies: false,
       systemRoleId: crypto.randomUUID(),
       systemRoleKey: "IT_SUPPORT",
       systemRoleName: "IT Support",

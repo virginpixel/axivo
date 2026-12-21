@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -16,12 +17,12 @@ export default async function ImportPage({ searchParams }: { searchParams: Promi
   const { what } = await searchParams;
   const connections = what === "connections";
   const ip = what === "ip";
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const [companies, types] = connections || ip
     ? [[], []]
     : await Promise.all([
         db.company.findMany({
-          where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+          where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
         }),

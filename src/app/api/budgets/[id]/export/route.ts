@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { getCurrentUser, getClientIp } from "@/shared/auth/session";
@@ -25,8 +26,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       id,
       url.searchParams.get("company") || undefined,
       url.searchParams.get("q") || undefined,
-      // Anyone but a System Administrator exports their property's share only.
-      user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? undefined : user.companyId,
+      // Anyone who does not cover every property exports their properties' share only.
+      isGlobal(user) ? undefined : user.companyIds,
     );
     return new Response(new Uint8Array(buffer), {
       headers: {

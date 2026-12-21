@@ -63,8 +63,8 @@ async function loadEnds(scope: Scope, deviceAId: string, deviceBId: string) {
   if (!a) throw new ValidationError(undefined, { deviceAId: "Select a device." });
   if (!b) throw new ValidationError(undefined, { deviceBId: "Select the device it connects to." });
   if (!scope.isGlobalAdmin) {
-    if (a.companyId !== scope.companyId) throw new ValidationError(undefined, { deviceAId: "Select a device of your company." });
-    if (b.companyId !== scope.companyId) throw new ValidationError(undefined, { deviceBId: "Select a device of your company." });
+    if (!scope.companyIds.includes(a.companyId)) throw new ValidationError(undefined, { deviceAId: "Select a device at a property you cover." });
+    if (!scope.companyIds.includes(b.companyId)) throw new ValidationError(undefined, { deviceBId: "Select a device at a property you cover." });
   }
   return { a, b };
 }
@@ -123,7 +123,7 @@ async function findLink(scope: Scope, id: string) {
     },
   });
   if (!link) throw new NotFoundError("Connection not found.");
-  if (!scope.isGlobalAdmin && (link.deviceA.companyId !== scope.companyId || link.deviceB.companyId !== scope.companyId)) {
+  if (!scope.isGlobalAdmin && (!scope.companyIds.includes(link.deviceA.companyId) || !scope.companyIds.includes(link.deviceB.companyId))) {
     throw new NotFoundError("Connection not found.");
   }
   return link;
@@ -209,14 +209,18 @@ const nodeSelect = {
   location: { select: { name: true, parent: { select: { name: true } } } },
 } satisfies Prisma.InfraDeviceSelect;
 
-/** Everything the map draws. `companyId` narrows to cables touching that company. */
+/**
+ * Everything the map draws. `companyId` narrows to cables touching that
+ * company; without it, cables touching any property the user covers.
+ */
 export async function loadTopology(scope: Scope, companyId?: string | null): Promise<TopologyData> {
-  const company = scope.isGlobalAdmin ? companyId || null : scope.companyId;
+  const companies =
+    companyId && (scope.isGlobalAdmin || scope.companyIds.includes(companyId)) ? [companyId] : scope.isGlobalAdmin ? null : scope.companyIds;
   const links = await db.infraLink.findMany({
     where: {
       deviceA: { deletedAt: null },
       deviceB: { deletedAt: null },
-      ...(company ? { OR: [{ deviceA: { companyId: company } }, { deviceB: { companyId: company } }] } : {}),
+      ...(companies ? { OR: [{ deviceA: { companyId: { in: companies } } }, { deviceB: { companyId: { in: companies } } }] } : {}),
     },
     orderBy: { createdAt: "asc" },
     include: { deviceA: { select: nodeSelect }, deviceB: { select: nodeSelect } },
@@ -225,7 +229,7 @@ export async function loadTopology(scope: Scope, companyId?: string | null): Pro
   const nodes = new Map<string, TopologyNode>();
   for (const device of links.flatMap((l) => [l.deviceA, l.deviceB])) {
     if (nodes.has(device.id)) continue;
-    const accessible = scope.isGlobalAdmin || device.companyId === scope.companyId;
+    const accessible = scope.isGlobalAdmin || scope.companyIds.includes(device.companyId);
     nodes.set(device.id, {
       id: device.id,
       name: device.name,
@@ -246,7 +250,7 @@ export async function loadTopology(scope: Scope, companyId?: string | null): Pro
       kind: "NETWORK",
       deletedAt: null,
       status: { not: "DECOMMISSIONED" },
-      ...(company ? { companyId: company } : {}),
+      ...(companies ? { companyId: { in: companies } } : {}),
       linksA: { none: {} },
       linksB: { none: {} },
     },

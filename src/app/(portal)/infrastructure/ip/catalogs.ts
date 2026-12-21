@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import "server-only";
 import { db } from "@/shared/db";
 import type { AuthenticatedUser } from "@/shared/auth/session";
@@ -6,11 +7,11 @@ import type { IpCatalogs } from "./ip-dialogs";
 
 /** What the VLAN, subnet and address forms offer, limited to what the user may see. */
 export async function loadIpCatalogs(user: AuthenticatedUser): Promise<IpCatalogs> {
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const scope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const scope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   const [companies, vlans, locations, devices] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),

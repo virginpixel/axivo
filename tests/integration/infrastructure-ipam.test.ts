@@ -27,8 +27,8 @@ const audit = { actorLabel: "integration-test" };
 let cxr: { id: string };
 let saii: { id: string };
 let switchType: { id: string };
-const admin = () => ({ audit, companyId: cxr.id, isGlobalAdmin: true });
-const saiiUser = () => ({ audit, companyId: saii.id, isGlobalAdmin: false });
+const admin = () => ({ audit, companyId: cxr.id, companyIds: [cxr.id], isGlobalAdmin: true });
+const saiiUser = () => ({ audit, companyId: saii.id, companyIds: [saii.id], isGlobalAdmin: false });
 
 const csv = (name: string, rows: string[][]) =>
   new File([rows.map((r) => r.map((c) => (/[",]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c)).join(",")).join("\n")], name, { type: "text/csv" });

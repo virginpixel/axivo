@@ -5,7 +5,9 @@ import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
 import { db } from "@/shared/db";
-import { assertCanManageAccount, assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { assertCanGiveAccess, assertCanManageAccount, assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { z } from "zod";
+import { setPropertyAccess } from "./property-access";
 import * as service from "./service";
 import {
   personSchema,
@@ -178,6 +180,26 @@ export async function setSystemUserEnabledAction(
     await assertCanManageAccount(user, { systemUserId });
     await service.setSystemUserEnabled(audit, systemUserId, isEnabled);
     revalidatePath("/people");
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/**
+ * Set the properties an account covers (Doc 00 §7). Only someone who may
+ * manage the account, never for themselves, and only properties they cover.
+ */
+export async function setPropertyAccessAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const { audit, user } = await requirePermission("people.accounts.manage");
+    const input = parse(
+      z.object({ systemUserId: uuidSchema, all: z.boolean(), companyIds: z.array(uuidSchema).max(100) }).strict(),
+      raw,
+    );
+    await assertCanGiveAccess(user, input);
+    await setPropertyAccess(audit, input.systemUserId, input);
+    revalidatePath("/people", "layout");
     return ok(undefined);
   } catch (error) {
     return toActionError(error);

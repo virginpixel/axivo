@@ -141,7 +141,7 @@ describe("tickets", () => {
   });
 
   it("lets only IT for that property acknowledge, and only once", async () => {
-    await expect(tickets.changeStatus(itHrh, audit, ticketId, "acknowledge", null)).rejects.toThrow(/ticket properties/);
+    await expect(tickets.changeStatus(itHrh, audit, ticketId, "acknowledge", null)).rejects.toThrow(/properties you cover/);
     await tickets.changeStatus(itCxr, audit, ticketId, "acknowledge", null);
     await expect(tickets.changeStatus(itCxr2, audit, ticketId, "acknowledge", null)).rejects.toThrow(/moved on|first/);
     const ticket = await db.ticket.findUniqueOrThrow({ where: { id: ticketId } });
@@ -226,13 +226,14 @@ describe("tickets", () => {
     expect(saved).toMatchObject({ requesterPersonId: colleague.personId, loggedByUserId: itCxr.userId, channel: "PHONE", priority: "URGENT", status: "ACKNOWLEDGED", assigneeUserId: itCxr.userId });
     await expect(
       tickets.createTicket(itHrh, audit, base(), { logged: { requesterPersonId: colleague.personId, channel: "PHONE", priority: "NORMAL", acknowledge: false } }),
-    ).rejects.toThrow(/ticket properties/);
+    ).rejects.toThrow(/properties you cover/);
   });
 
-  it("assigns only to IT who work that property, and widens access with ticket properties", async () => {
+  it("assigns only to IT who work that property, and widens access with property access", async () => {
     const ticket = await tickets.createTicket(staff, audit, { ...base(), title: "Wi-Fi drops" });
     await expect(tickets.assignTicket(itCxr, audit, ticket.id, itHrh.userId)).rejects.toMatchObject({ fieldErrors: { assigneeUserId: expect.any(String) } });
-    await tickets.setTicketCompanies(audit, itHrh.userId, [hrh.id, cxr.id]);
+    const { setPropertyAccess } = await import("@/modules/people/property-access");
+    await setPropertyAccess(audit, itHrh.userId, { all: false, companyIds: [cxr.id] });
     await tickets.assignTicket(itCxr, audit, ticket.id, itHrh.userId);
     expect(await db.ticket.findUniqueOrThrow({ where: { id: ticket.id } })).toMatchObject({ status: "ACKNOWLEDGED", assigneeUserId: itHrh.userId });
     const queue = await tickets.listQueue(itHrh, { view: "mine", page: 1, pageSize: 25 });
@@ -309,7 +310,7 @@ describe("email sign-in codes", () => {
 });
 
 describe("ticket reports", () => {
-  it("groups, finds repeats in the range picked, ages open tickets, and keeps to the user's ticket properties", async () => {
+  it("groups, finds repeats in the range picked, ages open tickets, and keeps to the properties the user covers", async () => {
     const reports = await import("@/modules/reports/definitions");
     const run = (key: string, user: TicketUser, filters: Record<string, string> = {}) =>
       reports.getReport(key)!.run(user as never, filters);

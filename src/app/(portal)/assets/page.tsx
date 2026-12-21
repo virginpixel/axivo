@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -27,12 +28,14 @@ export default async function AssetsPage({
   const q = params.q?.trim() ?? "";
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
+  // The company column, for anyone who sees more than one property.
+  const manyCompanies = isGlobalAdmin || user.companyIds.length > 1;
   const canManage = user.permissions.has("assets.manage");
   const canAssign = user.permissions.has("assets.assignments.manage");
   const canMaintain = user.permissions.has("assets.maintenance.manage");
   const canDispose = user.permissions.has("assets.disposal.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
 
   const where: Prisma.AssetWhereInput = {
     deletedAt: null,
@@ -96,7 +99,7 @@ export default async function AssetsPage({
         select: { id: true, name: true },
       }),
       db.company.findMany({
-        where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+        where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
         orderBy: { name: "asc" }, select: { id: true, name: true, currency: true },
       }),
       db.location.findMany({
@@ -248,7 +251,7 @@ export default async function AssetsPage({
           <Table>
             <THead>
               <TR>
-                <TH>Asset</TH>{isGlobalAdmin ? <TH>Company</TH> : null}<TH>Category</TH><TH>Manufacturer / model</TH><TH>Serial</TH><TH>Assigned to</TH><TH>Location</TH><TH>Status</TH>
+                <TH>Asset</TH>{manyCompanies ? <TH>Company</TH> : null}<TH>Category</TH><TH>Manufacturer / model</TH><TH>Serial</TH><TH>Assigned to</TH><TH>Location</TH><TH>Status</TH>
                 <TH className="text-right">Actions</TH>
               </TR>
             </THead>
@@ -270,7 +273,7 @@ export default async function AssetsPage({
                         <p className="font-register text-xs text-muted-foreground">{asset.assetTag}</p>
                       ) : null}
                     </TD>
-                    {isGlobalAdmin ? (
+                    {manyCompanies ? (
                       <TD>
                         <Link href={`/organization?company=${asset.companyId}`} className="hover:underline">
                           {asset.company.name}

@@ -38,7 +38,7 @@ const audit = { actorLabel: "integration-test" };
 let cxr: { id: string };
 let switchType: { id: string };
 let category: { id: string };
-const admin = () => ({ audit, companyId: cxr.id, isGlobalAdmin: true });
+const admin = () => ({ audit, companyId: cxr.id, companyIds: [cxr.id], isGlobalAdmin: true });
 
 // ---------------------------------------------------------------------------
 // The fake switch

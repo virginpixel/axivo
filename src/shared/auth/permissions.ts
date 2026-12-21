@@ -53,9 +53,9 @@ export const PERMISSIONS = {
 
   // Tickets (Doc 26)
   "tickets.submit": "Raise tickets and follow your own",
-  "tickets.view": "See tickets for your ticket properties",
+  "tickets.view": "See tickets for the properties you cover",
   "tickets.work": "Acknowledge, update and complete tickets, and log tickets for others",
-  "tickets.manage": "Manage ticket categories, ticket settings and users' ticket properties",
+  "tickets.manage": "Manage ticket categories and ticket settings",
 
   // Forms
   "forms.view": "View forms",

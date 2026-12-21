@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { requirePermission } from "@/shared/auth/guard";
@@ -41,9 +42,9 @@ export default async function IpPlanPage({
   const context = await requirePermission("infrastructure.view");
   const { user } = context;
   const params = await searchParams;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("infrastructure.manage");
-  const scope = { audit: context.audit, companyId: user.companyId, isGlobalAdmin };
+  const scope = { audit: context.audit, companyId: user.companyId, companyIds: user.companyIds, isGlobalAdmin };
   const q = params.q?.trim() ?? "";
   const show = params.show ?? "";
 
@@ -71,7 +72,7 @@ export default async function IpPlanPage({
   const loose = plan.looseSubnets.filter(
     (s) => (!q ? true : lookup ? holding.has(s.id) : s.cidr.startsWith(q)) && (show !== "overlap" || s.overlapsWith.length > 0),
   );
-  const showCompany = isGlobalAdmin && !params.company;
+  const showCompany = catalogs.companies.length > 1 && !params.company;
   const href = (next: { company?: string; show?: string }) => {
     const search = new URLSearchParams();
     if (q) search.set("q", q);
@@ -110,7 +111,7 @@ export default async function IpPlanPage({
           <CompanyPill key={option.value} href={href({ show: option.value })} label={option.label} active={show === option.value} />
         ))}
       </div>
-      {isGlobalAdmin && catalogs.companies.length > 1 ? (
+      {catalogs.companies.length > 1 ? (
         <div className="mb-4 flex flex-wrap gap-2">
           <CompanyPill href={href({ company: "" })} label="All companies" active={!params.company} />
           {catalogs.companies.map((company) => (

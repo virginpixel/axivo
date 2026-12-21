@@ -1,3 +1,4 @@
+import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -44,15 +45,15 @@ export default async function RequestsPage({
   const params = await searchParams;
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 25;
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const isGlobalAdmin = isGlobal(user);
 
   const where: Prisma.RequestWhereInput = {
     deletedAt: null,
-    ...(isGlobalAdmin ? {} : { companyId: user.companyId }),
+    ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }),
     ...(params.status && REQUEST_STATUSES.includes(params.status as RequestStatus)
       ? { status: params.status as RequestStatus }
       : {}),
-    ...(params.company && isGlobalAdmin ? { companyId: params.company } : {}),
+    ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}),
     ...(params.form ? { formId: params.form } : {}),
     ...(params.q
       ? {
@@ -80,15 +81,13 @@ export default async function RequestsPage({
       },
     }),
     db.request.count({ where }),
-    isGlobalAdmin
-      ? db.company.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } })
-      : Promise.resolve([]),
+    db.company.findMany({ where: { deletedAt: null, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) }, orderBy: { name: "asc" } }),
     // Forms to filter by: an all-company form (companyId null) is offered to
     // everyone; otherwise a non-admin sees only their own company's forms.
     db.form.findMany({
       where: {
         deletedAt: null,
-        ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { companyId: null }] }),
+        ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
       },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
@@ -121,7 +120,7 @@ export default async function RequestsPage({
           // The same words as the status badges in the list.
           options={[{ value: "", label: "All statuses" }, ...REQUEST_STATUSES.map((status) => ({ value: status, label: statusLabel(status) }))]}
         />
-        {companies.length > 0 ? (
+        {companies.length > 1 ? (
           <QuerySelect
             param="company"
             label="Filter by company"

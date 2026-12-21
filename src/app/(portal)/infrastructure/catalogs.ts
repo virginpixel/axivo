@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import "server-only";
 import { db } from "@/shared/db";
 import type { AuthenticatedUser } from "@/shared/auth/session";
@@ -5,11 +6,11 @@ import type { DeviceCatalogs } from "./device-dialogs";
 
 /** Everything the device form offers, limited to what the user may see. */
 export async function loadDeviceCatalogs(user: AuthenticatedUser): Promise<DeviceCatalogs> {
-  const isGlobalAdmin = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-  const scope = isGlobalAdmin ? {} : { companyId: user.companyId };
+  const isGlobalAdmin = isGlobal(user);
+  const scope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
   const [companies, types, locations, manufacturers, hosts, applications, assetCategories] = await Promise.all([
     db.company.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: user.companyId }) },
+      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -29,7 +30,7 @@ export async function loadDeviceCatalogs(user: AuthenticatedUser): Promise<Devic
       select: { id: true, name: true, companyId: true },
     }),
     db.application.findMany({
-      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { OR: [{ companyId: user.companyId }, { isShared: true }] }) },
+      where: { deletedAt: null, ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { isShared: true }] }) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true, isShared: true },
     }),

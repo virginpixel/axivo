@@ -148,10 +148,28 @@ Users receive permissions only through assigned Roles.
 
 Per-user permission overrides are **not** supported in Version 1.
 
-Ticket properties (Document 26) are a per-user list of which
-properties' tickets an IT account can see and work. They limit data,
-not actions, so they are not a permission override. What a user can do
-still comes only from their role.
+Property access (decided 21 December 2026) is a per-account setting
+for which properties a person works at: their own company, plus any
+others they are given, or All properties (including ones added later).
+The role is what a person can do; property access is where. It limits
+data, not actions, so it is not a permission override, and the roles
+did not change. It replaces the earlier "Ticket properties" setting
+(Document 26): one list now covers tickets and every other record.
+
+- A System Administrator always covers every property and cannot be
+  limited.
+- All properties is scope only. An IT Administrator with All properties
+  sees and works every property's records, but authority that comes
+  from the role stays with the System Administrator role: giving that
+  role, restoring a backup, first-run setup and maintenance.
+- Property access is set on the person's account in People, by someone
+  with people.accounts.manage. You can only give properties you cover
+  yourself, only someone who covers every property can give All
+  properties, and nobody changes their own. An account covering a
+  property you do not cover is not yours to change.
+- Lists show a property filter and a company column to anyone who
+  covers more than one property. A property typed into a page or report
+  address that the user does not cover is ignored.
 
 Roles & Permissions (decided 21 December 2026): Settings has a page that
 lists the five roles, what each is for and how many people hold it, and
@@ -161,9 +179,9 @@ a grid of every permission against every role.
   Administrator, IT Support and Read Only. Each save is in the audit
   log with what was added and removed. It applies on each person's next
   page.
-- System Administrator always has every permission, and it is the only
-  role that sees every property. Staff only raise tickets. Neither can
-  be changed, so nobody can lock themselves out.
+- System Administrator always has every permission and covers every
+  property. Staff only raise tickets. Neither can be changed, so nobody
+  can lock themselves out.
 - Updates grant each default permission once. A permission an admin
   removed stays removed after an update. A permission that is new in a
   release is still given to the roles it is meant for.
@@ -177,26 +195,28 @@ action):
   Support and IT Administrator and expects a refusal wherever the role
   lacks the permission. A new action without a check fails that test.
 - Company scope (Document 05) is checked in every action, not only on
-  the pages: anyone but a System Administrator can only change records
-  of their own property. Another property's record is answered as "not
-  found". Shared applications and licenses can be given to people at
-  your property. Moving a person or an asset away starts from your
-  property.
+  the pages: anyone who does not cover every property can only change
+  records of the properties they cover. Another property's record is
+  answered as "not found". Shared applications and licenses can be
+  given to people at your properties. Moving a person or an asset away
+  starts from a property you cover.
 - Accounts: nobody changes their own role. Only someone who holds every
   permission of a role can give it, or reset the password of, disable,
   delete or change an account that has it. So only a System
   Administrator can create, promote to, or touch a System
   Administrator.
-- Ticket properties beyond your own are set only by a System
-  Administrator.
+- Property access follows the rules above. Report filters drop a
+  property the user does not cover, so a typed address cannot widen a
+  report or its export.
 - Vendors, manufacturers and models can be added from a form by anyone
   who manages the records that use them: assets (manufacturers and
   models), and assets, contracts, licenses or budgets (vendors). By
   default that is IT Administrators. Editing and deleting them stays
   with settings.manage (decided 21 December 2026).
-- Budgets follow company scope too: anyone but a System Administrator
-  sees only their property's lines and its share of shared ones, and
-  changes only lines their property pays for alone (Document 25).
+- Budgets follow company scope too: anyone who does not cover every
+  property sees only their properties' lines and their share of lines
+  shared with others, and changes only lines paid wholly by properties
+  they cover (Document 25).
 
 ------------------------------------------------------------------------
 
@@ -416,8 +436,9 @@ Decisions:
 -   The person picks the property when raising a ticket. It goes to that
     property's queue. Any IT user with that property can acknowledge
     it, which assigns it to them.
--   IT accounts have a list of ticket properties. The Tickets page
-    filters by property and starts on all of them.
+-   IT works the tickets of the properties its account covers (§7,
+    property access). The Tickets page filters by property and starts
+    on all of them.
 -   Statuses: New, Acknowledged, In progress, On hold, Completed,
     Cancelled. Completed is closed. The requester can reopen within 7
     days, or raise a new ticket linked to the old one.

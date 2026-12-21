@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -54,7 +55,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
     },
   });
   if (!request) notFound();
-  if (request.companyId !== user.companyId && user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") {
+  if (!user.companyIds.includes(request.companyId) && !isGlobal(user)) {
     notFound();
   }
 

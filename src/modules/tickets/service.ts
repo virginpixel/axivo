@@ -19,6 +19,7 @@ import {
   type TicketPriorityValue,
 } from "@/modules/tickets/labels";
 import type { LoggedTicketInput, TicketInput } from "@/modules/tickets/validators";
+import { accessForUser, coversAll } from "@/shared/auth/access";
 import { telegramTicketEvent, type TicketTelegramEvent } from "@/modules/telegram/notify";
 
 /**
@@ -30,29 +31,18 @@ const MODULE = "tickets";
 
 type TicketUser = Pick<AuthenticatedUser, "userId" | "personId" | "displayName" | "companyId" | "systemRoleKey" | "permissions">;
 
-export function isSystemAdmin(user: Pick<AuthenticatedUser, "systemRoleKey">): boolean {
-  return user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
-}
-
 // ---------------------------------------------------------------------------
 // Property access
 // ---------------------------------------------------------------------------
 
 /**
- * The properties whose tickets this account can see. System Administrators see
- * every property. Anyone else sees their ticket properties, or their own
- * company when none are set. A scope on data, not a permission (Doc 00 §7).
+ * The properties whose tickets this account can see: its property access
+ * (Doc 00 §7), the same as for every other record. System Administrators and
+ * accounts given All properties see every property.
  */
 export async function ticketCompanyIds(user: Pick<TicketUser, "userId" | "companyId" | "systemRoleKey">): Promise<string[]> {
-  if (isSystemAdmin(user)) {
-    const companies = await db.company.findMany({ where: { deletedAt: null }, select: { id: true } });
-    return companies.map((company) => company.id);
-  }
-  const rows = await db.systemUserTicketCompany.findMany({
-    where: { systemUserId: user.userId },
-    select: { companyId: true },
-  });
-  return rows.length > 0 ? rows.map((row) => row.companyId) : [user.companyId];
+  const access = await accessForUser(user.userId);
+  return access.companyIds.length > 0 ? access.companyIds : [user.companyId];
 }
 
 async function canSee(user: TicketUser, companyId: string): Promise<boolean> {
@@ -74,39 +64,9 @@ export async function eligibleWorkers(companyId: string, client: DbClient = db) 
       person: { isActive: true, deletedAt: null },
       systemRole: { isActive: true, permissions: { some: { permission: "tickets.work" } } },
     },
-    include: { person: true, systemRole: true, ticketCompanies: { select: { companyId: true } } },
+    include: { person: true, systemRole: true, companyAccess: { select: { companyId: true } } },
   });
-  return users.filter((user) => {
-    if (user.systemRole.key === "SYSTEM_ADMINISTRATOR") return true;
-    const scope = user.ticketCompanies.length > 0 ? user.ticketCompanies.map((row) => row.companyId) : [user.person.companyId];
-    return scope.includes(companyId);
-  });
-}
-
-export async function setTicketCompanies(context: AuditContext, systemUserId: string, companyIds: string[]) {
-  const user = await db.systemUser.findFirst({ where: { id: systemUserId, deletedAt: null }, include: { person: true } });
-  if (!user) throw new NotFoundError("Account not found.");
-  const unique = Array.from(new Set(companyIds));
-  if (unique.length === 0) throw new ValidationError("Pick at least one property.");
-  const companies = await db.company.findMany({ where: { id: { in: unique }, deletedAt: null }, select: { id: true, name: true } });
-  if (companies.length !== unique.length) throw new ValidationError("One of those properties no longer exists.");
-
-  await db.$transaction(async (tx) => {
-    await tx.systemUserTicketCompany.deleteMany({ where: { systemUserId } });
-    await tx.systemUserTicketCompany.createMany({ data: unique.map((companyId) => ({ systemUserId, companyId })) });
-    await recordAudit(
-      { ...context, companyId: user.person.companyId },
-      {
-        module: MODULE,
-        eventType: "ticket_properties.changed",
-        action: `Set ticket properties for "${user.username}": ${companies.map((company) => company.name).join(", ")}`,
-        targetType: "system_user",
-        targetId: user.id,
-        targetLabel: user.username,
-      },
-      tx,
-    );
-  });
+  return users.filter((user) => coversAll(user) || user.person.companyId === companyId || user.companyAccess.some((row) => row.companyId === companyId));
 }
 
 // ---------------------------------------------------------------------------
@@ -375,7 +335,7 @@ export async function createTicket(user: TicketUser, context: AuditContext, inpu
   const logged = options.logged;
   if (logged) {
     if (!(await canWork(user, input.companyId))) {
-      throw new AuthorizationError("You can only log tickets for your ticket properties.");
+      throw new AuthorizationError("You can only log tickets for properties you cover.");
     }
   } else if (!user.permissions.has("tickets.submit")) {
     throw new AuthorizationError();
@@ -522,7 +482,7 @@ export async function changeStatus(
   const rule = ACTION_RULES[action];
   const ticket = await db.ticket.findUnique({ where: { id: ticketId } });
   if (!ticket) throw new NotFoundError("Ticket not found.");
-  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in your ticket properties.");
+  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in the properties you cover.");
   if (!rule.from.includes(ticket.status)) {
     throw new BusinessRuleError(
       ticket.status === "NEW" || action !== "acknowledge"
@@ -615,7 +575,7 @@ export async function changeStatus(
 export async function assignTicket(user: TicketUser, context: AuditContext, ticketId: string, toUserId: string, options: ChangeSource = {}) {
   const ticket = await db.ticket.findUnique({ where: { id: ticketId } });
   if (!ticket) throw new NotFoundError("Ticket not found.");
-  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in your ticket properties.");
+  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in the properties you cover.");
   if (!OPEN_STATUSES.includes(ticket.status)) throw new BusinessRuleError("Only open tickets can be assigned.");
   if (ticket.assigneeUserId === toUserId) return ticket;
   const workers = await eligibleWorkers(ticket.companyId);
@@ -671,7 +631,7 @@ export async function assignTicket(user: TicketUser, context: AuditContext, tick
 export async function setPriority(user: TicketUser, context: AuditContext, ticketId: string, priority: TicketPriorityValue) {
   const ticket = await db.ticket.findUnique({ where: { id: ticketId } });
   if (!ticket) throw new NotFoundError("Ticket not found.");
-  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in your ticket properties.");
+  if (!(await canWork(user, ticket.companyId))) throw new AuthorizationError("This ticket is not in the properties you cover.");
   if (ticket.priority === priority) return;
   await db.$transaction(async (tx) => {
     await tx.ticket.update({ where: { id: ticket.id }, data: { priority } });

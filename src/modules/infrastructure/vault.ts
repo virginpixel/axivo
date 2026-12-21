@@ -18,7 +18,7 @@ const MODULE = "infrastructure";
 
 /** Sets a user may see: their company's plus the shared ones. */
 export function visibleSetsFilter(scope: Scope) {
-  return scope.isGlobalAdmin ? {} : { OR: [{ companyId: scope.companyId }, { companyId: null }] };
+  return scope.isGlobalAdmin ? {} : { OR: [{ companyId: { in: scope.companyIds } }, { companyId: null }] };
 }
 
 async function loadSet(scope: Scope, id: string) {
@@ -258,7 +258,7 @@ export async function unlinkCredential(scope: Scope, linkId: string) {
 export async function linkCredentialToDevices(scope: Scope, credentialSetId: string, deviceIds: string[], purpose: string | null) {
   const set = await loadSet(scope, credentialSetId);
   const devices = await db.infraDevice.findMany({
-    where: { id: { in: deviceIds }, deletedAt: null, ...(scope.isGlobalAdmin ? {} : { companyId: scope.companyId }) },
+    where: { id: { in: deviceIds }, deletedAt: null, ...(scope.isGlobalAdmin ? {} : { companyId: { in: scope.companyIds } }) },
     select: { id: true, name: true, companyId: true },
   });
   if (devices.length !== new Set(deviceIds).size) throw new NotFoundError("One of the devices was not found.");

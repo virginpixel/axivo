@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
@@ -32,7 +33,8 @@ export default async function ConfigVersionPage({
   const scope = {
     audit: context.audit,
     companyId: context.user.companyId,
-    isGlobalAdmin: context.user.systemRoleKey === "SYSTEM_ADMINISTRATOR",
+    companyIds: context.user.companyIds,
+    isGlobalAdmin: isGlobal(context.user),
   };
 
   let result: Awaited<ReturnType<typeof readBackup>>;

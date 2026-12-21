@@ -1,3 +1,4 @@
+import { isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
 import { storage } from "@/shared/storage/storage";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
@@ -73,7 +74,7 @@ export async function buildRequestEvidencePdf(
     },
   });
   if (!request) return null;
-  if (request.companyId !== user.companyId && user.systemRoleKey !== "SYSTEM_ADMINISTRATOR") return null;
+  if (!user.companyIds.includes(request.companyId) && !isGlobal(user)) return null;
 
   const formName = request.form?.name ?? request.items[0]?.formNameSnapshot ?? "Request";
 
