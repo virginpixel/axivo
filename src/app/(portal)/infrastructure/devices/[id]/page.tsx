@@ -258,48 +258,44 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                 />
               ) : null}
           >
-              {logins.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No logins linked to this device.</p>
-              ) : (
-                <SortableTable
-                  initialSort={{ key: "set", dir: "asc" }}
-                  columns={[
-                    { key: "set", label: "Credential set" },
-                    { key: "username", label: "Username" },
-                    { key: "purpose", label: "Used for" },
-                    { key: "password", label: "Password", sortable: false },
-                    ...(canManageLogins ? [{ key: "unlink", label: "Unlink", sortable: false, align: "right" as const }] : []),
-                  ]}
-                  rows={logins.map((link) => ({
-                    key: link.id,
-                    cells: {
-                      set: {
-                        sortValue: link.credentialSet.name,
-                        node: (
-                          <>
-                            <Link href={`/infrastructure/credentials/${link.credentialSet.id}`} className="font-medium hover:underline">
-                              {link.credentialSet.name}
-                            </Link>
-                            {link.credentialSet.companyId === null ? <p className="text-xs text-muted-foreground">Shared</p> : null}
-                          </>
-                        ),
-                      },
-                      username: { sortValue: link.credentialSet.username, node: link.credentialSet.username ?? "None", className: "font-mono text-xs" },
-                      purpose: { sortValue: link.purpose, node: link.purpose ?? "Not specified" },
-                      password: {
-                        node: !link.credentialSet.passwordChangedAt ? (
-                          <NoPasswordNote />
-                        ) : canReveal ? (
-                          <RevealPassword id={link.credentialSet.id} compact />
-                        ) : (
-                          <span className="text-xs text-muted-foreground">Stored</span>
-                        ),
-                      },
-                      unlink: { node: canManageLogins ? <UnlinkCredentialButton linkId={link.id} label={link.credentialSet.name} /> : null },
+              <SortableTable emptyMessage={"No logins linked to this device."}
+                initialSort={{ key: "set", dir: "asc" }}
+                columns={[
+                  { key: "set", label: "Credential set" },
+                  { key: "username", label: "Username" },
+                  { key: "purpose", label: "Used for" },
+                  { key: "password", label: "Password", sortable: false },
+                  ...(canManageLogins ? [{ key: "unlink", label: "Unlink", sortable: false, align: "right" as const }] : []),
+                ]}
+                rows={logins.map((link) => ({
+                  key: link.id,
+                  cells: {
+                    set: {
+                      sortValue: link.credentialSet.name,
+                      node: (
+                        <>
+                          <Link href={`/infrastructure/credentials/${link.credentialSet.id}`} className="font-medium hover:underline">
+                            {link.credentialSet.name}
+                          </Link>
+                          {link.credentialSet.companyId === null ? <p className="text-xs text-muted-foreground">Shared</p> : null}
+                        </>
+                      ),
                     },
-                  }))}
-                />
-              )}
+                    username: { sortValue: link.credentialSet.username, node: link.credentialSet.username ?? "None", className: "font-mono text-xs" },
+                    purpose: { sortValue: link.purpose, node: link.purpose ?? "Not specified" },
+                    password: {
+                      node: !link.credentialSet.passwordChangedAt ? (
+                        <NoPasswordNote />
+                      ) : canReveal ? (
+                        <RevealPassword id={link.credentialSet.id} compact />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Stored</span>
+                      ),
+                    },
+                    unlink: { node: canManageLogins ? <UnlinkCredentialButton linkId={link.id} label={link.credentialSet.name} /> : null },
+                  },
+                }))}
+              />
           </Section>
 
           <Section
@@ -318,58 +314,54 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
               </div>
             }
           >
-              {connections.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No cables recorded. Add them here, or import a neighbour table.</p>
-              ) : (
-                <SortableTable
-                  initialSort={{ key: "port", dir: "asc" }}
-                  columns={[
-                    { key: "port", label: "Port" },
-                    { key: "other", label: "Connects to" },
-                    { key: "otherPort", label: "Its port" },
-                    { key: "recorded", label: "Recorded" },
-                    ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
-                  ]}
-                  rows={connections.map(({ link, port, other, otherPort, loop }) => {
-                    const ownCompanyOnly = isGlobalAdmin || (link.deviceA.companyId === user.companyId && link.deviceB.companyId === user.companyId);
-                    const recorded = link.source === "DISCOVERY" ? `Discovered${link.lastSeenAt ? `, seen ${formatDate(link.lastSeenAt)}` : ""}` : "Added by hand";
-                    return {
-                      key: link.id,
-                      cells: {
-                        port: { sortValue: port, node: port ?? "?", className: loop ? "font-mono text-xs text-danger" : "font-mono text-xs" },
-                        other: {
-                          sortValue: loop ? "" : other.name,
-                          node: loop ? (
-                            <span className="text-xs font-medium text-danger">Loop back to this device</span>
-                          ) : isGlobalAdmin || other.companyId === user.companyId ? (
-                            <Link href={`/infrastructure/devices/${other.id}`} className="font-medium hover:underline">{other.name}</Link>
-                          ) : (
-                            <span className="text-muted-foreground">{other.name}</span>
-                          ),
-                        },
-                        otherPort: { sortValue: otherPort, node: otherPort ?? "?", className: "font-mono text-xs" },
-                        recorded: { sortValue: recorded, node: recorded, className: "text-xs text-muted-foreground" },
-                        actions: {
-                          node: canManage && ownCompanyOnly ? (
-                            <div className="flex justify-end">
-                              <LinkDialog
-                                devices={linkOptions}
-                                fixedDeviceId={device.id}
-                                trigger="icon"
-                                link={{ id: link.id, deviceAId: link.deviceAId, portA: link.portA, deviceBId: link.deviceBId, portB: link.portB, notes: link.notes }}
-                              />
-                              <RemoveLinkButton
-                                linkId={link.id}
-                                label={`${device.name} ${port ?? ""} to ${other.name} ${otherPort ?? ""}`.replace(/\s+/g, " ").trim()}
-                              />
-                            </div>
-                          ) : null,
-                        },
+              <SortableTable emptyMessage={"No cables recorded. Add them here, or import a neighbour table."}
+                initialSort={{ key: "port", dir: "asc" }}
+                columns={[
+                  { key: "port", label: "Port" },
+                  { key: "other", label: "Connects to" },
+                  { key: "otherPort", label: "Its port" },
+                  { key: "recorded", label: "Recorded" },
+                  ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+                ]}
+                rows={connections.map(({ link, port, other, otherPort, loop }) => {
+                  const ownCompanyOnly = isGlobalAdmin || (link.deviceA.companyId === user.companyId && link.deviceB.companyId === user.companyId);
+                  const recorded = link.source === "DISCOVERY" ? `Discovered${link.lastSeenAt ? `, seen ${formatDate(link.lastSeenAt)}` : ""}` : "Added by hand";
+                  return {
+                    key: link.id,
+                    cells: {
+                      port: { sortValue: port, node: port ?? "?", className: loop ? "font-mono text-xs text-danger" : "font-mono text-xs" },
+                      other: {
+                        sortValue: loop ? "" : other.name,
+                        node: loop ? (
+                          <span className="text-xs font-medium text-danger">Loop back to this device</span>
+                        ) : isGlobalAdmin || other.companyId === user.companyId ? (
+                          <Link href={`/infrastructure/devices/${other.id}`} className="font-medium hover:underline">{other.name}</Link>
+                        ) : (
+                          <span className="text-muted-foreground">{other.name}</span>
+                        ),
                       },
-                    };
-                  })}
-                />
-              )}
+                      otherPort: { sortValue: otherPort, node: otherPort ?? "?", className: "font-mono text-xs" },
+                      recorded: { sortValue: recorded, node: recorded, className: "text-xs text-muted-foreground" },
+                      actions: {
+                        node: canManage && ownCompanyOnly ? (
+                          <div className="flex justify-end">
+                            <LinkDialog
+                              devices={linkOptions}
+                              fixedDeviceId={device.id}
+                              trigger="icon"
+                              link={{ id: link.id, deviceAId: link.deviceAId, portA: link.portA, deviceBId: link.deviceBId, portB: link.portB, notes: link.notes }}
+                            />
+                            <RemoveLinkButton
+                              linkId={link.id}
+                              label={`${device.name} ${port ?? ""} to ${other.name} ${otherPort ?? ""}`.replace(/\s+/g, " ").trim()}
+                            />
+                          </div>
+                        ) : null,
+                      },
+                    },
+                  };
+                })}
+              />
           </Section>
 
           {!isServer ? (
@@ -383,72 +375,67 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                 ) : null}
             >
                 <BackupStatusLine status={device.configStatus} error={device.configError} checkedAt={device.configCheckedAt} included={device.configBackup} />
-                {device.configs.length === 0 ? (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    No configuration saved yet. Link an SSH login to this device, then back it up.
-                  </p>
-                ) : (
-                  <>
-                    <div className="mt-3" />
-                    <SortableTable
-                      initialSort={{ key: "saved", dir: "desc" }}
-                      columns={[
-                        { key: "saved", label: "Saved" },
-                        { key: "firmware", label: "Firmware" },
-                        { key: "lines", label: "Lines" },
-                        { key: "change", label: "Change" },
-                        ...(canViewConfigs ? [{ key: "open", label: "Open", sortable: false, align: "right" as const }] : []),
-                      ]}
-                      rows={device.configs.map((config, index) => {
-                        const first = index === device.configs.length - 1 && device._count.configs === device.configs.length;
-                        const base = `/infrastructure/devices/${device.id}/config/${config.id}`;
-                        return {
-                          key: config.id,
-                          cells: {
-                            saved: {
-                              sortValue: config.takenAt.getTime(),
-                              className: "text-xs",
-                              node: (
-                                <>
-                                  {formatDateTime(config.takenAt)}
-                                  {index === 0 ? <span className="ml-2 text-muted-foreground">latest</span> : null}
-                                </>
-                              ),
-                            },
-                            firmware: { sortValue: config.firmware, node: config.firmware ?? "?", className: "font-mono text-xs" },
-                            lines: { sortValue: config.lineCount, node: config.lineCount, className: "text-xs tabular-nums" },
-                            change: {
-                              sortValue: first ? null : config.linesAdded + config.linesRemoved,
-                              className: "text-xs",
-                              node: first ? (
-                                <span className="text-muted-foreground">First copy</span>
-                              ) : (
-                                <span className="font-mono">
-                                  <span className="text-success">+{config.linesAdded}</span>{" "}
-                                  <span className="text-danger">-{config.linesRemoved}</span>
-                                </span>
-                              ),
-                            },
-                            open: {
-                              className: "text-xs",
-                              node: canViewConfigs ? (
-                                <>
-                                  <Link href={base} className="font-medium hover:underline">View</Link>
-                                  {!first ? <Link href={`${base}?compare=1`} className="ml-3 font-medium hover:underline">Changes</Link> : null}
-                                </>
-                              ) : null,
-                            },
+                <>
+                  <div className="mt-3" />
+                  <SortableTable
+                    emptyMessage={device.configs.length === 0 ? "No configuration saved yet. Link an SSH login to this device, then back it up." : undefined}
+                    initialSort={{ key: "saved", dir: "desc" }}
+                    columns={[
+                      { key: "saved", label: "Saved" },
+                      { key: "firmware", label: "Firmware" },
+                      { key: "lines", label: "Lines" },
+                      { key: "change", label: "Change" },
+                      ...(canViewConfigs ? [{ key: "open", label: "Open", sortable: false, align: "right" as const }] : []),
+                    ]}
+                    rows={device.configs.map((config, index) => {
+                      const first = index === device.configs.length - 1 && device._count.configs === device.configs.length;
+                      const base = `/infrastructure/devices/${device.id}/config/${config.id}`;
+                      return {
+                        key: config.id,
+                        cells: {
+                          saved: {
+                            sortValue: config.takenAt.getTime(),
+                            className: "text-xs",
+                            node: (
+                              <>
+                                {formatDateTime(config.takenAt)}
+                                {index === 0 ? <span className="ml-2 text-muted-foreground">latest</span> : null}
+                              </>
+                            ),
                           },
-                        };
-                      })}
-                    />
-                    <p className="mt-2 text-xs text-muted-foreground">
-                      A new copy is kept only when the configuration changes.
-                      {device._count.configs > device.configs.length ? ` Showing the latest ${device.configs.length} of ${device._count.configs}.` : ""}
-                      {!canViewConfigs ? " Opening a saved configuration needs the right to view configurations." : ""}
-                    </p>
-                  </>
-                )}
+                          firmware: { sortValue: config.firmware, node: config.firmware ?? "?", className: "font-mono text-xs" },
+                          lines: { sortValue: config.lineCount, node: config.lineCount, className: "text-xs tabular-nums" },
+                          change: {
+                            sortValue: first ? null : config.linesAdded + config.linesRemoved,
+                            className: "text-xs",
+                            node: first ? (
+                              <span className="text-muted-foreground">First copy</span>
+                            ) : (
+                              <span className="font-mono">
+                                <span className="text-success">+{config.linesAdded}</span>{" "}
+                                <span className="text-danger">-{config.linesRemoved}</span>
+                              </span>
+                            ),
+                          },
+                          open: {
+                            className: "text-xs",
+                            node: canViewConfigs ? (
+                              <>
+                                <Link href={base} className="font-medium hover:underline">View</Link>
+                                {!first ? <Link href={`${base}?compare=1`} className="ml-3 font-medium hover:underline">Changes</Link> : null}
+                              </>
+                            ) : null,
+                          },
+                        },
+                      };
+                    })}
+                  />
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    A new copy is kept only when the configuration changes.
+                    {device._count.configs > device.configs.length ? ` Showing the latest ${device.configs.length} of ${device._count.configs}.` : ""}
+                    {!canViewConfigs ? " Opening a saved configuration needs the right to view configurations." : ""}
+                  </p>
+                </>
             </Section>
           ) : null}
 
@@ -457,63 +444,57 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
               title="Services"
               actions={canManage ? <ServiceDialog deviceId={device.id} /> : null}
             >
-                {device.services.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    No services recorded. Add what this server offers, such as each Docker stack and its ports.
-                  </p>
-                ) : (
-                  <SortableTable
-                    pageSize={25}
-                    noun="service"
-                    initialSort={{ key: "name", dir: "asc" }}
-                    columns={[
-                      { key: "name", label: "Name" },
-                      { key: "ports", label: "Ports" },
-                      { key: "url", label: "Address" },
-                      ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
-                    ]}
-                    rows={device.services.map((service) => ({
-                      key: service.id,
-                      cells: {
-                        name: {
-                          sortValue: service.name,
-                          node: (
-                            <>
-                              <span className="font-medium">{service.name}</span>
-                              {service.notes ? <p className="max-w-80 whitespace-pre-wrap text-xs text-muted-foreground">{service.notes}</p> : null}
-                            </>
-                          ),
-                        },
-                        // The first port decides the order, so 80 comes before 8080.
-                        ports: {
-                          sortValue: service.ports ? Number(service.ports.split(/[-,/ ]/)[0]) : null,
-                          node: service.ports ?? "None",
-                          className: "font-mono text-xs",
-                        },
-                        url: {
-                          sortValue: service.url,
-                          className: "text-xs",
-                          node: service.url ? (
-                            <a href={service.url} target="_blank" rel="noopener noreferrer" className="break-all font-medium hover:underline">
-                              {service.url}
-                            </a>
-                          ) : "None",
-                        },
-                        actions: {
-                          node: canManage ? (
-                            <div className="flex justify-end">
-                              <ServiceDialog
-                                deviceId={device.id}
-                                service={{ id: service.id, name: service.name, ports: service.ports, url: service.url, notes: service.notes }}
-                              />
-                              <RemoveServiceButton serviceId={service.id} name={service.name} />
-                            </div>
-                          ) : null,
-                        },
+                <SortableTable emptyMessage={"No services recorded. Add what this server offers, such as each Docker stack and its ports."}
+                  pageSize={25}
+                  noun="service"
+                  initialSort={{ key: "name", dir: "asc" }}
+                  columns={[
+                    { key: "name", label: "Name" },
+                    { key: "ports", label: "Ports" },
+                    { key: "url", label: "Address" },
+                    ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+                  ]}
+                  rows={device.services.map((service) => ({
+                    key: service.id,
+                    cells: {
+                      name: {
+                        sortValue: service.name,
+                        node: (
+                          <>
+                            <span className="font-medium">{service.name}</span>
+                            {service.notes ? <p className="max-w-80 whitespace-pre-wrap text-xs text-muted-foreground">{service.notes}</p> : null}
+                          </>
+                        ),
                       },
-                    }))}
-                  />
-                )}
+                      // The first port decides the order, so 80 comes before 8080.
+                      ports: {
+                        sortValue: service.ports ? Number(service.ports.split(/[-,/ ]/)[0]) : null,
+                        node: service.ports ?? "None",
+                        className: "font-mono text-xs",
+                      },
+                      url: {
+                        sortValue: service.url,
+                        className: "text-xs",
+                        node: service.url ? (
+                          <a href={service.url} target="_blank" rel="noopener noreferrer" className="break-all font-medium hover:underline">
+                            {service.url}
+                          </a>
+                        ) : "None",
+                      },
+                      actions: {
+                        node: canManage ? (
+                          <div className="flex justify-end">
+                            <ServiceDialog
+                              deviceId={device.id}
+                              service={{ id: service.id, name: service.name, ports: service.ports, url: service.url, notes: service.notes }}
+                            />
+                            <RemoveServiceButton serviceId={service.id} name={service.name} />
+                          </div>
+                        ) : null,
+                      },
+                    },
+                  }))}
+                />
             </Section>
           ) : null}
 

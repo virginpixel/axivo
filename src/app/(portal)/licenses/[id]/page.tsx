@@ -167,121 +167,111 @@ export default async function LicenseDetailPage({
       <div className="space-y-8">
         <Section title="Current assignments">
           <UtilizationBar used={availability.assigned} total={availability.purchased} className="mb-4 w-full" />
-            {license.assignments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No one holds a seat on this license.</p>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Employee</TH><TH>Assigned</TH><TH>Status</TH>
-                    {canAssign ? <TH /> : null}
+            <Table empty={license.assignments.length === 0 ? "No one holds a seat on this license." : null}>
+              <THead>
+                <TR>
+                  <TH>Employee</TH><TH>Assigned</TH><TH>Status</TH>
+                  {canAssign ? <TH /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {license.assignments.map((assignment) => (
+                  <TR key={assignment.id}>
+                    <TD className="font-medium">{fullName(assignment.person)}</TD>
+                    <TD>{formatDate(assignment.assignedAt)}</TD>
+                    <TD><StatusBadge status={assignment.status} /></TD>
+                    {canAssign ? (
+                      <TD className="text-right">
+                        <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
+                      </TD>
+                    ) : null}
                   </TR>
+                ))}
+              </TBody>
+            </Table>
+        </Section>
+
+        <Section title="Assignment history">
+            <>
+              <Table empty={historyTotal === 0 ? "No seats have been released yet." : null}>
+                <THead>
+                  <TR><TH>Employee</TH><TH>Assigned</TH><TH>Removed</TH><TH>Status</TH></TR>
                 </THead>
                 <TBody>
-                  {license.assignments.map((assignment) => (
+                  {history.map((assignment) => (
                     <TR key={assignment.id}>
                       <TD className="font-medium">{fullName(assignment.person)}</TD>
                       <TD>{formatDate(assignment.assignedAt)}</TD>
+                      <TD>{assignment.removedAt ? formatDate(assignment.removedAt) : "-"}</TD>
                       <TD><StatusBadge status={assignment.status} /></TD>
-                      {canAssign ? (
-                        <TD className="text-right">
-                          <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
-                        </TD>
-                      ) : null}
                     </TR>
                   ))}
                 </TBody>
               </Table>
-            )}
-        </Section>
-
-        <Section title="Assignment history">
-            {historyTotal === 0 ? (
-              <p className="text-sm text-muted-foreground">No seats have been released yet.</p>
-            ) : (
-              <>
-                <Table>
-                  <THead>
-                    <TR><TH>Employee</TH><TH>Assigned</TH><TH>Removed</TH><TH>Status</TH></TR>
-                  </THead>
-                  <TBody>
-                    {history.map((assignment) => (
-                      <TR key={assignment.id}>
-                        <TD className="font-medium">{fullName(assignment.person)}</TD>
-                        <TD>{formatDate(assignment.assignedAt)}</TD>
-                        <TD>{assignment.removedAt ? formatDate(assignment.removedAt) : "-"}</TD>
-                        <TD><StatusBadge status={assignment.status} /></TD>
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
+              {historyTotal > 0 ? (
                 <Pagination
                   page={historyPage}
                   pageCount={Math.max(1, Math.ceil(historyTotal / historyPageSize))}
                   total={historyTotal}
                   buildHref={(next) => `/licenses/${license.id}?hpage=${next}`}
                 />
-              </>
-            )}
+              ) : null}
+            </>
         </Section>
 
         <Section title="Purchases & renewals">
-            {license.purchases.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No purchases recorded.</p>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Type</TH><TH>Qty</TH><TH>Purchased</TH><TH>Start</TH><TH>Expiry</TH>
-                    <TH>Price</TH><TH>Supplier</TH>{canManage ? <TH /> : null}
-                  </TR>
-                </THead>
-                <TBody>
-                  {license.purchases.map((purchase) => (
-                    <TR key={purchase.id}>
-                      <TD>{enumLabel(purchase.purchaseType)}</TD>
-                      <TD>{purchase.quantity}</TD>
-                      <TD>{formatDate(purchase.purchaseDate)}</TD>
-                      <TD>{purchase.startDate ? formatDate(purchase.startDate) : "None"}</TD>
-                      <TD>{purchase.expiryDate ? formatDate(purchase.expiryDate) : "None"}</TD>
-                      <TD>{purchase.price ? `${Number(purchase.price).toLocaleString()} ${purchase.currency ?? ""}` : "None"}</TD>
-                      <TD>
-                        <VendorLink vendor={purchase.vendor} />
+            <Table empty={license.purchases.length === 0 ? "No purchases recorded." : null}>
+              <THead>
+                <TR>
+                  <TH>Type</TH><TH>Qty</TH><TH>Purchased</TH><TH>Start</TH><TH>Expiry</TH>
+                  <TH>Price</TH><TH>Supplier</TH>{canManage ? <TH /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {license.purchases.map((purchase) => (
+                  <TR key={purchase.id}>
+                    <TD>{enumLabel(purchase.purchaseType)}</TD>
+                    <TD>{purchase.quantity}</TD>
+                    <TD>{formatDate(purchase.purchaseDate)}</TD>
+                    <TD>{purchase.startDate ? formatDate(purchase.startDate) : "None"}</TD>
+                    <TD>{purchase.expiryDate ? formatDate(purchase.expiryDate) : "None"}</TD>
+                    <TD>{purchase.price ? `${Number(purchase.price).toLocaleString()} ${purchase.currency ?? ""}` : "None"}</TD>
+                    <TD>
+                      <VendorLink vendor={purchase.vendor} />
+                    </TD>
+                    {canManage ? (
+                      <TD className="text-right">
+                        <span className="flex items-center justify-end">
+                        <PurchaseDialog
+                          licenseId={license.id}
+                          licenseType={license.licenseType}
+                          vendors={vendorOptions}
+                          purchase={{
+                            id: purchase.id,
+                            purchaseType: purchase.purchaseType,
+                            quantity: purchase.quantity,
+                            purchaseDate: purchase.purchaseDate.toISOString().slice(0, 10),
+                            startDate: purchase.startDate?.toISOString().slice(0, 10) ?? null,
+                            expiryDate: purchase.expiryDate?.toISOString().slice(0, 10) ?? null,
+                            price: purchase.price === null ? null : Number(purchase.price),
+                            currency: purchase.currency,
+                            purchaseReference: purchase.purchaseReference,
+                            vendorId: purchase.vendorId,
+                          }}
+                        />
+                        <DeletePurchaseButton
+                          purchaseId={purchase.id}
+                          summary={`${enumLabel(purchase.purchaseType)} of ${purchase.quantity} seat(s)${
+                            purchase.expiryDate ? `, expiring ${formatDate(purchase.expiryDate)}` : ""
+                          }`}
+                        />
+                        </span>
                       </TD>
-                      {canManage ? (
-                        <TD className="text-right">
-                          <span className="flex items-center justify-end">
-                          <PurchaseDialog
-                            licenseId={license.id}
-                            licenseType={license.licenseType}
-                            vendors={vendorOptions}
-                            purchase={{
-                              id: purchase.id,
-                              purchaseType: purchase.purchaseType,
-                              quantity: purchase.quantity,
-                              purchaseDate: purchase.purchaseDate.toISOString().slice(0, 10),
-                              startDate: purchase.startDate?.toISOString().slice(0, 10) ?? null,
-                              expiryDate: purchase.expiryDate?.toISOString().slice(0, 10) ?? null,
-                              price: purchase.price === null ? null : Number(purchase.price),
-                              currency: purchase.currency,
-                              purchaseReference: purchase.purchaseReference,
-                              vendorId: purchase.vendorId,
-                            }}
-                          />
-                          <DeletePurchaseButton
-                            purchaseId={purchase.id}
-                            summary={`${enumLabel(purchase.purchaseType)} of ${purchase.quantity} seat(s)${
-                              purchase.expiryDate ? `, expiring ${formatDate(purchase.expiryDate)}` : ""
-                            }`}
-                          />
-                          </span>
-                        </TD>
-                      ) : null}
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
+                    ) : null}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
             {license.licenseKey ? (
               <p className="mt-3 rounded-md bg-muted px-3 py-2 font-mono text-xs">
                 License key: {license.licenseKey}

@@ -106,16 +106,16 @@ export default async function DashboardPage() {
       <AutoRefresh />
       <h1 className="sr-only">Dashboard</h1>
 
-      <section className="mb-6 mt-2 rounded-3xl border border-primary/15 bg-accent/50 p-6 sm:p-8">
+      <section className="mb-6 mt-2">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl">Waiting on you</h2>
           <Link href="/requests" className="text-sm font-medium text-link hover:underline">
             Open the queue
           </Link>
         </div>
-        <div className={`mt-5 grid gap-4 ${ticketQueue ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
+        <div className={`mt-4 grid gap-4 ${ticketQueue ? "sm:grid-cols-2 xl:grid-cols-4" : "sm:grid-cols-3"}`}>
           {(ticketQueue ? [ticketQueue, ...queues] : queues).map((queue) => (
-            <div key={queue.label} className="flex flex-col gap-3 rounded-2xl bg-card p-5 shadow-sm">
+            <div key={queue.label} className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
               <div className="flex items-center gap-3">
                 <span className="font-display text-4xl leading-none text-link">{queue.count}</span>
                 <span className="text-sm font-medium leading-tight">{queue.label}</span>

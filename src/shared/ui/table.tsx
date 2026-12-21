@@ -3,10 +3,19 @@ import { cn } from "@/shared/utils";
 
 /** Data table primitives per SDS Doc 03 Ch6: sticky headers, responsive overflow. */
 
-export function Table({ className, ...props }: React.HTMLAttributes<HTMLTableElement>) {
+/**
+ * A table keeps its header and frame when it has no rows: pass `empty` and the
+ * message shows inside the frame, under the header.
+ */
+export function Table({
+  className,
+  empty,
+  ...props
+}: React.HTMLAttributes<HTMLTableElement> & { empty?: React.ReactNode }) {
   return (
     <div className="relative w-full overflow-x-auto rounded-2xl border bg-card">
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
+      {empty ? <p className="px-5 py-8 text-center text-sm text-muted-foreground">{empty}</p> : null}
     </div>
   );
 }

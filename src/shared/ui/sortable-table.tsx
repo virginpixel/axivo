@@ -68,7 +68,7 @@ export function SortableTable({
   /** Back to page 1 when this changes (a new search, say). */
   resetKey?: string;
   /** Shown inside the table when there are no rows. */
-  emptyMessage?: string;
+  emptyMessage?: React.ReactNode;
   /** What the count under the table calls a row. */
   noun?: string;
   /**
@@ -105,7 +105,7 @@ export function SortableTable({
 
   return (
     <div>
-      <Table className={className}>
+      <Table className={className} empty={visible.length === 0 ? emptyMessage : undefined}>
         <THead>
           <TR>
             {columns.map((column) => {
@@ -148,24 +148,18 @@ export function SortableTable({
           </TR>
         </THead>
         <TBody>
-          {visible.length === 0 && emptyMessage ? (
-            <TR>
-              <TD colSpan={columns.length} className="py-8 text-center text-muted-foreground">{emptyMessage}</TD>
+          {visible.map((row) => (
+            <TR key={row.key} className={row.className}>
+              {columns.map((column) => {
+                const cell = row.cells[column.key];
+                return (
+                  <TD key={column.key} className={cn(column.align === "right" && "text-right", cell?.className)}>
+                    {cell?.node ?? null}
+                  </TD>
+                );
+              })}
             </TR>
-          ) : (
-            visible.map((row) => (
-              <TR key={row.key} className={row.className}>
-                {columns.map((column) => {
-                  const cell = row.cells[column.key];
-                  return (
-                    <TD key={column.key} className={cn(column.align === "right" && "text-right", cell?.className)}>
-                      {cell?.node ?? null}
-                    </TD>
-                  );
-                })}
-              </TR>
-            ))
-          )}
+          ))}
         </TBody>
       </Table>
       {pageSize && sorted.length > 0 ? (

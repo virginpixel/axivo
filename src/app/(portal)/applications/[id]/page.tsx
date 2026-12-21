@@ -428,59 +428,53 @@ export default async function ApplicationDetailPage({
                 />
               ) : null}
           >
-              {integrations.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank&apos;s SFTP server.
-                </p>
-              ) : (
-                <SortableTable
-                  pageSize={25}
-                  noun="integration"
-                  initialSort={{ key: "other", dir: "asc" }}
-                  columns={[
-                    { key: "other", label: "Connects to" },
-                    { key: "type", label: "Kind" },
-                    { key: "direction", label: "Direction" },
-                    { key: "description", label: "What goes across" },
-                    ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
-                  ]}
-                  rows={integrations.map((integration) => ({
-                    key: integration.id,
-                    cells: {
-                      other: {
-                        sortValue: integration.other.name,
-                        node: integration.other.id ? (
-                          <Link href={`/applications/${integration.other.id}`} className="font-medium hover:underline">{integration.other.name}</Link>
-                        ) : (
-                          <span className="font-medium">{integration.other.name}</span>
-                        ),
-                      },
-                      type: { sortValue: integration.typeName, node: <Badge>{integration.typeName}</Badge> },
-                      direction: { sortValue: integration.direction, node: DIRECTION_LABELS[integration.direction], className: "text-xs" },
-                      description: { sortValue: integration.description, node: integration.description ?? "", className: "max-w-96 text-xs text-muted-foreground" },
-                      actions: {
-                        node: canManage ? (
-                          <div className="flex justify-end">
-                            <IntegrationDialog
-                              application={{ id: application.id, name: application.name }}
-                              applications={integrationTargets.map((a) => ({ id: a.id, name: a.name, hint: a.isShared ? "Shared" : a.company.name }))}
-                              types={integrationTypes}
-                              integration={{
-                                id: integration.id,
-                                other: integration.other,
-                                typeId: integration.typeId,
-                                direction: integration.direction,
-                                description: integration.description,
-                              }}
-                            />
-                            <RemoveIntegrationButton applicationId={application.id} integrationId={integration.id} label={integration.other.name} />
-                          </div>
-                        ) : null,
-                      },
+              <SortableTable emptyMessage={"No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank&apos;s SFTP server."}
+                pageSize={25}
+                noun="integration"
+                initialSort={{ key: "other", dir: "asc" }}
+                columns={[
+                  { key: "other", label: "Connects to" },
+                  { key: "type", label: "Kind" },
+                  { key: "direction", label: "Direction" },
+                  { key: "description", label: "What goes across" },
+                  ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+                ]}
+                rows={integrations.map((integration) => ({
+                  key: integration.id,
+                  cells: {
+                    other: {
+                      sortValue: integration.other.name,
+                      node: integration.other.id ? (
+                        <Link href={`/applications/${integration.other.id}`} className="font-medium hover:underline">{integration.other.name}</Link>
+                      ) : (
+                        <span className="font-medium">{integration.other.name}</span>
+                      ),
                     },
-                  }))}
-                />
-              )}
+                    type: { sortValue: integration.typeName, node: <Badge>{integration.typeName}</Badge> },
+                    direction: { sortValue: integration.direction, node: DIRECTION_LABELS[integration.direction], className: "text-xs" },
+                    description: { sortValue: integration.description, node: integration.description ?? "", className: "max-w-96 text-xs text-muted-foreground" },
+                    actions: {
+                      node: canManage ? (
+                        <div className="flex justify-end">
+                          <IntegrationDialog
+                            application={{ id: application.id, name: application.name }}
+                            applications={integrationTargets.map((a) => ({ id: a.id, name: a.name, hint: a.isShared ? "Shared" : a.company.name }))}
+                            types={integrationTypes}
+                            integration={{
+                              id: integration.id,
+                              other: integration.other,
+                              typeId: integration.typeId,
+                              direction: integration.direction,
+                              description: integration.description,
+                            }}
+                          />
+                          <RemoveIntegrationButton applicationId={application.id} integrationId={integration.id} label={integration.other.name} />
+                        </div>
+                      ) : null,
+                    },
+                  },
+                }))}
+              />
           </Section>
         </div>
       ) : (

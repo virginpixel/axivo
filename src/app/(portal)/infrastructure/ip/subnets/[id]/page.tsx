@@ -190,121 +190,117 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
           {canManage && catalogs ? <AddressDialog catalogs={catalogs} companyId={subnet.companyId} /> : null}
         </CardHeader>
         <CardContent>
-          {addresses.length + registerOnly.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Nothing recorded in this subnet yet.</p>
-          ) : (
-            <SortableTable
-          syncUrl
-              pageSize={50}
-              noun="address"
-              initialSort={{ key: "address", dir: "asc" }}
-              columns={[
-                { key: "address", label: "Address" },
-                { key: "name", label: "Name" },
-                { key: "mac", label: "MAC" },
-                { key: "device", label: "Device" },
-                { key: "seen", label: "Seen on" },
-                { key: "status", label: "Status" },
-                ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
-              ]}
-              rows={[
-                ...registerOnly.map((d): SortableRow => ({
-                  key: `d-${d.id}`,
+          <SortableTable emptyMessage={"Nothing recorded in this subnet yet."}
+        syncUrl
+            pageSize={50}
+            noun="address"
+            initialSort={{ key: "address", dir: "asc" }}
+            columns={[
+              { key: "address", label: "Address" },
+              { key: "name", label: "Name" },
+              { key: "mac", label: "MAC" },
+              { key: "device", label: "Device" },
+              { key: "seen", label: "Seen on" },
+              { key: "status", label: "Status" },
+              ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
+            ]}
+            rows={[
+              ...registerOnly.map((d): SortableRow => ({
+                key: `d-${d.id}`,
+                cells: {
+                  address: { sortValue: ipToNumber(d.ipAddress!), node: d.ipAddress, className: "font-mono text-xs" },
+                  name: { node: "From the register", className: "text-xs text-muted-foreground" },
+                  mac: { node: null },
+                  device: { sortValue: d.name, node: <Link href={`/infrastructure/devices/${d.id}`} className="text-sm font-medium hover:underline">{d.name}</Link> },
+                  seen: { node: null },
+                  status: { sortValue: "Used", node: <Badge variant="success">Used</Badge> },
+                  actions: { node: null },
+                },
+              })),
+              ...addresses.map((a): SortableRow => {
+                const device = a.device && !a.device.deletedAt ? a.device : null;
+                return {
+                  key: a.id,
+                  className: stale(a) ? "opacity-55" : undefined,
                   cells: {
-                    address: { sortValue: ipToNumber(d.ipAddress!), node: d.ipAddress, className: "font-mono text-xs" },
-                    name: { node: "From the register", className: "text-xs text-muted-foreground" },
-                    mac: { node: null },
-                    device: { sortValue: d.name, node: <Link href={`/infrastructure/devices/${d.id}`} className="text-sm font-medium hover:underline">{d.name}</Link> },
-                    seen: { node: null },
-                    status: { sortValue: "Used", node: <Badge variant="success">Used</Badge> },
-                    actions: { node: null },
-                  },
-                })),
-                ...addresses.map((a): SortableRow => {
-                  const device = a.device && !a.device.deletedAt ? a.device : null;
-                  return {
-                    key: a.id,
-                    className: stale(a) ? "opacity-55" : undefined,
-                    cells: {
-                      address: {
-                        sortValue: a.addressNum,
-                        className: "font-mono text-xs",
-                        node: (
-                          <>
-                            {a.address}
-                            {a.address === subnet.gateway ? <span className="ml-1.5 text-muted-foreground">gateway</span> : null}
-                          </>
-                        ),
-                      },
-                      name: {
-                        sortValue: a.hostname,
-                        node: (
-                          <>
-                            <span className="text-sm">{a.hostname ?? ""}</span>
-                            {a.description ? <p className="text-xs text-muted-foreground">{a.description}</p> : null}
-                          </>
-                        ),
-                      },
-                      mac: {
-                        sortValue: a.macAddress,
-                        node: (
-                          <>
-                            <span className="font-mono text-xs">{a.macAddress ?? ""}</span>
-                            {a.macVendor ? <p className="text-xs text-muted-foreground">{a.macVendor}</p> : null}
-                          </>
-                        ),
-                      },
-                      device: {
-                        sortValue: device?.name,
-                        node: device ? <Link href={`/infrastructure/devices/${device.id}`} className="text-sm font-medium hover:underline">{device.name}</Link> : null,
-                      },
-                      seen: {
-                        sortValue: a.switchName ? `${a.switchName} ${a.switchPort ?? ""}` : null,
-                        className: "text-xs",
-                        node: (
-                          <>
-                            {a.switchName ? `${a.switchName}${a.switchPort ? ` ${a.switchPort}` : ""}` : ""}
-                            {a.lastSeenAt ? (
-                              <p className="text-muted-foreground">
-                                {stale(a) ? `Not seen since ${formatDate(a.lastSeenAt)}` : `Last seen ${formatDate(a.lastSeenAt)}`}
-                              </p>
-                            ) : null}
-                          </>
-                        ),
-                      },
-                      status: {
-                        sortValue: a.status === "RESERVED" ? "Reserved" : "Used",
-                        node: <Badge variant={a.status === "RESERVED" ? "info" : "success"}>{a.status === "RESERVED" ? "Reserved" : "Used"}</Badge>,
-                      },
-                      actions: {
-                        node:
-                          canManage && catalogs ? (
-                            <div className="flex justify-end">
-                              <AddressDialog
-                                catalogs={catalogs}
-                                companyId={subnet.companyId}
-                                trigger="icon"
-                                record={{
-                                  id: a.id, address: a.address, status: a.status, hostname: a.hostname,
-                                  macAddress: a.macAddress, deviceId: a.deviceId, description: a.description,
-                                }}
-                              />
-                              <DeleteButton
-                                action={deleteIpAddressAction}
-                                id={a.id}
-                                entityLabel={a.address}
-                                message={`Release ${a.address}? It shows as free again.`}
-                                successMessage="Address released."
-                              />
-                            </div>
-                          ) : null,
-                      },
+                    address: {
+                      sortValue: a.addressNum,
+                      className: "font-mono text-xs",
+                      node: (
+                        <>
+                          {a.address}
+                          {a.address === subnet.gateway ? <span className="ml-1.5 text-muted-foreground">gateway</span> : null}
+                        </>
+                      ),
                     },
-                  };
-                }),
-              ]}
-            />
-          )}
+                    name: {
+                      sortValue: a.hostname,
+                      node: (
+                        <>
+                          <span className="text-sm">{a.hostname ?? ""}</span>
+                          {a.description ? <p className="text-xs text-muted-foreground">{a.description}</p> : null}
+                        </>
+                      ),
+                    },
+                    mac: {
+                      sortValue: a.macAddress,
+                      node: (
+                        <>
+                          <span className="font-mono text-xs">{a.macAddress ?? ""}</span>
+                          {a.macVendor ? <p className="text-xs text-muted-foreground">{a.macVendor}</p> : null}
+                        </>
+                      ),
+                    },
+                    device: {
+                      sortValue: device?.name,
+                      node: device ? <Link href={`/infrastructure/devices/${device.id}`} className="text-sm font-medium hover:underline">{device.name}</Link> : null,
+                    },
+                    seen: {
+                      sortValue: a.switchName ? `${a.switchName} ${a.switchPort ?? ""}` : null,
+                      className: "text-xs",
+                      node: (
+                        <>
+                          {a.switchName ? `${a.switchName}${a.switchPort ? ` ${a.switchPort}` : ""}` : ""}
+                          {a.lastSeenAt ? (
+                            <p className="text-muted-foreground">
+                              {stale(a) ? `Not seen since ${formatDate(a.lastSeenAt)}` : `Last seen ${formatDate(a.lastSeenAt)}`}
+                            </p>
+                          ) : null}
+                        </>
+                      ),
+                    },
+                    status: {
+                      sortValue: a.status === "RESERVED" ? "Reserved" : "Used",
+                      node: <Badge variant={a.status === "RESERVED" ? "info" : "success"}>{a.status === "RESERVED" ? "Reserved" : "Used"}</Badge>,
+                    },
+                    actions: {
+                      node:
+                        canManage && catalogs ? (
+                          <div className="flex justify-end">
+                            <AddressDialog
+                              catalogs={catalogs}
+                              companyId={subnet.companyId}
+                              trigger="icon"
+                              record={{
+                                id: a.id, address: a.address, status: a.status, hostname: a.hostname,
+                                macAddress: a.macAddress, deviceId: a.deviceId, description: a.description,
+                              }}
+                            />
+                            <DeleteButton
+                              action={deleteIpAddressAction}
+                              id={a.id}
+                              entityLabel={a.address}
+                              message={`Release ${a.address}? It shows as free again.`}
+                              successMessage="Address released."
+                            />
+                          </div>
+                        ) : null,
+                    },
+                  },
+                };
+              }),
+            ]}
+          />
         </CardContent>
       </Card>
     </div>

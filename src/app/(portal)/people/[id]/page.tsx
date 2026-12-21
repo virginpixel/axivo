@@ -351,8 +351,9 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
   const account = person.systemUser;
   const isStaffAccount = account?.systemRole.key === "STAFF";
   // IT accounts that see tickets get a list of ticket properties (Doc 26).
-  const showsTicketProperties =
-    !!account && !isStaffAccount && account.systemRole.key !== "SYSTEM_ADMINISTRATOR" && account.systemRole.permissions.length > 0;
+  // A System Administrator sees every property, so there is nothing to pick.
+  const seesAllTicketProperties = account?.systemRole.key === "SYSTEM_ADMINISTRATOR";
+  const showsTicketProperties = !!account && !isStaffAccount && account.systemRole.permissions.length > 0;
   const ticketProperties =
     account && account.ticketCompanies.length > 0
       ? account.ticketCompanies.map((row) => row.company)
@@ -486,16 +487,20 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     <ProfileRow
                       label="Ticket properties"
                       value={
-                        <span className="flex flex-wrap items-center gap-x-2">
-                          {ticketProperties.map((company) => company.name).join(", ")}
-                          {user.permissions.has("tickets.manage") ? (
-                            <TicketPropertiesDialog
-                              systemUserId={person.systemUser.id}
-                              companies={allCompanies}
-                              selected={ticketProperties.map((company) => company.id)}
-                            />
-                          ) : null}
-                        </span>
+                        seesAllTicketProperties ? (
+                          "All properties"
+                        ) : (
+                          <span className="flex flex-wrap items-center gap-x-2">
+                            {ticketProperties.map((company) => company.name).join(", ")}
+                            {user.permissions.has("tickets.manage") ? (
+                              <TicketPropertiesDialog
+                                systemUserId={person.systemUser.id}
+                                companies={allCompanies}
+                                selected={ticketProperties.map((company) => company.id)}
+                              />
+                            ) : null}
+                          </span>
+                        )
                       }
                     />
                   ) : null}
@@ -534,73 +539,69 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               <AddApplicationAccessDialog personId={person.id} applications={assignableApplications} />
             ) : null}
         >
-            {person.applicationAssignments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No application assignments.</p>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Application</TH><TH>Role</TH><TH>Holds</TH><TH>Username</TH><TH>Assigned by</TH><TH>Status</TH>
-                    {canManageAppAssignments ? <TH /> : null}
-                  </TR>
-                </THead>
-                <TBody>
-                  {person.applicationAssignments.map((assignment) => {
-                    const held = (assignment.fieldData as Record<string, unknown> | null) ?? {};
-                    const appFields = requestFieldsByApplication.get(assignment.applicationId) ?? [];
-                    const labels = new Map(appFields.map((field) => [field.fieldKey, field.label]));
-                    // What this person actually holds on the application: which
-                    // outlets, which cost centres, and so on.
-                    const heldEntries = Object.entries(held)
-                      .filter(([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0))
-                      .map(([key, value]) => ({
-                        label: labels.get(key) ?? key.replace(/_/g, " "),
-                        value: Array.isArray(value) ? value.join(", ") : String(value),
-                      }));
-                    const active = assignment.status !== "REMOVED";
-                    return (
-                      <TR key={assignment.id}>
-                        <TD className="font-medium">
-                          <Link href={`/applications/${assignment.applicationId}`} className="text-foreground hover:underline">
-                            {assignment.application.name}
-                          </Link>
+            <Table empty={person.applicationAssignments.length === 0 ? "No application assignments." : null}>
+              <THead>
+                <TR>
+                  <TH>Application</TH><TH>Role</TH><TH>Holds</TH><TH>Username</TH><TH>Assigned by</TH><TH>Status</TH>
+                  {canManageAppAssignments ? <TH /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {person.applicationAssignments.map((assignment) => {
+                  const held = (assignment.fieldData as Record<string, unknown> | null) ?? {};
+                  const appFields = requestFieldsByApplication.get(assignment.applicationId) ?? [];
+                  const labels = new Map(appFields.map((field) => [field.fieldKey, field.label]));
+                  // What this person actually holds on the application: which
+                  // outlets, which cost centres, and so on.
+                  const heldEntries = Object.entries(held)
+                    .filter(([, value]) => value !== null && value !== "" && !(Array.isArray(value) && value.length === 0))
+                    .map(([key, value]) => ({
+                      label: labels.get(key) ?? key.replace(/_/g, " "),
+                      value: Array.isArray(value) ? value.join(", ") : String(value),
+                    }));
+                  const active = assignment.status !== "REMOVED";
+                  return (
+                    <TR key={assignment.id}>
+                      <TD className="font-medium">
+                        <Link href={`/applications/${assignment.applicationId}`} className="text-foreground hover:underline">
+                          {assignment.application.name}
+                        </Link>
+                      </TD>
+                      <TD>{assignment.applicationRole?.name ?? "None"}</TD>
+                      <TD className="max-w-64">
+                        <HeldValues entries={heldEntries} />
+                      </TD>
+                      <TD className="font-register">{assignment.username ?? "None"}</TD>
+                      <TD>{assignment.assignedByLabel ?? "-"}</TD>
+                      <TD><StatusBadge status={assignment.status} /></TD>
+                      {canManageAppAssignments ? (
+                        <TD>
+                          <div className="flex items-center justify-end gap-1">
+                            {active ? (
+                              <ChangeAccessDialog
+                                assignmentId={assignment.id}
+                                applicationName={assignment.application.name}
+                                currentRoleId={assignment.applicationRoleId}
+                                currentRoleName={assignment.applicationRole?.name ?? null}
+                                roles={rolesByApplication.get(assignment.applicationId) ?? []}
+                                fields={appFields.map((field) => ({
+                                  fieldKey: field.fieldKey,
+                                  label: field.label,
+                                  fieldType: field.fieldType,
+                                  options: (field.options as string[] | null) ?? [],
+                                }))}
+                                currentValues={held as Record<string, string | string[]>}
+                              />
+                            ) : null}
+                            <AssignmentRowActions assignmentId={assignment.id} status={assignment.status} />
+                          </div>
                         </TD>
-                        <TD>{assignment.applicationRole?.name ?? "None"}</TD>
-                        <TD className="max-w-64">
-                          <HeldValues entries={heldEntries} />
-                        </TD>
-                        <TD className="font-register">{assignment.username ?? "None"}</TD>
-                        <TD>{assignment.assignedByLabel ?? "-"}</TD>
-                        <TD><StatusBadge status={assignment.status} /></TD>
-                        {canManageAppAssignments ? (
-                          <TD>
-                            <div className="flex items-center justify-end gap-1">
-                              {active ? (
-                                <ChangeAccessDialog
-                                  assignmentId={assignment.id}
-                                  applicationName={assignment.application.name}
-                                  currentRoleId={assignment.applicationRoleId}
-                                  currentRoleName={assignment.applicationRole?.name ?? null}
-                                  roles={rolesByApplication.get(assignment.applicationId) ?? []}
-                                  fields={appFields.map((field) => ({
-                                    fieldKey: field.fieldKey,
-                                    label: field.label,
-                                    fieldType: field.fieldType,
-                                    options: (field.options as string[] | null) ?? [],
-                                  }))}
-                                  currentValues={held as Record<string, string | string[]>}
-                                />
-                              ) : null}
-                              <AssignmentRowActions assignmentId={assignment.id} status={assignment.status} />
-                            </div>
-                          </TD>
-                        ) : null}
-                      </TR>
-                    );
-                  })}
-                </TBody>
-              </Table>
-            )}
+                      ) : null}
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
         </Section>
 
         <Section
@@ -664,162 +665,148 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               <AddLicenseAssignmentDialog personId={person.id} licenses={licenseOptions} />
             ) : null}
         >
-            {person.licenseAssignments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No license assignments.</p>
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>License</TH><TH>Assigned</TH><TH>Assigned by</TH><TH>Removed</TH><TH>Status</TH>
-                    {canManageLicenseAssignments ? <TH /> : null}
-                  </TR>
-                </THead>
-                <TBody>
-                  {person.licenseAssignments.map((assignment) => (
-                    <TR key={assignment.id}>
-                      <TD className="font-medium">
-                        <Link href={`/licenses/${assignment.licenseId}`} className="text-foreground hover:underline">
-                          {assignment.license.name}
-                        </Link>
+            <Table empty={person.licenseAssignments.length === 0 ? "No license assignments." : null}>
+              <THead>
+                <TR>
+                  <TH>License</TH><TH>Assigned</TH><TH>Assigned by</TH><TH>Removed</TH><TH>Status</TH>
+                  {canManageLicenseAssignments ? <TH /> : null}
+                </TR>
+              </THead>
+              <TBody>
+                {person.licenseAssignments.map((assignment) => (
+                  <TR key={assignment.id}>
+                    <TD className="font-medium">
+                      <Link href={`/licenses/${assignment.licenseId}`} className="text-foreground hover:underline">
+                        {assignment.license.name}
+                      </Link>
+                    </TD>
+                    <TD>{formatDate(assignment.assignedAt)}</TD>
+                    <TD>{assignment.assignedByLabel ?? "-"}</TD>
+                    <TD>{assignment.removedAt ? formatDate(assignment.removedAt) : "-"}</TD>
+                    <TD><StatusBadge status={assignment.status} /></TD>
+                    {canManageLicenseAssignments ? (
+                      <TD className="text-right">
+                        <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
                       </TD>
-                      <TD>{formatDate(assignment.assignedAt)}</TD>
-                      <TD>{assignment.assignedByLabel ?? "-"}</TD>
-                      <TD>{assignment.removedAt ? formatDate(assignment.removedAt) : "-"}</TD>
-                      <TD><StatusBadge status={assignment.status} /></TD>
-                      {canManageLicenseAssignments ? (
-                        <TD className="text-right">
-                          <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
-                        </TD>
-                      ) : null}
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
+                    ) : null}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
         </Section>
 
         <Section title="Credential deliveries">
-            {person.credentialDeliveries.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No credential deliveries.</p>
-            ) : (
-              <Table>
-                <THead><TR><TH>Application</TH><TH>Username</TH><TH>Sent</TH><TH>Status</TH>{canManageAppAssignments ? <TH className="text-right">Resend</TH> : null}</TR></THead>
-                <TBody>
-                  {person.credentialDeliveries.map((delivery) => (
-                    <TR key={delivery.id}>
-                      <TD className="font-medium">{delivery.application.name}</TD>
-                      <TD className="font-register">{delivery.username}</TD>
-                      <TD>{delivery.sentAt ? formatDateTime(delivery.sentAt) : "None"}</TD>
-                      <TD><StatusBadge status={delivery.status} /></TD>
-                      {canManageAppAssignments ? (
-                        <TD className="text-right">
-                          {delivery.status !== "REVOKED" ? (
-                            <ResendAckButton
-                              kind="credential"
-                              targetId={delivery.id}
-                              defaultEmail={person.email}
-                              secretResendable={isStoredSecretResendable(delivery)}
-                            />
-                          ) : null}
-                        </TD>
-                      ) : null}
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
+            <Table empty={person.credentialDeliveries.length === 0 ? "No credential deliveries." : null}>
+              <THead><TR><TH>Application</TH><TH>Username</TH><TH>Sent</TH><TH>Status</TH>{canManageAppAssignments ? <TH className="text-right">Resend</TH> : null}</TR></THead>
+              <TBody>
+                {person.credentialDeliveries.map((delivery) => (
+                  <TR key={delivery.id}>
+                    <TD className="font-medium">{delivery.application.name}</TD>
+                    <TD className="font-register">{delivery.username}</TD>
+                    <TD>{delivery.sentAt ? formatDateTime(delivery.sentAt) : "None"}</TD>
+                    <TD><StatusBadge status={delivery.status} /></TD>
+                    {canManageAppAssignments ? (
+                      <TD className="text-right">
+                        {delivery.status !== "REVOKED" ? (
+                          <ResendAckButton
+                            kind="credential"
+                            targetId={delivery.id}
+                            defaultEmail={person.email}
+                            secretResendable={isStoredSecretResendable(delivery)}
+                          />
+                        ) : null}
+                      </TD>
+                    ) : null}
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
         </Section>
 
         <Section title="Documents">
-            {personDocuments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No documents yet. Handover and clearance forms generated for this employee appear here.
-              </p>
-            ) : (
-              <Table>
-                <THead><TR><TH>Document</TH><TH>Type</TH><TH>Status</TH><TH>Created</TH><TH /></TR></THead>
-                <TBody>
-                  {personDocuments.map((document) => {
-                    const handover = handoverByDocument.get(document!.id);
-                    const clearance = clearanceByDocument.get(document!.id);
-                    // Only handover and clearance forms have a lifecycle to show.
-                    const resendableHandover = handover && handover.status !== "ACKNOWLEDGED";
-                    return (
-                      <TR key={document!.id}>
-                        <TD className="font-medium">{document!.name}</TD>
-                        <TD>{documentKindLabel(document!.kind)}</TD>
-                        <TD>
-                          {handover ? (
-                            <StatusBadge
-                              status={handover.status === "ACKNOWLEDGED" ? "ACKNOWLEDGED" : "PENDING"}
-                              label={handover.status === "ACKNOWLEDGED" ? "Acknowledged" : "Pending acknowledgement"}
+            <Table empty={personDocuments.length === 0 ? "No documents yet. Handover and clearance forms generated for this employee appear here." : null}>
+              <THead><TR><TH>Document</TH><TH>Type</TH><TH>Status</TH><TH>Created</TH><TH /></TR></THead>
+              <TBody>
+                {personDocuments.map((document) => {
+                  const handover = handoverByDocument.get(document!.id);
+                  const clearance = clearanceByDocument.get(document!.id);
+                  // Only handover and clearance forms have a lifecycle to show.
+                  const resendableHandover = handover && handover.status !== "ACKNOWLEDGED";
+                  return (
+                    <TR key={document!.id}>
+                      <TD className="font-medium">{document!.name}</TD>
+                      <TD>{documentKindLabel(document!.kind)}</TD>
+                      <TD>
+                        {handover ? (
+                          <StatusBadge
+                            status={handover.status === "ACKNOWLEDGED" ? "ACKNOWLEDGED" : "PENDING"}
+                            label={handover.status === "ACKNOWLEDGED" ? "Acknowledged" : "Pending acknowledgement"}
+                          />
+                        ) : clearance ? (
+                          <StatusBadge status={clearance.status} />
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TD>
+                      <TD>{formatDate(document!.createdAt)}</TD>
+                      <TD className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          {handover?.status === "ACKNOWLEDGED" ? (
+                            <SignatureDetails
+                              signature={{
+                                signerName: fullName(person),
+                                employeeId: person.employeeId,
+                                acknowledgedAt: handover.acknowledgedAt
+                                  ? formatDateTimeWithZone(handover.acknowledgedAt)
+                                  : null,
+                                ip: handover.acknowledgedIp,
+                                userAgent: handover.acknowledgedUserAgent,
+                                termsVersion: handover.acknowledgedTermsVersion,
+                                hash: handover.acknowledgedHash,
+                              }}
                             />
-                          ) : clearance ? (
-                            <StatusBadge status={clearance.status} />
-                          ) : (
-                            <span className="text-muted-foreground">-</span>
-                          )}
-                        </TD>
-                        <TD>{formatDate(document!.createdAt)}</TD>
-                        <TD className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            {handover?.status === "ACKNOWLEDGED" ? (
-                              <SignatureDetails
-                                signature={{
-                                  signerName: fullName(person),
-                                  employeeId: person.employeeId,
-                                  acknowledgedAt: handover.acknowledgedAt
-                                    ? formatDateTimeWithZone(handover.acknowledgedAt)
-                                    : null,
-                                  ip: handover.acknowledgedIp,
-                                  userAgent: handover.acknowledgedUserAgent,
-                                  termsVersion: handover.acknowledgedTermsVersion,
-                                  hash: handover.acknowledgedHash,
-                                }}
-                              />
-                            ) : null}
-                            {canManageAssets && resendableHandover ? (
-                              <ResendAckButton kind="handover" targetId={handover!.id} defaultEmail={person.email} label="" />
-                            ) : null}
-                            <a
-                              href={`/api/documents/${document!.id}/download?inline=1`}
-                              target="_blank"
-                              rel="noopener"
-                              aria-label={`View ${document!.name}`}
-                              title="View in browser"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
-                            >
-                              <Eye className="h-4 w-4" />
-                            </a>
-                            <a
-                              href={`/api/documents/${document!.id}/download`}
-                              aria-label={`Download ${document!.name}`}
-                              title="Download"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
-                            >
-                              <Download className="h-4 w-4" />
-                            </a>
-                            {canManage ? <PersonDocumentDelete personId={person.id} documentId={document!.id} /> : null}
-                            {canManage ? (
-                              <DocumentDelete
-                                documentId={document!.id}
-                                documentName={document!.name}
-                                evidence={{
-                                  acknowledgedHandovers: document!.handovers.filter((h) => h.status === "ACKNOWLEDGED").length,
-                                  completedClearances: document!.clearances.filter((c) => c.status === "COMPLETED").length,
-                                  disposals: document!.disposals.length,
-                                  checkouts: document!.checkouts.length,
-                                }}
-                              />
-                            ) : null}
-                          </div>
-                        </TD>
-                      </TR>
-                    );
-                  })}
-                </TBody>
-              </Table>
-            )}
+                          ) : null}
+                          {canManageAssets && resendableHandover ? (
+                            <ResendAckButton kind="handover" targetId={handover!.id} defaultEmail={person.email} label="" />
+                          ) : null}
+                          <a
+                            href={`/api/documents/${document!.id}/download?inline=1`}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label={`View ${document!.name}`}
+                            title="View in browser"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </a>
+                          <a
+                            href={`/api/documents/${document!.id}/download`}
+                            aria-label={`Download ${document!.name}`}
+                            title="Download"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
+                          >
+                            <Download className="h-4 w-4" />
+                          </a>
+                          {canManage ? <PersonDocumentDelete personId={person.id} documentId={document!.id} /> : null}
+                          {canManage ? (
+                            <DocumentDelete
+                              documentId={document!.id}
+                              documentName={document!.name}
+                              evidence={{
+                                acknowledgedHandovers: document!.handovers.filter((h) => h.status === "ACKNOWLEDGED").length,
+                                completedClearances: document!.clearances.filter((c) => c.status === "COMPLETED").length,
+                                disposals: document!.disposals.length,
+                                checkouts: document!.checkouts.length,
+                              }}
+                            />
+                          ) : null}
+                        </div>
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
         </Section>
       </div>
     </div>

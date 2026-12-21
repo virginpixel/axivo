@@ -66,55 +66,49 @@ export function PersonAssets({
         ))}
       </div>
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {view === "current" ? "No assets currently assigned." : "No returned assets."}
-        </p>
-      ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Asset</TH>
-              <TH>Assigned</TH>
-              <TH>Assigned by</TH>
-              {view === "history" ? <TH>Returned</TH> : null}
-              <TH>Status</TH>
-              {canManage && view === "current" ? <TH /> : null}
-            </TR>
-          </THead>
-          <TBody>
-            {rows.map((row) => (
-              <TR key={row.assignmentId}>
-                <TD>
-                  <Link href={`/assets/${row.assetId}`} className="font-medium text-foreground hover:underline">
-                    {row.name}
-                  </Link>
-                  {row.heldBy ? (
-                    <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                      {row.heldBy} · Dept
-                    </span>
-                  ) : null}
-                  {row.reference ? <p className="text-xs text-muted-foreground">{row.reference}</p> : null}
-                </TD>
-                <TD>{row.assignedAt}</TD>
-                <TD>{row.assignedBy}</TD>
-                {view === "history" ? <TD>{row.returnedAt ?? "-"}</TD> : null}
-                <TD><StatusBadge status={row.status} /></TD>
-                {canManage && view === "current" ? (
-                  <TD className="text-right">
-                    <span className="flex items-center justify-end">
-                      {row.acknowledged ? null : (
-                        <CancelAssignmentButton assignmentId={row.assignmentId} assetName={row.name} />
-                      )}
-                      <ReturnAssetButton assignmentId={row.assignmentId} />
-                    </span>
-                  </TD>
+      <Table empty={rows.length === 0 ? view === "current" ? "No assets currently assigned." : "No returned assets." : null}>
+        <THead>
+          <TR>
+            <TH>Asset</TH>
+            <TH>Assigned</TH>
+            <TH>Assigned by</TH>
+            {view === "history" ? <TH>Returned</TH> : null}
+            <TH>Status</TH>
+            {canManage && view === "current" ? <TH /> : null}
+          </TR>
+        </THead>
+        <TBody>
+          {rows.map((row) => (
+            <TR key={row.assignmentId}>
+              <TD>
+                <Link href={`/assets/${row.assetId}`} className="font-medium text-foreground hover:underline">
+                  {row.name}
+                </Link>
+                {row.heldBy ? (
+                  <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                    {row.heldBy} · Dept
+                  </span>
                 ) : null}
-              </TR>
-            ))}
-          </TBody>
-        </Table>
-      )}
+                {row.reference ? <p className="text-xs text-muted-foreground">{row.reference}</p> : null}
+              </TD>
+              <TD>{row.assignedAt}</TD>
+              <TD>{row.assignedBy}</TD>
+              {view === "history" ? <TD>{row.returnedAt ?? "-"}</TD> : null}
+              <TD><StatusBadge status={row.status} /></TD>
+              {canManage && view === "current" ? (
+                <TD className="text-right">
+                  <span className="flex items-center justify-end">
+                    {row.acknowledged ? null : (
+                      <CancelAssignmentButton assignmentId={row.assignmentId} assetName={row.name} />
+                    )}
+                    <ReturnAssetButton assignmentId={row.assignmentId} />
+                  </span>
+                </TD>
+              ) : null}
+            </TR>
+          ))}
+        </TBody>
+      </Table>
     </div>
   );
 }

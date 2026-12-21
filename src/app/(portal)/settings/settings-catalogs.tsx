@@ -134,74 +134,70 @@ export function CatalogSection({
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
-        {items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing added yet.</p>
-        ) : (
-          <Table>
-            <THead>
-              <TR>
-                {manufacturers ? <TH>Manufacturer</TH> : null}
-                <TH>Name</TH>
-                <TH>Status</TH>
-                <TH className="text-right">Actions</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {items.map((item) => {
-                const parent = manufacturers?.find((manufacturer) => manufacturer.id === item.parentId);
-                return (
-                  <TR key={item.id} className={item.isActive ? "" : "opacity-60"}>
-                    {manufacturers ? <TD>{parent?.name ?? "None"}</TD> : null}
-                    <TD className="font-medium">{item.name}</TD>
-                    <TD>{item.isActive ? "Active" : "Inactive"}</TD>
-                    <TD className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Rename ${item.name}`}
-                          title="Rename"
-                          onClick={() => {
-                            const next = window.prompt(`Rename "${item.name}" to:`, item.name);
-                            if (!next || next.trim() === item.name) return;
-                            run(() => updateCatalogItemAction(item.id, next.trim()), { successMessage: "Renamed." });
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={item.isActive ? `Disable ${item.name}` : `Enable ${item.name}`}
-                          title={item.isActive ? "Disable" : "Enable"}
-                          onClick={() =>
-                            run(() => setCatalogItemActiveAction(item.id, !item.isActive), {
-                              successMessage: item.isActive ? "Disabled." : "Enabled.",
-                            })
-                          }
-                        >
-                          <Power className={`h-4 w-4 ${item.isActive ? "text-success" : "text-muted-foreground"}`} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Delete ${item.name}`}
-                          title="Delete"
-                          onClick={() => {
-                            if (!window.confirm(`Delete "${item.name}"? Entries still in use cannot be deleted.`)) return;
-                            run(() => deleteCatalogItemAction(item.id), { successMessage: "Deleted." });
-                          }}
-                        >
-                          <Trash2 className="h-4 w-4 text-danger" />
-                        </Button>
-                      </div>
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        )}
+        <Table empty={items.length === 0 ? "Nothing added yet." : null}>
+          <THead>
+            <TR>
+              {manufacturers ? <TH>Manufacturer</TH> : null}
+              <TH>Name</TH>
+              <TH>Status</TH>
+              <TH className="text-right">Actions</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {items.map((item) => {
+              const parent = manufacturers?.find((manufacturer) => manufacturer.id === item.parentId);
+              return (
+                <TR key={item.id} className={item.isActive ? "" : "opacity-60"}>
+                  {manufacturers ? <TD>{parent?.name ?? "None"}</TD> : null}
+                  <TD className="font-medium">{item.name}</TD>
+                  <TD>{item.isActive ? "Active" : "Inactive"}</TD>
+                  <TD className="text-right">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Rename ${item.name}`}
+                        title="Rename"
+                        onClick={() => {
+                          const next = window.prompt(`Rename "${item.name}" to:`, item.name);
+                          if (!next || next.trim() === item.name) return;
+                          run(() => updateCatalogItemAction(item.id, next.trim()), { successMessage: "Renamed." });
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={item.isActive ? `Disable ${item.name}` : `Enable ${item.name}`}
+                        title={item.isActive ? "Disable" : "Enable"}
+                        onClick={() =>
+                          run(() => setCatalogItemActiveAction(item.id, !item.isActive), {
+                            successMessage: item.isActive ? "Disabled." : "Enabled.",
+                          })
+                        }
+                      >
+                        <Power className={`h-4 w-4 ${item.isActive ? "text-success" : "text-muted-foreground"}`} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${item.name}`}
+                        title="Delete"
+                        onClick={() => {
+                          if (!window.confirm(`Delete "${item.name}"? Entries still in use cannot be deleted.`)) return;
+                          run(() => deleteCatalogItemAction(item.id), { successMessage: "Deleted." });
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4 text-danger" />
+                      </Button>
+                    </div>
+                  </TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
       </CardContent>
     </Card>
   );

@@ -146,44 +146,40 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                 />
               ) : null}
           >
-              {set.devices.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No device uses this login yet.</p>
-              ) : (
-                <SortableTable
-          syncUrl
-                  pageSize={25}
-                  noun="device"
-                  initialSort={{ key: "device", dir: "asc" }}
-                  columns={[
-                    { key: "device", label: "Device" },
-                    { key: "type", label: "Type" },
-                    { key: "ip", label: "IP address" },
-                    ...(set.companyId ? [] : [{ key: "company", label: "Company" }]),
-                    { key: "purpose", label: "Used for" },
-                    { key: "status", label: "Status" },
-                    ...(canManage ? [{ key: "unlink", label: "Unlink", sortable: false, align: "right" as const }] : []),
-                  ]}
-                  rows={set.devices.map((link) => ({
-                    key: link.id,
-                    cells: {
-                      device: {
-                        sortValue: link.device.name,
-                        node: <Link href={`/infrastructure/devices/${link.device.id}`} className="font-medium hover:underline">{link.device.name}</Link>,
-                      },
-                      type: { sortValue: link.device.type.name, node: link.device.type.name },
-                      ip: {
-                        sortValue: link.device.ipAddress ? ipToNumber(link.device.ipAddress) ?? link.device.ipAddress : null,
-                        node: link.device.ipAddress ?? "None",
-                        className: "font-mono text-xs",
-                      },
-                      company: { sortValue: link.device.company.name, node: link.device.company.name },
-                      purpose: { sortValue: link.purpose, node: link.purpose ?? "Not specified" },
-                      status: { sortValue: link.device.status, node: <StatusBadge status={link.device.status} /> },
-                      unlink: { node: canManage ? <UnlinkCredentialButton linkId={link.id} label={set.name} /> : null },
+              <SortableTable emptyMessage={"No device uses this login yet."}
+        syncUrl
+                pageSize={25}
+                noun="device"
+                initialSort={{ key: "device", dir: "asc" }}
+                columns={[
+                  { key: "device", label: "Device" },
+                  { key: "type", label: "Type" },
+                  { key: "ip", label: "IP address" },
+                  ...(set.companyId ? [] : [{ key: "company", label: "Company" }]),
+                  { key: "purpose", label: "Used for" },
+                  { key: "status", label: "Status" },
+                  ...(canManage ? [{ key: "unlink", label: "Unlink", sortable: false, align: "right" as const }] : []),
+                ]}
+                rows={set.devices.map((link) => ({
+                  key: link.id,
+                  cells: {
+                    device: {
+                      sortValue: link.device.name,
+                      node: <Link href={`/infrastructure/devices/${link.device.id}`} className="font-medium hover:underline">{link.device.name}</Link>,
                     },
-                  }))}
-                />
-              )}
+                    type: { sortValue: link.device.type.name, node: link.device.type.name },
+                    ip: {
+                      sortValue: link.device.ipAddress ? ipToNumber(link.device.ipAddress) ?? link.device.ipAddress : null,
+                      node: link.device.ipAddress ?? "None",
+                      className: "font-mono text-xs",
+                    },
+                    company: { sortValue: link.device.company.name, node: link.device.company.name },
+                    purpose: { sortValue: link.purpose, node: link.purpose ?? "Not specified" },
+                    status: { sortValue: link.device.status, node: <StatusBadge status={link.device.status} /> },
+                    unlink: { node: canManage ? <UnlinkCredentialButton linkId={link.id} label={set.name} /> : null },
+                  },
+                }))}
+              />
           </Section>
 
           <Section title="History">
