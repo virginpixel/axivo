@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { getCurrentUser, getClientIp } from "@/shared/auth/session";
 import { recordAudit } from "@/shared/audit/audit";
-import { getReport } from "@/modules/reports/definitions";
+import { canSeeReport, getReport } from "@/modules/reports/definitions";
 import { createZip, safeEntryName } from "@/shared/zip";
 
 /** Ticking more than this many rows would tie the request up rendering PDFs. */
@@ -24,7 +24,7 @@ export async function GET(
   }
   const { key } = await params;
   const report = getReport(key);
-  if (!report?.bundle) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  if (!report?.bundle || !canSeeReport(user, report)) return NextResponse.json({ error: "Report not found." }, { status: 404 });
 
   const url = new URL(request.url);
   const ids = (url.searchParams.get("ids") ?? "").split(",").filter(Boolean);

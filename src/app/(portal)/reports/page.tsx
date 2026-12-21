@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { recordAudit } from "@/shared/audit/audit";
-import { STANDARD_REPORTS, getReport, buildReportView } from "@/modules/reports/definitions";
+import { STANDARD_REPORTS, getReport, buildReportView, canSeeReport } from "@/modules/reports/definitions";
 import { formatDateTimeWithZone } from "@/shared/utils";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
@@ -20,14 +20,16 @@ export default async function ReportsPage({
 }) {
   const { user, audit } = await requirePermission("reports.view");
   const params = await searchParams;
-  const selected = params.report ? getReport(params.report) : undefined;
+  const found = params.report ? getReport(params.report) : undefined;
+  const selected = found && canSeeReport(user, found) ? found : undefined;
+  const visibleReports = STANDARD_REPORTS.filter((report) => canSeeReport(user, report));
   const canExport = user.permissions.has("reports.export");
   // Filter values come straight from the query string (minus "report").
   const activeFilters: Record<string, string | undefined> = { ...params };
   delete activeFilters.report;
 
   if (!selected) {
-    const categories = Array.from(new Set(STANDARD_REPORTS.map((report) => report.category)));
+    const categories = Array.from(new Set(visibleReports.map((report) => report.category)));
     return (
       <div>
         <PageHeader title="Reports" description="Reports from live data." />
@@ -36,7 +38,7 @@ export default async function ReportsPage({
             <section key={category} aria-label={category}>
               <h2 className="mb-3 text-base font-semibold">{category}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {STANDARD_REPORTS.filter((report) => report.category === category).map((report) => (
+                {visibleReports.filter((report) => report.category === category).map((report) => (
                   <Link key={report.key} href={`/reports?report=${report.key}`}>
                     <Card className="h-full transition-colors hover:border-primary/60">
                       <CardHeader>
@@ -132,11 +134,11 @@ export default async function ReportsPage({
               </select>
             </div>
           ) : null}
-          {selected.dateColumn ? (
+          {selected.dateColumn || selected.rangeInRun ? (
             <>
               <div>
                 <label htmlFor="filter-from" className="label-caps mb-1 block text-muted-foreground">
-                  {selected.dateColumn} from
+                  {selected.dateColumn ?? selected.rangeInRun} from
                 </label>
                 <input
                   id="filter-from"
@@ -148,7 +150,7 @@ export default async function ReportsPage({
               </div>
               <div>
                 <label htmlFor="filter-to" className="label-caps mb-1 block text-muted-foreground">
-                  {selected.dateColumn} to
+                  {selected.dateColumn ?? selected.rangeInRun} to
                 </label>
                 <input
                   id="filter-to"
@@ -171,7 +173,7 @@ export default async function ReportsPage({
                 defaultValue={activeFilters[filter.key] ?? ""}
                 className="select-chevron h-9 rounded-md border border-input bg-card pl-2.5 pr-9 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               >
-                <option value="">All</option>
+                <option value="">{filter.emptyLabel ?? "All"}</option>
                 {filter.options.map((option) => (
                   <option key={option.value} value={option.value}>{option.label}</option>
                 ))}

@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import ExcelJS from "exceljs";
 import { getCurrentUser, getClientIp } from "@/shared/auth/session";
 import { recordAudit } from "@/shared/audit/audit";
-import { getReport, buildReportView } from "@/modules/reports/definitions";
+import { canSeeReport, getReport, buildReportView } from "@/modules/reports/definitions";
 
 /** Report export endpoint (SDS Doc 15 Ch8): CSV/XLSX with generation metadata. */
 export async function GET(
@@ -17,7 +17,7 @@ export async function GET(
   }
   const { key } = await params;
   const report = getReport(key);
-  if (!report) return NextResponse.json({ error: "Report not found." }, { status: 404 });
+  if (!report || !canSeeReport(user, report)) return NextResponse.json({ error: "Report not found." }, { status: 404 });
 
   const url = new URL(request.url);
   const format = url.searchParams.get("format") === "xlsx" ? "xlsx" : "csv";

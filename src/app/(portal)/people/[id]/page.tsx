@@ -335,8 +335,18 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     db.department.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
     db.position.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
     db.location.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
-    db.systemRole.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, key: true } }),
+    db.systemRole.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, key: true, permissions: { select: { permission: true } } },
+    }),
   ]);
+  // Only roles this user could give (Doc 00 §7): the server refuses the rest.
+  const isGlobal = user.systemRoleKey === "SYSTEM_ADMINISTRATOR";
+  const giveable = systemRoles
+    .filter((role) => isGlobal || (role.key !== "SYSTEM_ADMINISTRATOR" && role.permissions.every((p) => user.permissions.has(p.permission as never))))
+    .map(({ id, name, key }) => ({ id, name, key }));
+  const canTouchAccount = !person.systemUser || giveable.some((role) => role.id === person.systemUser!.systemRoleId);
   const allCompanies = await db.company.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   const account = person.systemUser;
   const isStaffAccount = account?.systemRole.key === "STAFF";
@@ -494,12 +504,12 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     value={person.systemUser.lastLoginAt ? formatDateTime(person.systemUser.lastLoginAt) : "Never"}
                   />
                 </dl>
-                {canManageAccounts ? (
+                {canManageAccounts && canTouchAccount ? (
                   <AccountControls
                     systemUserId={person.systemUser.id}
                     isEnabled={person.systemUser.isEnabled}
                     currentRoleId={person.systemUser.systemRoleId}
-                    roles={systemRoles}
+                    roles={giveable}
                     usesPassword={!isStaffAccount}
                     showEnableButton={!isStaffAccount}
                   />
@@ -509,7 +519,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">No IT account.</p>
                 {canManageAccounts && person.isActive ? (
-                  <CreateAccountDialog personId={person.id} roles={systemRoles.filter((role) => role.key !== "STAFF")} />
+                  <CreateAccountDialog personId={person.id} roles={giveable.filter((role) => role.key !== "STAFF")} />
                 ) : null}
               </div>
             )}

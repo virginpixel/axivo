@@ -307,3 +307,76 @@ describe("email sign-in codes", () => {
     await expect(codes.requestLoginCode("aisha@example.test", { ip: "10.0.0.4", userAgent: null })).rejects.toThrow(/Too many/);
   });
 });
+
+describe("ticket reports", () => {
+  it("groups, finds repeats in the range picked, ages open tickets, and keeps to the user's ticket properties", async () => {
+    const reports = await import("@/modules/reports/definitions");
+    const run = (key: string, user: TicketUser, filters: Record<string, string> = {}) =>
+      reports.getReport(key)!.run(user as never, filters);
+    const saii = await db.company.create({ data: { name: "SAii Lagoon" } });
+    const itSaii = await makeUser(saii.id, "Zara", "IT_SUPPORT", [...IT_PERMS, "reports.view"], "zara@example.test");
+    const category = await db.assetCategory.create({ data: { name: "Printer" } });
+    const printer = await db.asset.create({ data: { companyId: saii.id, categoryId: category.id, name: "Lobby printer", assetTag: "SAII-P1" } });
+
+    const day = 86400_000;
+    const raise = async (who: TicketUser, title: string, daysAgo: number, extra: Record<string, unknown> = {}) => {
+      const ticket = await tickets.createTicket(who, audit, { ...base(), companyId: saii.id, title });
+      const createdAt = new Date(Date.now() - daysAgo * day);
+      await db.ticket.update({ where: { id: ticket.id }, data: { createdAt, ...extra } });
+      return { id: ticket.id, createdAt };
+    };
+    const first = await raise(staff, "Printer jam", 2, { assetId: printer.id });
+    await db.ticket.update({
+      where: { id: first.id },
+      data: { status: "COMPLETED", acknowledgedAt: new Date(first.createdAt.getTime() + 3600_000), firstCompletedAt: new Date(first.createdAt.getTime() + 3 * 3600_000), completedAt: new Date() },
+    });
+    const second = await raise(staff, "Printer jam again", 1, { assetId: printer.id });
+    await db.ticket.update({ where: { id: second.id }, data: { acknowledgedAt: new Date(second.createdAt.getTime() + 3600_000), status: "ACKNOWLEDGED" } });
+    await raise(staff, "Old toner", 40);
+    await raise(colleague, "Mouse", 1);
+
+    // Grouped by property, then by requester.
+    const byProperty = await run("tickets-by", itSaii);
+    expect(byProperty.rows).toEqual([["SAii Lagoon", "4", "3", "1", "0", "0", "1 h 0 m", "3 h 0 m", "-"]]);
+    const byRequester = await run("tickets-by", itSaii, { group: "requester" });
+    expect(byRequester.headers[0]).toBe("Requester");
+    expect(byRequester.rows.map((row) => [row[0], row[1]])).toEqual([["Aisha Test", "3"], ["Badr Test", "1"]]);
+
+    // Repeat means more than one in the range picked.
+    const allTime = await run("repeat-requesters", itSaii);
+    expect(allTime.rows.map((row) => [row[0], row[3]])).toEqual([["Aisha Test", "3"]]);
+    const localDate = (date: Date) =>
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const from = localDate(new Date(Date.now() - 7 * day));
+    const lastWeek = await run("repeat-requesters", itSaii, { from });
+    expect(lastWeek.rows.map((row) => [row[0], row[3]])).toEqual([["Aisha Test", "2"]]);
+    // From yesterday: only one of Aisha's tickets, so she is not a repeat.
+    const yesterday = localDate(new Date(Date.now() - day));
+    expect((await run("repeat-requesters", itSaii, { from: yesterday })).rows).toEqual([]);
+    const items = await run("repeat-assets-applications", itSaii);
+    expect(items.rows.map((row) => [row[0], row[1], row[3], row[4]])).toEqual([["SAII-P1 Lobby printer", "Asset", "2", "1"]]);
+
+    // Open tickets, oldest first.
+    const open = await run("open-tickets", itSaii);
+    expect(open.rows.map((row) => row[2])).toEqual(["Old toner", "Printer jam again", "Mouse"]);
+    expect(open.rows[0]![7]).toMatch(/^40 d/);
+
+    // Twelve weeks by default; the counts add up.
+    const weekly = await run("tickets-over-time", itSaii);
+    expect(weekly.rows).toHaveLength(12);
+    expect(weekly.rows.reduce((total, row) => total + Number(row[1]), 0)).toBe(4);
+    expect(weekly.rows.reduce((total, row) => total + Number(row[2]), 0)).toBe(1);
+
+    // Crossroads IT see none of SAii's tickets; Staff cannot open ticket reports.
+    const cxrView = await run("tickets-by", { ...itCxr, permissions: new Set([...IT_PERMS, "reports.view"] as never[]) });
+    expect(cxrView.rows.some((row) => row[0] === "SAii Lagoon")).toBe(false);
+    expect(reports.canSeeReport(staff as never, reports.getReport("tickets-by")!)).toBe(false);
+    expect(reports.canSeeReport({ permissions: new Set(["reports.view"]) } as never, reports.getReport("tickets-by")!)).toBe(false);
+
+    // The dashboard figures.
+    const { ticketDashboard } = await import("@/modules/reports/ticket-dashboard");
+    const dashboard = await ticketDashboard([saii.id]);
+    expect(dashboard).toMatchObject({ open: 3, avgAcknowledge: "1 h 0 m", avgComplete: "3 h 0 m" });
+    expect(dashboard.trend).toHaveLength(8);
+  });
+});

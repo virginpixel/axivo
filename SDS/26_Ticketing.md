@@ -227,20 +227,32 @@ Calendar time, no working hours and no targets in this version.
 - Reopens: how many times a ticket was reopened.
 
 ## Reports
-Each report filters by property and date range, and exports to CSV and
-Excel like the other reports.
-- Tickets by requester, department, property, category and application
-- Tickets over time (by day, week or month)
-- Open tickets and their age
-- Average time to acknowledge and to complete, by property, category
-  and IT person
-- Tickets handled per IT person
-- Repeat requesters
-- Repeat assets and applications (the same device or system again)
-- Reopened tickets
+Reports → Tickets. Each report covers the user's ticket properties,
+filters by property and date range, and exports to CSV and Excel like
+the other reports. They need tickets.view as well as reports.view, so
+every IT role sees them, per-person figures included, and Staff do not.
+- Tickets by Property, Person or Category: pick Group by (property,
+  requester, department, category, application or IT person). Each row
+  shows tickets, open, completed, cancelled, reopened, and the average
+  time to acknowledge, to complete and on hold. Grouped by IT person,
+  it is the tickets handled per person.
+- Tickets Over Time: raised and completed each day, week or month. With
+  no dates picked, the last 12 periods.
+- Open Tickets and Their Age: every open ticket, oldest first.
+- Repeat Requesters: people with more than one ticket in the dates
+  picked. There is no fixed number; a wider range finds more.
+- Repeat Assets and Applications: the same device or system with more
+  than one ticket in the dates picked, and how many different people
+  raised them.
+- Reopened Tickets: how many times, the latest reason, and when.
 
-A Tickets dashboard shows open count, new today, completed this week,
-average times and the trend.
+The date range is on when the ticket was raised, except Reopened
+Tickets (last reopened).
+
+The dashboard has a Tickets card for anyone with tickets.view: open now,
+new today, completed this week, average times to acknowledge and to
+complete over the last 30 days, and raised and completed for the last
+8 weeks.
 
 ## Request forms behind sign-in
 - Request forms need sign-in, and so does submitting them. The

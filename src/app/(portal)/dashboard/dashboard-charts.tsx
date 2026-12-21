@@ -1,6 +1,6 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
 
 /** Dashboard donut charts (SDS Doc 15 Ch4/7). */
 
@@ -96,6 +96,48 @@ export function StatusDonut({
             )}
           />
         </PieChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+/** Tickets raised and completed each week (Doc 26 Tickets dashboard). */
+export function TicketTrend({ data }: { data: { week: string; raised: number; completed: number }[] }) {
+  if (data.every((week) => week.raised === 0 && week.completed === 0)) {
+    return <p className="flex h-56 items-center justify-center text-sm text-muted-foreground">No tickets yet.</p>;
+  }
+  return (
+    <div
+      className="h-56 w-full"
+      role="img"
+      aria-label={`Tickets each week: ${data.map((week) => `${week.week}, ${week.raised} raised, ${week.completed} completed`).join("; ")}`}
+    >
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} barGap={2} margin={{ top: 4, right: 4, bottom: 0, left: -24 }} accessibilityLayer={false}>
+          <CartesianGrid vertical={false} stroke="hsl(230 18% 88% / 0.5)" />
+          <XAxis dataKey="week" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: "currentColor" }} className="text-muted-foreground" />
+          <Tooltip
+            cursor={{ fill: "hsl(230 18% 88% / 0.25)" }}
+            contentStyle={{
+              fontSize: 12,
+              borderRadius: 8,
+              border: "1px solid hsl(230 18% 88%)",
+              boxShadow: "0 10px 30px -12px hsl(230 30% 12% / 0.22)",
+              padding: "6px 10px",
+            }}
+            itemStyle={{ color: "hsl(230 30% 12%)" }}
+            labelStyle={{ color: "hsl(230 30% 12%)", fontWeight: 600 }}
+          />
+          <Legend
+            verticalAlign="bottom"
+            iconType="circle"
+            iconSize={8}
+            formatter={(value: string) => <span className="text-xs text-muted-foreground">{value}</span>}
+          />
+          <Bar dataKey="raised" name="Raised" fill={CATEGORICAL[0]} radius={[4, 4, 0, 0]} maxBarSize={18} />
+          <Bar dataKey="completed" name="Completed" fill={CATEGORICAL[2]} radius={[4, 4, 0, 0]} maxBarSize={18} />
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );

@@ -6,7 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
 import { AutoRefresh } from "@/shared/ui/auto-refresh";
 import { formatDateTime } from "@/shared/utils";
-import { StatusDonut } from "./dashboard-charts";
+import { StatusDonut, TicketTrend } from "./dashboard-charts";
+import { ticketDashboard } from "@/modules/reports/ticket-dashboard";
 import { ticketCompanyIds } from "@/modules/tickets/service";
 import { OPEN_STATUSES } from "@/modules/tickets/labels";
 
@@ -77,8 +78,10 @@ export default async function DashboardPage() {
   // Tickets waiting on this person: new ones in their ticket properties that
   // nobody has picked up, plus open ones assigned to them (Doc 26).
   let ticketQueue: (typeof queues)[number] | null = null;
+  let tickets: Awaited<ReturnType<typeof ticketDashboard>> | null = null;
   if (user.permissions.has("tickets.view")) {
     const companyIds = await ticketCompanyIds(user);
+    tickets = await ticketDashboard(companyIds);
     const [newTickets, myTickets] = await Promise.all([
       db.ticket.count({ where: { companyId: { in: companyIds }, status: "NEW" } }),
       db.ticket.count({ where: { assigneeUserId: user.userId, status: { in: OPEN_STATUSES } } }),
@@ -143,6 +146,37 @@ export default async function DashboardPage() {
           <StatCard label="Contracts expiring ≤60d" value={expiringContracts} tone={expiringContracts > 0 ? "warning" : "default"} />
         </Link>
       </div>
+
+      {tickets ? (
+        <Card className="mt-6">
+          <CardHeader className="flex-row items-center justify-between space-y-0">
+            <CardTitle>Tickets</CardTitle>
+            <Link href="/reports?report=tickets-by" className="text-xs font-medium text-link hover:underline">
+              Ticket reports
+            </Link>
+          </CardHeader>
+          <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <dl className="grid grid-cols-2 gap-x-6 gap-y-4 self-start">
+              {[
+                { label: "Open now", value: tickets.open, href: "/tickets?view=open" },
+                { label: "New today", value: tickets.newToday, href: "/tickets?view=new" },
+                { label: "Completed this week", value: tickets.completedThisWeek, href: "/reports?report=tickets-over-time" },
+                { label: "Avg to acknowledge", value: tickets.avgAcknowledge, hint: "Last 30 days" },
+                { label: "Avg to complete", value: tickets.avgComplete, hint: "Last 30 days" },
+              ].map((stat) => (
+                <div key={stat.label}>
+                  <dt className="label-caps text-muted-foreground">{stat.label}</dt>
+                  <dd className="mt-1 font-display text-3xl tabular-nums leading-none">
+                    {stat.href ? <Link href={stat.href} className="hover:text-link">{stat.value}</Link> : stat.value}
+                  </dd>
+                  {stat.hint ? <dd className="mt-1 text-xs text-muted-foreground">{stat.hint}</dd> : null}
+                </div>
+              ))}
+            </dl>
+            <TicketTrend data={tickets.trend} />
+          </CardContent>
+        </Card>
+      ) : null}
 
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         <Card>

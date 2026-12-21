@@ -1,10 +1,12 @@
 import { db } from "@/shared/db";
 import { fullName, formatDate, formatDateTime } from "@/shared/utils";
 import type { AuthenticatedUser } from "@/shared/auth/session";
+import type { Permission } from "@/shared/auth/permissions";
 import type { AuditContext } from "@/shared/audit/audit";
 import { buildRequestEvidencePdf } from "@/modules/requests/evidence-pdf";
 import { leaveTypeLabel } from "@/modules/assets/checkouts";
 import { HOSTING_LABELS, ON_OUR_SERVERS } from "@/modules/applications/validators";
+import { TICKET_REPORTS } from "./tickets";
 import { getDocumentFileForUser } from "@/modules/documents/service";
 
 /**
@@ -30,6 +32,8 @@ export interface ReportFilter {
   key: string;
   label: string;
   options: { value: string; label: string }[];
+  /** What the empty choice is called; "All" unless the filter picks a default, such as Group by. */
+  emptyLabel?: string;
 }
 
 /** Applied filter values, keyed by ReportFilter.key. */
@@ -52,6 +56,13 @@ export interface ReportDefinition {
   companyColumn?: string;
   /** Header of the column the date-range filter applies to. */
   dateColumn?: string;
+  /**
+   * For summary reports with no date column: run() applies the from/to
+   * range itself, and this names it ("Raised").
+   */
+  rangeInRun?: string;
+  /** A permission needed on top of reports.view, such as tickets.view. */
+  permission?: Permission;
   run: (user: AuthenticatedUser, filters?: ReportFilters) => Promise<ReportResult>;
   /** Build one PDF per selected `rowIds` entry, for the bulk ZIP download. */
   bundle?: (
@@ -1260,8 +1271,14 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
       };
     },
   },
+  ...TICKET_REPORTS,
 ];
 
 export function getReport(key: string): ReportDefinition | undefined {
   return STANDARD_REPORTS.find((report) => report.key === key);
+}
+
+/** Whether this user may open a report: reports.view plus the report's own permission. */
+export function canSeeReport(user: Pick<AuthenticatedUser, "permissions">, report: ReportDefinition): boolean {
+  return user.permissions.has("reports.view") && (!report.permission || user.permissions.has(report.permission));
 }
