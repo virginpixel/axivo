@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import {
+  createTelegramTopicsAction,
   removeTelegramTokenAction,
   saveTelegramChatsAction,
   saveTelegramTokenAction,
   sendTelegramTestAction,
 } from "@/modules/telegram/actions";
 import { useAction } from "@/shared/ui/use-action";
+import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/dialog";
 import { FieldError, HelperText, Input, Label, Select } from "@/shared/ui/input";
@@ -113,10 +115,61 @@ function chatLabel(chat: ChatOption): string {
   return `${chat.title} (${chat.type === "channel" ? "channel" : "group"})`;
 }
 
+/** Topics Axivo made, labelled with their group: "IT team › Crossroads". */
+function topicOptions(topics: Record<string, { name: string }>, available: ChatOption[]) {
+  return Object.entries(topics).map(([target, topic]) => {
+    const group = available.find((chat) => chat.id === target.split("/")[0]);
+    return { id: target, label: `${group?.title ?? "Group"} › ${topic.name}` };
+  });
+}
+
+/** One topic per property in a group with topics turned on (Doc 26). */
+function TopicsCreator({ groups }: { groups: ChatOption[] }) {
+  const [group, setGroup] = useState(groups[0]?.id ?? "");
+  const { run, loading } = useAction();
+  const { toast } = useToast();
+  if (groups.length === 0) return null;
+  return (
+    <div className="mb-4 max-w-xl">
+      <Label htmlFor="telegram-topic-group">Topics in one group</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        <Select id="telegram-topic-group" value={group} onChange={(event) => setGroup(event.target.value)} className="min-w-0 flex-1">
+          {groups.map((chat) => (
+            <option key={chat.id} value={chat.id}>
+              {chat.title}
+            </option>
+          ))}
+        </Select>
+        <Button
+          type="button"
+          variant="outline"
+          loading={loading}
+          disabled={!group}
+          onClick={() =>
+            void run(() => createTelegramTopicsAction({ chatId: group }), {
+              onSuccess: (result) => {
+                if (result.created.length === 0) toast("success", "Every property already has a topic in this group.");
+                else if (result.failure) toast("error", `Made topics for ${result.created.join(", ")}, then stopped: ${result.failure}`);
+                else toast("success", `Made topics for ${result.created.join(", ")}.`);
+              },
+            })
+          }
+        >
+          Create a topic for each property
+        </Button>
+      </div>
+      <HelperText>
+        Turn on Topics in the group&apos;s settings, and make the bot an admin with the Manage topics right. Each property then posts to its own topic. Press it again after adding a property.
+      </HelperText>
+    </div>
+  );
+}
+
 export function TelegramChatsForm({
   enabled,
   defaultChatId,
   chats,
+  topics,
   companies,
   available,
   canManage,
@@ -124,6 +177,7 @@ export function TelegramChatsForm({
   enabled: boolean;
   defaultChatId: string | null;
   chats: Record<string, string>;
+  topics: Record<string, { name: string }>;
   companies: { id: string; name: string }[];
   available: ChatOption[];
   canManage: boolean;
@@ -136,8 +190,11 @@ export function TelegramChatsForm({
 
   // A saved chat the bot has since left still shows, so it isn't silently dropped.
   const options = [...available];
+  const topicList = topicOptions(topics, available);
   for (const id of [defaultChatId, ...Object.values(chats)]) {
-    if (id && !options.some((chat) => chat.id === id)) options.push({ id, title: `Chat ${id} (the bot is not in it now)`, type: "group" });
+    if (id && !id.includes("/") && !options.some((chat) => chat.id === id)) {
+      options.push({ id, title: `Chat ${id} (the bot is not in it now)`, type: "group" });
+    }
   }
 
   return (
@@ -202,7 +259,10 @@ export function TelegramChatsForm({
 
       <section aria-label="Chat for each property">
         <h3 className="mb-1 text-sm font-semibold">Chat for each property</h3>
-        <p className="mb-3 text-sm text-muted-foreground">A property with its own chat posts there instead of the default chat.</p>
+        <p className="mb-3 text-sm text-muted-foreground">
+          A property can post to its own group, or to its own topic in one group, instead of the default chat.
+        </p>
+        {canManage ? <TopicsCreator groups={available.filter((chat) => chat.type === "supergroup" || chat.type === "group")} /> : null}
         <Table>
           <THead>
             <TR>
@@ -228,6 +288,15 @@ export function TelegramChatsForm({
                         {chatLabel(chat)}
                       </option>
                     ))}
+                    {topicList.length > 0 ? (
+                      <optgroup label="Topics">
+                        {topicList.map((topic) => (
+                          <option key={topic.id} value={topic.id}>
+                            {topic.label}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ) : null}
                   </Select>
                 </TD>
               </TR>

@@ -155,7 +155,15 @@ private chat with the bot (decided 2026-12-21).
   in Settings → Telegram. The token is stored encrypted.
 - The bot is added to a Telegram group or channel. Settings holds one
   default chat, and each property can have its own chat instead. Chats
-  the bot has been added to are listed there to pick from.
+  the bot has been added to are listed there to pick from. A group the
+  bot joined before Axivo was listening is listed once someone sends it
+  a command there (for example /start@botname); the bot replies to say so.
+- **Topics:** in a group with Topics turned on, "Create a topic for each
+  property" makes one topic per property, named after it, and points
+  each property at its topic (decided 2026-12-21). The bot must be an
+  admin with Manage topics. Pressing it again only fills gaps. If a
+  topic is deleted, posts go to the group itself. When Telegram gives a
+  group a new id (turning on Topics does this), Settings follows it.
 - The worker asks Telegram for updates (long polling). Axivo needs
   internet access out to Telegram, but no public address and no
   webhook.

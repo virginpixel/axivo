@@ -5,7 +5,9 @@ import { getSetting, setSetting, SETTING_KEYS } from "@/shared/settings/settings
 import type { AuditContext } from "@/shared/audit/audit";
 import { recordAudit } from "@/shared/audit/audit";
 import { redisConnection } from "@/shared/queue/queue";
-import { TelegramApi } from "@/modules/telegram/api";
+import { BusinessRuleError } from "@/shared/errors";
+import { TelegramApi, TelegramError } from "@/modules/telegram/api";
+import { esc } from "@/modules/telegram/render";
 
 /**
  * The Telegram bot's settings (Doc 26). The token is stored encrypted and
@@ -20,8 +22,16 @@ export interface TelegramConfig {
   botName?: string;
   /** Where ticket posts go when the property has no chat of its own. */
   defaultChatId?: string;
-  /** Property (company id) to chat id. */
+  /** Property (company id) to where its tickets go: a chat id, or "chatId/topicId" for a topic. */
   chats: Record<string, string>;
+  /** Topics Axivo created, by "chatId/topicId", with their names for Settings. */
+  topics?: Record<string, { name: string }>;
+}
+
+/** Where to post: "-1001234/56" is topic 56 in that group; a bare id is the chat itself. */
+export function parseTarget(target: string): { chatId: string; threadId?: number } {
+  const [chatId, thread] = target.split("/");
+  return thread ? { chatId: chatId!, threadId: Number(thread) } : { chatId: chatId! };
 }
 
 export async function getTelegramConfig(): Promise<TelegramConfig> {
@@ -96,6 +106,60 @@ export async function saveTelegramChats(
   const config = await getTelegramConfig();
   const chats = Object.fromEntries(Object.entries(input.chats).filter(([, chatId]) => !!chatId));
   await store(context, { ...config, enabled: input.enabled && !!config.tokenCiphertext, defaultChatId: input.defaultChatId ?? undefined, chats });
+}
+
+/**
+ * One topic per property in a group with topics turned on, named after the
+ * property. Properties that already post to a topic in this group are left
+ * alone, so pressing it again only fills the gaps.
+ */
+export async function createPropertyTopics(context: AuditContext, chatId: string) {
+  const bot = await activeBot();
+  if (!bot) throw new BusinessRuleError("Turn the bot on and save first.");
+  const config = bot.config;
+  const companies = await db.company.findMany({ where: { isActive: true, deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
+  const chats = { ...config.chats };
+  const topics = { ...(config.topics ?? {}) };
+  const created: string[] = [];
+  let failure: string | null = null;
+  for (const company of companies) {
+    const current = chats[company.id] ? parseTarget(chats[company.id]!) : null;
+    if (current && current.chatId === chatId && current.threadId) continue;
+    try {
+      const topic = await bot.api.createForumTopic(chatId, company.name);
+      const target = `${chatId}/${topic.message_thread_id}`;
+      chats[company.id] = target;
+      topics[target] = { name: topic.name };
+      created.push(company.name);
+      await bot.api
+        .sendMessage(chatId, `New tickets for ${esc(company.name)} will be posted in this topic.`, { threadId: topic.message_thread_id })
+        .catch(() => undefined);
+    } catch (error) {
+      failure = error instanceof TelegramError ? topicError(error) : "Telegram could not create the topics.";
+      break;
+    }
+  }
+  if (created.length > 0) {
+    await store(context, { ...config, chats, topics });
+    await recordAudit(context, {
+      module: "tickets",
+      eventType: "telegram.topics_created",
+      action: `Created Telegram topics for ${created.join(", ")}`,
+      targetType: "system_setting",
+      targetLabel: SETTING_KEYS.TELEGRAM,
+    });
+  }
+  if (failure && created.length === 0) throw new BusinessRuleError(failure);
+  return { created, failure };
+}
+
+function topicError(error: TelegramError): string {
+  if (/not a forum|CHAT_NOT_FORUM/i.test(error.message)) return "Topics are not turned on in this group. In Telegram, open the group's settings and turn on Topics.";
+  if (/not enough rights|RIGHT_FORBIDDEN|not an administrator|CHAT_ADMIN_REQUIRED/i.test(error.message)) {
+    return "The bot needs to be an admin in the group with the Manage topics right.";
+  }
+  if (/chat not found|kicked|forbidden/i.test(error.message)) return "The bot can't reach this group. Check it is still in it.";
+  return `Telegram said: ${error.message}`;
 }
 
 /** Groups and channels the bot is in now, newest first. */

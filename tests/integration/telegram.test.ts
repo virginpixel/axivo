@@ -35,13 +35,22 @@ vi.mock("@/shared/queue/queue", () => ({
 // A fake Telegram: records every call and answers like the real one.
 const calls: { method: string; params: Record<string, unknown> }[] = [];
 let nextMessageId = 100;
+let nextTopic = 1;
 vi.stubGlobal("fetch", async (url: string, init: { body: string }) => {
   const method = url.split("/").pop()!;
   const params = JSON.parse(init.body) as Record<string, unknown>;
   calls.push({ method, params });
   let result: unknown = true;
   if (method === "getMe") result = { id: 999, is_bot: true, first_name: "Axivo", username: "axivo_test_bot" };
-  if (method === "sendMessage") result = { message_id: nextMessageId++, chat: { id: Number(params.chat_id), type: "private" }, date: 0 };
+  if (method === "sendMessage") {
+    result = {
+      message_id: nextMessageId++,
+      chat: { id: Number(params.chat_id), type: "private" },
+      date: 0,
+      ...(params.message_thread_id ? { message_thread_id: params.message_thread_id, is_topic_message: true } : {}),
+    };
+  }
+  if (method === "createForumTopic") result = { message_thread_id: 700 + nextTopic++, name: params.name };
   return new Response(JSON.stringify({ ok: true, result }), { headers: { "content-type": "application/json" } });
 });
 
@@ -300,5 +309,56 @@ describe("Telegram bot", () => {
     expect(await db.telegramLink.count({ where: { systemUserId: imran.userId } })).toBe(0);
     await bot.handleUpdate(api, tap(501, `a:${ticketId}`));
     expect(String(lastCall("answerCallbackQuery")!.params.text)).toContain("Link your Telegram first");
+  });
+});
+
+describe("Telegram topics", () => {
+  const FORUM = -1009876543210;
+
+  it("lists a group the bot joined earlier once someone sends it a command there", async () => {
+    await bot.handleUpdate(api, {
+      update_id: updateId++,
+      message: { message_id: 42, from: tgUser(600, "Cina"), chat: { id: FORUM, type: "supergroup", title: "IT desk" }, date: 0, text: "/start@axivo_test_bot" },
+    });
+    expect((await config.availableChats()).map((chat) => chat.title)).toContain("IT desk");
+    const reply = lastCall("sendMessage")!;
+    expect(reply.params.chat_id).toBe(FORUM);
+    expect(reply.params.text).toContain("now listed in Axivo");
+  });
+
+  it("creates one topic per property and posts each property's tickets there", async () => {
+    const result = await config.createPropertyTopics(audit, String(FORUM));
+    expect(result.created.sort()).toEqual(["Crossroads", "Hard Rock Hotel"]);
+    const saved = await config.getTelegramConfig();
+    const target = saved.chats[cxr.id]!;
+    expect(target).toMatch(new RegExp(`^${FORUM}/7\\d\\d$`));
+    expect(saved.topics?.[target]?.name).toBe("Crossroads");
+
+    // Pressing it again changes nothing.
+    expect((await config.createPropertyTopics(audit, String(FORUM))).created).toEqual([]);
+
+    jobs.length = 0;
+    const category = await db.ticketCategory.findFirstOrThrow({ where: { kind: "STANDARD" } });
+    const ticket = await tickets.createTicket(staff, audit, {
+      companyId: cxr.id, categoryId: category.id, applicationId: null, topic: null, locationId: null, assetId: null,
+      title: "Phone dead", description: "No dial tone.", requestedForPersonId: null, relatedTicketId: null,
+    });
+    await runJobs();
+    const post = lastCall("sendMessage")!;
+    expect(post.params.chat_id).toBe(String(FORUM));
+    expect(post.params.message_thread_id).toBe(Number(target.split("/")[1]));
+    const stored = await db.telegramMessage.findFirstOrThrow({ where: { ticketId: ticket.id, kind: "GROUP_POST" } });
+    expect(stored.threadId).toBe(Number(target.split("/")[1]));
+  });
+
+  it("follows the group when Telegram gives it a new id", async () => {
+    const before = (await config.getTelegramConfig()).chats[cxr.id]!;
+    await bot.handleUpdate(api, {
+      update_id: updateId++,
+      message: { message_id: 43, chat: { id: FORUM, type: "group", title: "IT desk" }, date: 0, migrate_to_chat_id: -1005555 },
+    });
+    const after = await config.getTelegramConfig();
+    expect(after.chats[cxr.id]).toBe(before.replace(String(FORUM), "-1005555"));
+    expect(Object.keys(after.topics ?? {}).every((key) => !key.startsWith(String(FORUM)))).toBe(true);
   });
 });

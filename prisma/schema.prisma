@@ -3186,6 +3186,8 @@ model TelegramMessage {
   kind         TelegramMessageKind @map("kind")
   chatId       BigInt              @map("chat_id")
   messageId    Int                 @map("message_id")
+  /// The topic, for groups with topics turned on.
+  threadId     Int?                @map("thread_id")
   /// The IT account whose private chat this is. Empty for group posts.
   systemUserId String?             @map("system_user_id") @db.Uuid
   /// Set when a newer group post replaced this one.

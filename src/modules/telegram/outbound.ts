@@ -1,7 +1,7 @@
 import { db } from "@/shared/db";
 import { publicBaseUrl } from "@/shared/settings/runtime";
 import { fullName } from "@/shared/utils";
-import { activeBot, chatForCompany } from "@/modules/telegram/config";
+import { activeBot, chatForCompany, parseTarget } from "@/modules/telegram/config";
 import { TelegramError, type TelegramApi, type TgMessage } from "@/modules/telegram/api";
 import type { TelegramJobPayload } from "@/modules/telegram/notify";
 import { completedReply, esc, groupPost, privateCard, requesterComment, type TicketView } from "@/modules/telegram/render";
@@ -71,7 +71,14 @@ async function remember(message: TgMessage | null, ticketId: string, kind: "GROU
   if (!message) return;
   await db.telegramMessage.upsert({
     where: { chatId_messageId: { chatId: BigInt(message.chat.id), messageId: message.message_id } },
-    create: { ticketId, kind, chatId: BigInt(message.chat.id), messageId: message.message_id, systemUserId },
+    create: {
+      ticketId,
+      kind,
+      chatId: BigInt(message.chat.id),
+      messageId: message.message_id,
+      threadId: message.is_topic_message ? (message.message_thread_id ?? null) : null,
+      systemUserId,
+    },
     update: {},
   });
 }
@@ -96,9 +103,20 @@ async function refreshCards(sender: Sender, view: TicketView, assigneeUserId: st
   }
 }
 
-async function postToGroup(sender: Sender, view: TicketView, chatId: string) {
+async function postToGroup(sender: Sender, view: TicketView, target: string) {
   const { text, keyboard } = groupPost(view);
-  const message = await sender.run(() => sender.api.sendMessage(chatId, text, { keyboard }));
+  const { chatId, threadId } = parseTarget(target);
+  const message = await sender.run(async () => {
+    try {
+      return await sender.api.sendMessage(chatId, text, { keyboard, threadId });
+    } catch (error) {
+      // The property's topic was deleted in Telegram: post in the group itself.
+      if (threadId && error instanceof TelegramError && /thread not found|TOPIC_DELETED|TOPIC_CLOSED/i.test(error.message)) {
+        return sender.api.sendMessage(chatId, text, { keyboard });
+      }
+      throw error;
+    }
+  });
   await remember(message, view.id, "GROUP_POST", null);
 }
 
@@ -171,7 +189,9 @@ export async function processTelegramJob(payload: TelegramJobPayload): Promise<v
     case "completed": {
       const post = await editGroupPost(sender, view);
       if (post) {
-        await sender.run(() => sender.api.sendMessage(post.chatId.toString(), completedReply(view), { replyTo: post.messageId }));
+        await sender.run(() =>
+          sender.api.sendMessage(post.chatId.toString(), completedReply(view), { replyTo: post.messageId, threadId: post.threadId ?? undefined }),
+        );
       }
       await refreshCards(sender, view, ticket.assigneeUserId);
       break;

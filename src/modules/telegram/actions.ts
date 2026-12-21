@@ -6,12 +6,13 @@ import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, ValidationError, BusinessRuleError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
 import { TelegramError } from "@/modules/telegram/api";
-import { removeTelegramToken, saveTelegramChats, saveTelegramToken } from "@/modules/telegram/config";
+import { createPropertyTopics, removeTelegramToken, saveTelegramChats, saveTelegramToken } from "@/modules/telegram/config";
 import { createLinkCode, sendTestMessage, unlinkTelegram } from "@/modules/telegram/service";
 
 /** Telegram setup (Settings, tickets.manage) and linking (My account, tickets.work). Doc 26. */
 
-const chatIdSchema = z.string().trim().regex(/^-?\d{1,20}$/, "Pick a chat.");
+/** A chat id, or "chatId/topicId" for a topic in a group with topics. */
+const chatIdSchema = z.string().trim().regex(/^-?\d{1,20}(\/\d{1,10})?$/, "Pick a chat.");
 
 export async function saveTelegramTokenAction(raw: unknown): Promise<ActionResult<{ username: string }>> {
   try {
@@ -96,6 +97,18 @@ export async function unlinkTelegramAction(): Promise<ActionResult<undefined>> {
     await unlinkTelegram(audit, user.userId);
     revalidatePath("/account");
     return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function createTelegramTopicsAction(raw: unknown): Promise<ActionResult<{ created: string[]; failure: string | null }>> {
+  try {
+    const { audit } = await requirePermission("tickets.manage");
+    const { chatId } = parse(z.object({ chatId: z.string().trim().regex(/^-?\d{1,20}$/, "Pick a group.") }).strict(), raw);
+    const result = await createPropertyTopics(audit, chatId);
+    revalidatePath("/settings");
+    return ok(result);
   } catch (error) {
     return toActionError(error);
   }

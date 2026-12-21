@@ -2,7 +2,7 @@ import { db } from "@/shared/db";
 import { randomToken, sha256 } from "@/shared/crypto/encryption";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError } from "@/shared/errors";
-import { activeBot, getTelegramConfig } from "@/modules/telegram/config";
+import { activeBot, getTelegramConfig, parseTarget } from "@/modules/telegram/config";
 import { TelegramError } from "@/modules/telegram/api";
 
 /** Linking an IT account to Telegram, and the Settings test message (Doc 26). */
@@ -38,11 +38,12 @@ export async function unlinkTelegram(context: AuditContext, systemUserId: string
   });
 }
 
-export async function sendTestMessage(chatId: string): Promise<void> {
+export async function sendTestMessage(target: string): Promise<void> {
   const bot = await activeBot();
   if (!bot) throw new BusinessRuleError("Turn the bot on and save first.");
+  const { chatId, threadId } = parseTarget(target);
   try {
-    await bot.api.sendMessage(chatId, "Test from Axivo. New tickets will be posted here.");
+    await bot.api.sendMessage(chatId, "Test from Axivo. New tickets will be posted here.", { threadId });
   } catch (error) {
     if (error instanceof TelegramError) {
       throw new BusinessRuleError(

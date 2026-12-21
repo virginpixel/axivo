@@ -106,14 +106,17 @@ async function followMigration(fromId: number, toId: number) {
   const config = await getTelegramConfig();
   const from = String(fromId);
   const to = String(toId);
-  const chats = Object.fromEntries(Object.entries(config.chats).map(([companyId, chatId]) => [companyId, chatId === from ? to : chatId]));
+  // "chatId" or "chatId/topicId": swap the chat part.
+  const move = (target: string) => (target === from || target.startsWith(`${from}/`) ? to + target.slice(from.length) : target);
+  const chats = Object.fromEntries(Object.entries(config.chats).map(([companyId, target]) => [companyId, move(target)]));
+  const topics = Object.fromEntries(Object.entries(config.topics ?? {}).map(([target, topic]) => [move(target), topic]));
   if (config.defaultChatId !== from && JSON.stringify(chats) === JSON.stringify(config.chats)) return;
   const { setSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
   await setSetting(
     { actorLabel: "telegram" },
     {
       key: SETTING_KEYS.TELEGRAM,
-      value: { ...config, defaultChatId: config.defaultChatId === from ? to : config.defaultChatId, chats } as never,
+      value: { ...config, defaultChatId: config.defaultChatId === from ? to : config.defaultChatId, chats, topics } as never,
       category: "tickets",
       isSecret: true,
     },
@@ -372,4 +375,14 @@ export async function handleUpdate(api: TelegramApi, update: TgUpdate): Promise<
   }
   // Anything said in a group or channel: only note that the bot is there.
   await rememberChat(message.chat, null);
+  // A command to the bot in a group (the only messages it sees there, with
+  // privacy on) is how a group the bot joined earlier gets listed.
+  if (message.text?.startsWith("/") && message.chat.type !== "channel") {
+    await api
+      .sendMessage(message.chat.id, "This chat is now listed in Axivo, in Settings → Telegram.", {
+        replyTo: message.message_id,
+        threadId: message.is_topic_message ? message.message_thread_id : undefined,
+      })
+      .catch(() => undefined);
+  }
 }

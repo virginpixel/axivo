@@ -485,6 +485,8 @@ async function TelegramTab({ canManage }: { canManage: boolean }) {
         <section aria-label="Chats">
           <h2 className="mb-3 text-base font-semibold">Chats</h2>
           <TelegramChatsForm
+            key={JSON.stringify([config.enabled, config.defaultChatId, config.chats])}
+            topics={config.topics ?? {}}
             enabled={config.enabled}
             defaultChatId={config.defaultChatId ?? null}
             chats={config.chats}

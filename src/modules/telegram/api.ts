@@ -48,6 +48,9 @@ export interface TgMessage {
   document?: unknown;
   reply_to_message?: TgMessage;
   migrate_to_chat_id?: number;
+  /** The topic, in a group with topics turned on. */
+  message_thread_id?: number;
+  is_topic_message?: boolean;
 }
 
 export interface TgCallbackQuery {
@@ -84,6 +87,8 @@ export interface SendOptions {
   replyTo?: number;
   /** Ask the app to open a reply to this message, with this hint in the box. */
   forceReply?: string;
+  /** Post in this topic of a group with topics. */
+  threadId?: number;
 }
 
 function replyMarkup(options: SendOptions): unknown {
@@ -155,8 +160,13 @@ export class TelegramApi {
       parse_mode: "HTML",
       link_preview_options: { is_disabled: true },
       reply_markup: replyMarkup(options),
+      ...(options.threadId ? { message_thread_id: options.threadId } : {}),
       ...(options.replyTo ? { reply_parameters: { message_id: options.replyTo, allow_sending_without_reply: true } } : {}),
     });
+  }
+
+  createForumTopic(chatId: number | string, name: string) {
+    return this.call<{ message_thread_id: number; name: string }>("createForumTopic", { chat_id: chatId, name: name.slice(0, 128) });
   }
 
   async editMessage(chatId: number | string, messageId: number, html: string, keyboard: InlineKeyboard = []): Promise<void> {
