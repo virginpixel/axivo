@@ -12,6 +12,7 @@ import { DIRECTION_LABELS, HOSTING_LABELS, type CostPeriod, type HostingType } f
 import { listIntegrations } from "@/modules/applications/integrations";
 import { SortableTable } from "@/shared/ui/sortable-table";
 import { costLabel, effectiveCost, formatMoney } from "@/modules/applications/register-cost";
+import { share } from "@/modules/budgets/budget-math";
 import {
   ApplicationDialog,
   ApplicationToggle,
@@ -67,7 +68,13 @@ export default async function ApplicationDetailPage({
         where: { device: { deletedAt: null } },
         include: { device: { select: { id: true, name: true, ipAddress: true, company: { select: { name: true } } } } },
       },
-      budgetLines: { include: { budget: { select: { id: true, year: true } } }, orderBy: { createdAt: "asc" } },
+      // Budget lines: anyone but a System Administrator sees only those their
+      // property pays for, and their share (Doc 25).
+      budgetLines: {
+        where: isGlobalAdmin ? {} : { allocations: { some: { companyId: user.companyId } } },
+        include: { budget: { select: { id: true, year: true } }, allocations: { select: { companyId: true, percent: true } } },
+        orderBy: { createdAt: "asc" },
+      },
       roles: { where: { deletedAt: null }, orderBy: { name: "asc" } },
       credentialFields: { where: { deletedAt: null }, orderBy: { displayOrder: "asc" } },
     },
@@ -133,7 +140,11 @@ export default async function ApplicationDetailPage({
         : [],
       canManage && canViewBudgets
         ? db.budgetLine.findMany({
-            where: { applicationId: null, budget: { kind: "OPEX" } },
+            where: {
+              applicationId: null,
+              budget: { kind: "OPEX" },
+              ...(isGlobalAdmin ? {} : { allocations: { some: { companyId: user.companyId } } }),
+            },
             orderBy: [{ budget: { year: "desc" } }, { sortOrder: "asc" }],
             select: { id: true, reference: true, description: true, budget: { select: { year: true } } },
           })
@@ -398,7 +409,14 @@ export default async function ApplicationDetailPage({
                             <p className="text-xs text-muted-foreground">{line.budget.year} OPEX</p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1">
-                            <span className="tabular-nums">{formatMoney(Number(line.amount), "USD")}</span>
+                            <span className="tabular-nums">
+                              {formatMoney(
+                                isGlobalAdmin
+                                  ? Number(line.amount)
+                                  : share(Number(line.amount), Number(line.allocations.find((a) => a.companyId === user.companyId)?.percent ?? 0)),
+                                "USD",
+                              )}
+                            </span>
                             {canManage ? (
                               <UnlinkButton
                                 kind="budget"

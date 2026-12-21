@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
+import { isGlobal } from "@/shared/auth/scope";
 import { PageHeader } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
 import { Badge } from "@/shared/ui/badge";
@@ -15,21 +16,28 @@ const STATUS_BADGE = { DRAFT: "default", SUBMITTED: "warning", APPROVED: "succes
 /** Yearly IT budgets: OPEX and CAPEX, each company's share (SDS Doc 25). */
 export default async function BudgetsPage() {
   const { user } = await requirePermission("budgets.view");
-  const canManage = user.permissions.has("budgets.manage");
-  const budgets = await listBudgets();
+  // A budget covers every property; anyone but a System Administrator sees
+  // their property's lines and share only, and cannot create one.
+  const global = isGlobal(user);
+  const canCreate = global && user.permissions.has("budgets.manage");
+  const budgets = await listBudgets(global ? undefined : user.companyId);
   const years = [...new Set(budgets.map((b) => b.year))];
 
   return (
     <div>
       <PageHeader
         title="Budgets"
-        description="Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Shared lines are split between companies."
-        actions={canManage ? <NewBudgetDialog earlier={budgets.map((b) => ({ id: b.id, kind: b.kind, year: b.year }))} /> : undefined}
+        description={
+          global
+            ? "Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Shared lines are split between companies."
+            : "Yearly IT running costs (OPEX) and purchases (CAPEX), in USD. Your property's lines, and its share of shared ones."
+        }
+        actions={canCreate ? <NewBudgetDialog earlier={budgets.map((b) => ({ id: b.id, kind: b.kind, year: b.year }))} /> : undefined}
       />
       {budgets.length === 0 ? (
         <EmptyState
           title="No budgets yet"
-          description={canManage ? "Create next year's OPEX budget, then its CAPEX budget. Lines can be imported from your spreadsheets." : "Nothing has been prepared yet."}
+          description={canCreate ? "Create next year's OPEX budget, then its CAPEX budget. Lines can be imported from your spreadsheets." : "Nothing has been prepared yet."}
         />
       ) : (
         <div className="space-y-8">

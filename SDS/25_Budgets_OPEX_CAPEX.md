@@ -89,6 +89,24 @@ split) or removed, and every step with its reason.
 | budgets.manage | System Admin, IT Admin |
 | budgets.approve | System Admin |
 
+## Each property's lines
+Decided 21 December 2026. A budget covers every property, but only a
+System Administrator sees all of it. Everyone else:
+- sees only the lines their property pays for. On a shared line they
+  see only their share and their percent: not the other properties,
+  not the whole amount, months or unit price. Totals, months, export,
+  the budget list and the budget's recent changes follow the same rule.
+- adds, changes, removes and imports lines paid wholly by their own
+  property. A shared line moves other properties' figures, so only a
+  System Administrator changes or removes it.
+- cannot create, delete, submit, approve, return or reopen a budget.
+  Those steps cover every property and stay with a System
+  Administrator.
+- links to an application only the lines their property pays for, and
+  sees their share there.
+
+Someone who needs every property's lines is a System Administrator.
+
 ## Applications
 An OPEX line may be linked to the application it pays for, from the
 application's page (Document 08 Chapter 15). The line then shows the

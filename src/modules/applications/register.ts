@@ -187,8 +187,9 @@ export async function unlinkContract(scope: RegisterScope, applicationId: string
 
 export async function linkBudgetLine(scope: RegisterScope, applicationId: string, budgetLineId: string) {
   const application = await loadApplication(scope, applicationId);
+  // Anyone but a System Administrator links only lines their property pays for.
   const line = await db.budgetLine.findFirst({
-    where: { id: budgetLineId },
+    where: { id: budgetLineId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: scope.companyId } } }) },
     include: { budget: { select: { kind: true, year: true } }, application: { select: { name: true } } },
   });
   if (!line) throw new NotFoundError("Budget line not found.");
@@ -213,7 +214,7 @@ export async function linkBudgetLine(scope: RegisterScope, applicationId: string
 export async function unlinkBudgetLine(scope: RegisterScope, applicationId: string, budgetLineId: string) {
   const application = await loadApplication(scope, applicationId);
   const line = await db.budgetLine.findFirst({
-    where: { id: budgetLineId, applicationId },
+    where: { id: budgetLineId, applicationId, ...(scope.isGlobalAdmin ? {} : { allocations: { some: { companyId: scope.companyId } } }) },
     include: { budget: { select: { year: true } } },
   });
   if (!line) throw new NotFoundError("That budget line is not linked.");

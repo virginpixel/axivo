@@ -176,3 +176,36 @@ describe("export, search and sample files", () => {
   });
 });
 
+
+describe("each property's budget lines", () => {
+  it("shows a property only its lines and its share, and lets it change only lines it pays for alone", async () => {
+    const opex = await budgets.createBudget(audit, { kind: "OPEX", year: 2031, copyFromId: null, notes: null });
+    const shared = await budgets.saveLine(audit, opex.id, line({ description: "Group email", amount: 10000, allocations: [{ companyId: cxr.id, percent: 60 }, { companyId: hrh.id, percent: 40 }] }));
+    const cxrOnly = await budgets.saveLine(audit, opex.id, line({ description: "Crossroads internet", amount: 5000 }));
+    await budgets.saveLine(audit, opex.id, line({ description: "Hard Rock internet", amount: 3000, allocations: [{ companyId: hrh.id, percent: 100 }] }));
+
+    // Hard Rock sees its two lines and its share only.
+    const theirs = await budgets.loadBudget(opex.id, undefined, undefined, hrh.id);
+    expect(theirs.lines.map((l) => [l.description, l.amount, l.inView])).toEqual([["Group email", 4000, 4000], ["Hard Rock internet", 3000, 3000]]);
+    expect(theirs.total).toBe(7000);
+    expect(theirs.lines[0]!.allocations).toEqual([{ companyId: hrh.id, companyName: "Hard Rock Hotel", percent: 40 }]);
+    expect(theirs.lines[0]!.months.reduce((s, m) => s + m, 0)).toBeCloseTo(4000);
+    expect(theirs.byCompany).toEqual([{ id: hrh.id, name: "Hard Rock Hotel", amount: 7000 }]);
+    // Asking for another property's view changes nothing.
+    expect((await budgets.loadBudget(opex.id, cxr.id, undefined, hrh.id)).total).toBe(7000);
+    const listed = (await budgets.listBudgets(hrh.id)).find((b) => b.id === opex.id)!;
+    expect(listed).toMatchObject({ total: 7000, lines: 2, companies: [{ id: hrh.id, name: "Hard Rock Hotel", amount: 7000 }] });
+
+    // Changes: own lines only, paid by them alone.
+    await expect(budgets.saveLine(audit, opex.id, line({ description: "Split", amount: 100, allocations: [{ companyId: hrh.id, percent: 50 }, { companyId: cxr.id, percent: 50 }] }), undefined, hrh.id))
+      .rejects.toMatchObject({ fieldErrors: { allocations: expect.stringMatching(/own property/) } });
+    await expect(budgets.saveLine(audit, opex.id, line({ amount: 100 }), undefined, hrh.id)).rejects.toMatchObject({ fieldErrors: { allocations: expect.any(String) } });
+    await budgets.saveLine(audit, opex.id, line({ description: "Hard Rock TV", amount: 900, allocations: [{ companyId: hrh.id, percent: 100 }] }), undefined, hrh.id);
+    await expect(budgets.saveLine(audit, opex.id, line({ description: "Changed", amount: 1, allocations: [{ companyId: hrh.id, percent: 100 }] }), shared.id, hrh.id)).rejects.toThrow(/shared with other properties/);
+    await expect(budgets.deleteLine(audit, shared.id, hrh.id)).rejects.toThrow(/shared with other properties/);
+    await expect(budgets.deleteLine(audit, cxrOnly.id, hrh.id)).rejects.toThrow(/not found/);
+    // Crossroads cannot remove it either; only a System Administrator (no `own`) can.
+    await expect(budgets.deleteLine(audit, shared.id, cxr.id)).rejects.toThrow(/shared with other properties/);
+    expect(await db.budgetLine.count({ where: { budgetId: opex.id } })).toBe(4);
+  });
+});

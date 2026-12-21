@@ -231,6 +231,30 @@ describe("accounts", () => {
   });
 });
 
+describe("budgets", () => {
+  it("leaves a whole budget to a System Administrator and keeps an IT Administrator to their property's lines", async () => {
+    const budgetActions = await import("@/modules/budgets/actions");
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const budget = await db.budget.create({ data: { kind: "OPEX", year: 2033 } });
+    const others = await db.budgetLine.create({
+      data: { budgetId: budget.id, description: "Crossroads printers", amount: 500, allocations: { create: [{ companyId: ids.cxr!, percent: 100 }] } },
+    });
+    expect(await as(itAdmin, () => budgetActions.createBudgetAction({ kind: "CAPEX", year: 2033, copyFromId: null, notes: null }))).toMatchObject({ ok: false, error: expect.stringMatching(/System Administrator/) });
+    expect(await as(itAdmin, () => budgetActions.deleteBudgetAction(budget.id))).toMatchObject({ ok: false });
+    expect(await as(itAdmin, () => budgetActions.moveBudgetAction(budget.id, "submit"))).toMatchObject({ ok: false });
+    expect(await as(itAdmin, () => budgetActions.deleteLineAction(others.id))).toMatchObject({ ok: false, kind: "not_found" });
+    const added = await as(itAdmin, () =>
+      budgetActions.saveLineAction(budget.id, null, {
+        reference: null, description: "Hard Rock TV", vendorId: null, category: null, amount: 900, phasing: "EVEN", months: null,
+        quantity: null, unitPrice: null, associatedCost: null, priority: null, capexType: null, period: null, locationCode: null,
+        justification: null, notes: null, allocations: [{ companyId: ids.hrh!, percent: 100 }],
+      }),
+    );
+    expect(added).toMatchObject({ ok: true });
+    expect(await db.budget.findUniqueOrThrow({ where: { id: budget.id } })).toMatchObject({ status: "DRAFT" });
+  });
+});
+
 describe("vendors, manufacturers and models", () => {
   it("lets an IT Administrator add them from a form, but not IT Support, and not edit them", async () => {
     const catalogs = await import("@/modules/catalogs/actions");

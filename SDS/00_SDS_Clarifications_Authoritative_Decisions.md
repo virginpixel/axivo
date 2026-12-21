@@ -194,6 +194,9 @@ action):
   models), and assets, contracts, licenses or budgets (vendors). By
   default that is IT Administrators. Editing and deleting them stays
   with settings.manage (decided 21 December 2026).
+- Budgets follow company scope too: anyone but a System Administrator
+  sees only their property's lines and its share of shared ones, and
+  changes only lines their property pays for alone (Document 25).
 
 ------------------------------------------------------------------------
 

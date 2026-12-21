@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
-import { ok, toActionError, ValidationError, type ActionResult } from "@/shared/errors";
+import { isGlobal } from "@/shared/auth/scope";
+import type { AuthenticatedUser } from "@/shared/auth/session";
+import { BusinessRuleError, ok, toActionError, ValidationError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
 import * as service from "./service";
 import type { BudgetImportPreview } from "./service";
@@ -14,9 +16,20 @@ function revalidate() {
   revalidatePath("/budgets", "layout");
 }
 
+/** The property this user's budget work is limited to; none for a System Administrator. */
+function ownProperty(user: AuthenticatedUser): string | undefined {
+  return isGlobal(user) ? undefined : user.companyId;
+}
+
+/** A budget covers every property, so creating, deleting and moving one is a System Administrator's. */
+function requireWholeGroup(user: AuthenticatedUser, what: string) {
+  if (!isGlobal(user)) throw new BusinessRuleError(`Only a System Administrator can ${what}, because a budget covers every property.`);
+}
+
 export async function createBudgetAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("budgets.manage");
+    const { audit, user } = await requirePermission("budgets.manage");
+    requireWholeGroup(user, "create a budget");
     const budget = await service.createBudget(audit, parse(budgetCreateSchema, raw));
     revalidate();
     return ok({ id: budget.id });
@@ -27,7 +40,8 @@ export async function createBudgetAction(raw: unknown): Promise<ActionResult<{ i
 
 export async function deleteBudgetAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("budgets.manage");
+    const { audit, user } = await requirePermission("budgets.manage");
+    requireWholeGroup(user, "delete a budget");
     await service.deleteBudget(audit, parse(uuidSchema, id));
     revalidate();
     return ok(undefined);
@@ -39,7 +53,8 @@ export async function deleteBudgetAction(id: string): Promise<ActionResult<undef
 export async function moveBudgetAction(id: string, move: "submit" | "approve" | "return" | "reopen", raw?: unknown): Promise<ActionResult<undefined>> {
   try {
     // Submitting is the editor's step; deciding on it is the approver's.
-    const { audit } = await requirePermission(move === "submit" ? "budgets.manage" : "budgets.approve");
+    const { audit, user } = await requirePermission(move === "submit" ? "budgets.manage" : "budgets.approve");
+    requireWholeGroup(user, move === "submit" ? "submit a budget" : move === "approve" ? "approve a budget" : move === "return" ? "return a budget to draft" : "reopen a budget");
     const reason = move === "return" || move === "reopen" ? parse(reasonSchema, raw).reason : null;
     await service.moveBudget(audit, parse(uuidSchema, id), move, reason);
     revalidate();
@@ -51,8 +66,8 @@ export async function moveBudgetAction(id: string, move: "submit" | "approve" | 
 
 export async function saveLineAction(budgetId: string, lineId: string | null, raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("budgets.manage");
-    const line = await service.saveLine(audit, parse(uuidSchema, budgetId), parse(lineSchema, raw), lineId ? parse(uuidSchema, lineId) : undefined);
+    const { audit, user } = await requirePermission("budgets.manage");
+    const line = await service.saveLine(audit, parse(uuidSchema, budgetId), parse(lineSchema, raw), lineId ? parse(uuidSchema, lineId) : undefined, ownProperty(user));
     revalidate();
     return ok({ id: line.id });
   } catch (error) {
@@ -62,8 +77,8 @@ export async function saveLineAction(budgetId: string, lineId: string | null, ra
 
 export async function deleteLineAction(id: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("budgets.manage");
-    await service.deleteLine(audit, parse(uuidSchema, id));
+    const { audit, user } = await requirePermission("budgets.manage");
+    await service.deleteLine(audit, parse(uuidSchema, id), ownProperty(user));
     revalidate();
     return ok(undefined);
   } catch (error) {
@@ -90,10 +105,10 @@ export async function previewBudgetImportAction(formData: FormData): Promise<Act
 
 export async function commitBudgetImportAction(formData: FormData): Promise<ActionResult<{ added: number }>> {
   try {
-    const { audit } = await requirePermission("budgets.manage");
+    const { audit, user } = await requirePermission("budgets.manage");
     const budgetId = parse(uuidSchema, formData.get("budgetId"));
     const options = parse(budgetImportOptionsSchema, JSON.parse(String(formData.get("options") ?? "{}")));
-    const result = await service.commitBudgetImport(audit, budgetId, fileFrom(formData), options.sheet, options.allocations);
+    const result = await service.commitBudgetImport(audit, budgetId, fileFrom(formData), options.sheet, options.allocations, ownProperty(user));
     revalidate();
     return ok(result);
   } catch (error) {

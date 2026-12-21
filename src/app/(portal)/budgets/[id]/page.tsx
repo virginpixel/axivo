@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
+import { isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
@@ -39,12 +40,18 @@ export default async function BudgetPage({
   const { user } = await requirePermission("budgets.view");
   const { id } = await params;
   const query = await searchParams;
+  // Anyone but a System Administrator sees their property's lines and share
+  // only, changes only lines their property pays for alone, and leaves the
+  // whole budget's steps (submit, approve, delete) to a System Administrator.
+  const global = isGlobal(user);
+  const own = global ? undefined : user.companyId;
   const canManage = user.permissions.has("budgets.manage");
-  const canApprove = user.permissions.has("budgets.approve");
+  const canWhole = global && canManage;
+  const canApprove = global && user.permissions.has("budgets.approve");
 
   let data: Awaited<ReturnType<typeof loadBudget>>;
   try {
-    data = await loadBudget(id, query.company || undefined, query.q || undefined);
+    data = await loadBudget(id, query.company || undefined, query.q || undefined, own);
   } catch (error) {
     if (error instanceof NotFoundError) notFound();
     throw error;
@@ -54,13 +61,15 @@ export default async function BudgetPage({
   const draft = budget.status === "DRAFT";
   const editable = draft && canManage;
   const monthsView = !capex && query.view === "months";
-  const companyName = query.company ? byCompany.find((c) => c.id === query.company)?.name : null;
+  const viewCompany = own ?? query.company;
+  const companyName = viewCompany ? byCompany.find((c) => c.id === viewCompany)?.name ?? null : null;
 
   const [companies, vendors, history] = await Promise.all([
-    db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.company.findMany({ where: { deletedAt: null, isActive: true, ...(own ? { id: own } : {}) }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     editable ? db.vendor.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
     db.auditEvent.findMany({
-      where: { targetType: "budget", targetId: budget.id },
+      // Other properties' changes name their lines and amounts.
+      where: { targetType: "budget", targetId: budget.id, ...(own ? { companyId: own } : {}) },
       orderBy: { occurredAt: "desc" },
       take: 8,
       select: { id: true, action: true, actorLabel: true, occurredAt: true },
@@ -72,7 +81,9 @@ export default async function BudgetPage({
     usedBy: [...new Map(lines.filter((l) => l.locationCode).map((l) => [l.locationCode!.toLowerCase(), l.locationCode!])).values()].sort(),
     canCreateVendors: user.permissions.has("settings.manage") || user.permissions.has("budgets.manage"),
   };
-  const lastShares = lines.length > 0
+  const lastShares = own
+    ? [{ companyId: own, percent: "100" }]
+    : lines.length > 0
     ? lines[lines.length - 1]!.allocations.map((a) => ({ companyId: a.companyId, percent: String(a.percent) }))
     : companies.length > 0 ? [{ companyId: companies[0]!.id, percent: "100" }] : [];
   const href = (next: { company?: string; view?: string }) => {
@@ -107,11 +118,11 @@ export default async function BudgetPage({
             <Badge variant={STATUS_BADGE[budget.status]}>{STATUS_LABELS[budget.status]}</Badge>
             {editable ? <BudgetImportDialog budgetId={budget.id} kind={budget.kind} companies={companies} /> : null}
             {editable ? <LineDialog budgetId={budget.id} kind={budget.kind} catalogs={catalogs} defaultShares={lastShares} /> : null}
-            {draft && canManage && lines.length > 0 ? <MoveButton budgetId={budget.id} move="submit" label="Submit for approval" variant="primary" /> : null}
+            {draft && canWhole && lines.length > 0 ? <MoveButton budgetId={budget.id} move="submit" label="Submit for approval" variant="primary" /> : null}
             {budget.status === "SUBMITTED" && canApprove ? <MoveButton budgetId={budget.id} move="return" label="Return to draft" /> : null}
             {budget.status === "SUBMITTED" && canApprove ? <MoveButton budgetId={budget.id} move="approve" label="Approve" variant="primary" /> : null}
             {budget.status === "APPROVED" && canApprove ? <MoveButton budgetId={budget.id} move="reopen" label="Reopen" /> : null}
-            {editable ? (
+            {editable && canWhole ? (
               <DeleteButton
                 action={deleteBudgetAction}
                 id={budget.id}
@@ -139,7 +150,7 @@ export default async function BudgetPage({
           <p className="mt-2 font-display text-5xl tabular-nums leading-none">{usd(total)}</p>
           <p className="mt-1.5 text-xs text-muted-foreground">{lines.length} lines</p>
         </div>
-        {byCompany.length > 0 ? (
+        {!own && byCompany.length > 0 ? (
           <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
             {byCompany.map((c) => (
               <div key={c.id}>
@@ -173,10 +184,14 @@ export default async function BudgetPage({
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <LiveSearch placeholder={capex ? "Search item or ref" : "Search product or vendor"} className="w-full sm:w-72" />
-        <CompanyPill href={href({ company: "" })} label="All companies" active={!query.company} />
-        {byCompany.map((c) => (
-          <CompanyPill key={c.id} href={href({ company: c.id })} label={c.name} active={query.company === c.id} />
-        ))}
+        {global ? (
+          <>
+            <CompanyPill href={href({ company: "" })} label="All companies" active={!query.company} />
+            {byCompany.map((c) => (
+              <CompanyPill key={c.id} href={href({ company: c.id })} label={c.name} active={query.company === c.id} />
+            ))}
+          </>
+        ) : null}
         <span className="ml-auto flex flex-wrap gap-2">
           {!capex ? (
             <>
@@ -273,7 +288,7 @@ export default async function BudgetPage({
                 )}
                 {capex ? (
                   <TD className="text-right text-xs tabular-nums">
-                    {l.quantity ?? 1} × {usd(l.unitPrice ?? 0, 2)}
+                    {l.unitPrice === null && !l.single ? <span className="text-muted-foreground">Shared</span> : <>{l.quantity ?? 1} × {usd(l.unitPrice ?? 0, 2)}</>}
                     {l.associatedCost ? <p className="text-muted-foreground">+ {usd(l.associatedCost, 2)}</p> : null}
                   </TD>
                 ) : null}
@@ -289,7 +304,7 @@ export default async function BudgetPage({
                 <TD className="text-right">
                   <div className="flex justify-end">
                     <NoteHint note={l.notes} label={l.description} />
-                    {editable ? (
+                    {editable && (global || l.single) ? (
                       <>
                         <LineDialog budgetId={budget.id} kind={budget.kind} catalogs={catalogs} line={record(l)} defaultShares={lastShares} />
                         <DeleteButton action={deleteLineAction} id={l.id} entityLabel={l.description} message={`Remove "${l.description}" from the budget?`} successMessage="Line removed." />

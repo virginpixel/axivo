@@ -25,6 +25,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       id,
       url.searchParams.get("company") || undefined,
       url.searchParams.get("q") || undefined,
+      // Anyone but a System Administrator exports their property's share only.
+      user.systemRoleKey === "SYSTEM_ADMINISTRATOR" ? undefined : user.companyId,
     );
     return new Response(new Uint8Array(buffer), {
       headers: {

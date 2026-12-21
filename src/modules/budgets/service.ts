@@ -37,6 +37,31 @@ async function checkAllocations(allocations: AllocationInput[]) {
   if (found !== ids.length) throw new ValidationError(undefined, { allocations: "Choose existing companies." });
 }
 
+/*
+ * Property scope (Doc 25, decided 21 December 2026). `own` is the property of
+ * anyone but a System Administrator. They see only the lines their property
+ * pays for, and only their share of a shared line. They add, change and
+ * remove lines paid wholly by their property; a shared line moves other
+ * properties' figures, so only a System Administrator changes it.
+ */
+
+/** A line paid by others is "not found"; a shared one cannot be changed. */
+function checkOwnLine(allocations: { companyId: string; percent: unknown }[], own: string | undefined) {
+  if (!own) return;
+  if (!allocations.some((a) => a.companyId === own)) throw new NotFoundError("Line not found.");
+  if (allocations.length > 1 || Number(allocations[0]!.percent) !== 100) {
+    throw new BusinessRuleError("This line is shared with other properties. Only a System Administrator can change it.");
+  }
+}
+
+/** Lines someone adds for their property are paid by it alone. */
+function checkOwnSplit(allocations: AllocationInput[], own: string | undefined) {
+  if (!own) return;
+  if (allocations.length !== 1 || allocations[0]!.companyId !== own || Number(allocations[0]!.percent) !== 100) {
+    throw new ValidationError(undefined, { allocations: "Your lines are paid by your own property only." });
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Budgets
 // ---------------------------------------------------------------------------
@@ -193,13 +218,15 @@ const splitText = (allocations: { companyId: string; percent: unknown }[], names
     .sort()
     .join(", ");
 
-export async function saveLine(audit: AuditContext, budgetId: string, input: LineInput, lineId?: string) {
+export async function saveLine(audit: AuditContext, budgetId: string, input: LineInput, lineId?: string, own?: string) {
   const budget = await draftBudget(db, budgetId);
+  checkOwnSplit(input.allocations, own);
   await checkAllocations(input.allocations);
   await checkVendor(input.vendorId);
   const data = lineData(budget.kind, input);
   const existing = lineId ? await db.budgetLine.findFirst({ where: { id: lineId, budgetId }, include: { allocations: true } }) : null;
   if (lineId && !existing) throw new NotFoundError("Line not found.");
+  if (existing) checkOwnLine(existing.allocations, own);
   const companies = new Map((await db.company.findMany({ select: { id: true, name: true } })).map((c) => [c.id, c.name]));
 
   return db.$transaction(async (tx) => {
@@ -244,9 +271,10 @@ export async function saveLine(audit: AuditContext, budgetId: string, input: Lin
   });
 }
 
-export async function deleteLine(audit: AuditContext, lineId: string) {
-  const line = await db.budgetLine.findUnique({ where: { id: lineId } });
+export async function deleteLine(audit: AuditContext, lineId: string, own?: string) {
+  const line = await db.budgetLine.findUnique({ where: { id: lineId }, include: { allocations: true } });
   if (!line) throw new NotFoundError("Line not found.");
+  checkOwnLine(line.allocations, own);
   const budget = await draftBudget(db, line.budgetId);
   await db.$transaction(async (tx) => {
     await tx.budgetLine.delete({ where: { id: lineId } });
@@ -269,32 +297,41 @@ export async function deleteLine(audit: AuditContext, lineId: string) {
 // Reading
 // ---------------------------------------------------------------------------
 
-/** Every budget with its total and each company's share. */
-export async function listBudgets() {
+/** Every budget with its total and each company's share; with `own`, that property's share only. */
+export async function listBudgets(own?: string) {
   const budgets = await db.budget.findMany({
     orderBy: [{ year: "desc" }, { kind: "asc" }],
     include: { lines: { select: { amount: true, allocations: { select: { companyId: true, percent: true } } } } },
   });
   const companies = await db.company.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } });
   return budgets.map((b) => {
+    const lines = own ? b.lines.filter((l) => l.allocations.some((a) => a.companyId === own)) : b.lines;
     const byCompany = new Map<string, number>();
-    for (const line of b.lines) {
-      for (const a of line.allocations) byCompany.set(a.companyId, (byCompany.get(a.companyId) ?? 0) + share(Number(line.amount), Number(a.percent)));
+    for (const line of lines) {
+      for (const a of line.allocations) {
+        if (own && a.companyId !== own) continue;
+        byCompany.set(a.companyId, (byCompany.get(a.companyId) ?? 0) + share(Number(line.amount), Number(a.percent)));
+      }
     }
     return {
       id: b.id,
       kind: b.kind,
       year: b.year,
       status: b.status,
-      lines: b.lines.length,
-      total: b.lines.reduce((s, l) => s + Number(l.amount), 0),
+      lines: lines.length,
+      total: own ? byCompany.get(own) ?? 0 : lines.reduce((s, l) => s + Number(l.amount), 0),
       companies: companies.filter((c) => byCompany.has(c.id)).map((c) => ({ id: c.id, name: c.name, amount: byCompany.get(c.id)! })),
     };
   });
 }
 
-/** One budget with its lines (optionally one company's, matching a search), each company's share and the months. */
-export async function loadBudget(id: string, companyId?: string, search?: string) {
+/**
+ * One budget with its lines (optionally one company's, matching a search), each
+ * company's share and the months. With `own`, only that property's lines and
+ * share: other properties' shares are left out.
+ */
+export async function loadBudget(id: string, companyId?: string, search?: string, own?: string) {
+  if (own) companyId = own;
   const budget = await db.budget.findUnique({
     where: { id },
     include: {
@@ -313,6 +350,10 @@ export async function loadBudget(id: string, companyId?: string, search?: string
     const amount = Number(line.amount);
     const months = lineMonths({ amount, months: line.months });
     const mine = companyId ? Number(line.allocations.find((a) => a.companyId === companyId)?.percent ?? 0) : 100;
+    const single = line.allocations.length === 1 && Number(line.allocations[0]!.percent) === 100;
+    // Someone limited to their property never sees a shared line's whole
+    // figures: its amount, months and prices are their share or left out.
+    const hideWhole = !!own && !single;
     return {
       id: line.id,
       reference: line.reference,
@@ -321,19 +362,23 @@ export async function loadBudget(id: string, companyId?: string, search?: string
       // The application this line pays for, when one is linked from its page.
       application: line.application && !line.application.deletedAt ? { id: line.application.id, name: line.application.name } : null,
       category: line.category,
-      amount,
-      months,
+      amount: hideWhole ? share(amount, mine) : amount,
+      months: hideWhole ? months.map((m) => share(m, mine)) : months,
       evenlySpread: !Array.isArray(line.months),
-      quantity: line.quantity,
-      unitPrice: num(line.unitPrice),
-      associatedCost: num(line.associatedCost),
+      quantity: hideWhole ? null : line.quantity,
+      unitPrice: hideWhole ? null : num(line.unitPrice),
+      associatedCost: hideWhole ? null : num(line.associatedCost),
       priority: line.priority,
       capexType: line.capexType,
       period: line.period,
       locationCode: line.locationCode,
       justification: line.justification,
       notes: line.notes,
-      allocations: line.allocations.map((a) => ({ companyId: a.companyId, companyName: a.company.name, percent: Number(a.percent) })),
+      allocations: line.allocations
+        .filter((a) => !own || a.companyId === own)
+        .map((a) => ({ companyId: a.companyId, companyName: a.company.name, percent: Number(a.percent) })),
+      /** Paid wholly by one property: the only lines anyone but a System Administrator changes. */
+      single,
       /** The part in view: the whole line, or the chosen company's share. */
       inView: share(amount, mine),
       monthsInView: months.map((m) => share(m, mine)),
@@ -350,7 +395,8 @@ export async function loadBudget(id: string, companyId?: string, search?: string
   for (const line of lines) {
     for (const a of line.allocations) {
       const entry = byCompany.get(a.companyId) ?? { name: a.companyName, amount: 0 };
-      entry.amount += share(line.amount, a.percent);
+      // With `own`, allocations are already that property's only, and inView is its share.
+      entry.amount += own ? line.inView : share(line.amount, a.percent);
       byCompany.set(a.companyId, entry);
     }
   }
@@ -434,8 +480,9 @@ export async function previewBudgetImport(budgetId: string, file: File, sheetNam
 }
 
 /** Add the file's lines to a draft budget, each split as given. Vendors not yet known are added. */
-export async function commitBudgetImport(audit: AuditContext, budgetId: string, file: File, sheetName: string | null, allocations: AllocationInput[]) {
+export async function commitBudgetImport(audit: AuditContext, budgetId: string, file: File, sheetName: string | null, allocations: AllocationInput[], own?: string) {
   await draftBudget(db, budgetId);
+  checkOwnSplit(allocations, own);
   await checkAllocations(allocations);
   const a = await analyse(budgetId, file, sheetName);
   let added = 0;
@@ -528,9 +575,10 @@ export async function commitBudgetImport(audit: AuditContext, budgetId: string, 
  * quantities and prices. What is on screen: the chosen company's share and
  * the search, if any. Audited.
  */
-export async function exportBudget(audit: AuditContext, id: string, companyId?: string, search?: string) {
+export async function exportBudget(audit: AuditContext, id: string, companyId?: string, search?: string, own?: string) {
   const ExcelJS = (await import("exceljs")).default;
-  const { budget, lines, total, byMonth, byCompany } = await loadBudget(id, companyId, search);
+  const { budget, lines, total, byMonth, byCompany } = await loadBudget(id, companyId, search, own);
+  if (own) companyId = own;
   const company = companyId ? byCompany.find((c) => c.id === companyId)?.name : null;
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet(`${budget.year} ${budget.kind}`);
