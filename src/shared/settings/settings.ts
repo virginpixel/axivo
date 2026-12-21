@@ -61,6 +61,8 @@ export const SETTING_KEYS = {
   // Tickets (Doc 26)
   /** How many days after completion a ticket can still be reopened. */
   TICKET_SETTINGS: "tickets.settings",
+  /** The Telegram bot: token (encrypted), on/off, and which chat each property posts to. */
+  TELEGRAM: "telegram.config",
 
   // System
   MAINTENANCE_MODE: "system.maintenanceMode",
@@ -105,6 +107,7 @@ const DEFAULTS: Record<string, unknown> = {
   [SETTING_KEYS.LICENSE_ALERT_EMAILS]: [],
   [SETTING_KEYS.CONFIG_BACKUP]: { enabled: true, hour: 2 },
   [SETTING_KEYS.TICKET_SETTINGS]: { reopenDays: 7 },
+  [SETTING_KEYS.TELEGRAM]: { enabled: false, chats: {} },
   [SETTING_KEYS.MAINTENANCE_MODE]: { enabled: false, message: "" },
   [SETTING_KEYS.TUNNEL]: { enabled: false, hostname: "" },
   [SETTING_KEYS.BRANDING]: {

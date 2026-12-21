@@ -273,6 +273,7 @@ export async function setEmploymentStatus(
         where: { systemUser: { personId: id }, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      await tx.telegramLink.deleteMany({ where: { systemUser: { personId: id } } });
     }
     await recordAudit(
       { ...context, companyId: person.companyId },
@@ -572,6 +573,8 @@ export async function setSystemUserEnabled(
         where: { systemUserId, revokedAt: null },
         data: { revokedAt: new Date() },
       });
+      // A disabled account loses its Telegram link too (Doc 26).
+      await tx.telegramLink.deleteMany({ where: { systemUserId } });
     }
     await recordAudit(
       { ...context, companyId: user.person.companyId },

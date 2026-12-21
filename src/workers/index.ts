@@ -4,6 +4,9 @@ import {
   redisConnection, QUEUE_NAMES, getMaintenanceQueue, getConfigBackupQueue,
   type EmailJobPayload, type ConfigBackupJobPayload,
 } from "@/shared/queue/queue";
+import type { TelegramJobPayload } from "@/modules/telegram/notify";
+import { processTelegramJob } from "@/modules/telegram/outbound";
+import { startTelegramListener } from "@/modules/telegram/poller";
 import { runConfigBackup } from "@/modules/infrastructure/config-runner";
 import { runArpScan } from "@/modules/infrastructure/arp-runner";
 import { scheduledRunDue } from "@/modules/infrastructure/config-parse";
@@ -415,12 +418,23 @@ async function main(): Promise<void> {
     console.error(`[axivo-worker] Config backup job ${job?.id} failed:`, error.message);
   });
 
+  // Ticket updates to Telegram: one at a time, so posts and edits keep their order.
+  const telegramWorker = new Worker<TelegramJobPayload>(QUEUE_NAMES.TELEGRAM, (job) => processTelegramJob(job.data), {
+    connection,
+    concurrency: 1,
+  });
+  telegramWorker.on("failed", (job, error) => {
+    console.error(`[axivo-worker] Telegram job ${job?.name} failed:`, error.message);
+  });
+  const telegramListener = startTelegramListener();
+
   await scheduleRecurringJobs();
   console.log("[axivo-worker] Worker ready; recurring jobs scheduled.");
 
   const shutdown = async () => {
     console.log("[axivo-worker] Shutting down gracefully...");
-    await Promise.allSettled([emailWorker.close(), maintenanceWorker.close(), configBackupWorker.close()]);
+    telegramListener.stop();
+    await Promise.allSettled([emailWorker.close(), maintenanceWorker.close(), configBackupWorker.close(), telegramWorker.close()]);
     await db.$disconnect();
     process.exit(0);
   };

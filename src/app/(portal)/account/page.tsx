@@ -4,6 +4,8 @@ import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/ui/card";
 import { formatDateTime } from "@/shared/utils";
 import { ChangePasswordForm } from "./change-password-form";
+import { TelegramLink } from "./telegram-link";
+import { getTelegramConfig } from "@/modules/telegram/config";
 
 export const metadata = { title: "My account" };
 export const dynamic = "force-dynamic";
@@ -17,6 +19,10 @@ export default async function AccountPage() {
   const sessions = await db.session.count({
     where: { systemUserId: user.userId, revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
   });
+  // Telegram is for people who work tickets, once the bot is set up (Doc 26).
+  const telegram = user.permissions.has("tickets.work") ? await getTelegramConfig() : null;
+  const telegramReady = !!telegram?.enabled && !!telegram.tokenCiphertext && !!telegram.botUsername;
+  const telegramLink = telegramReady ? await db.telegramLink.findUnique({ where: { systemUserId: user.userId } }) : null;
 
   return (
     <div>
@@ -55,6 +61,25 @@ export default async function AccountPage() {
             <ChangePasswordForm />
           </CardContent>
         </Card>
+        {telegramReady ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Telegram</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <TelegramLink
+                botUsername={telegram!.botUsername!}
+                linkedAs={
+                  telegramLink
+                    ? telegramLink.telegramUsername
+                      ? `@${telegramLink.telegramUsername}`
+                      : (telegramLink.telegramName ?? "your Telegram")
+                    : null
+                }
+              />
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </div>
   );

@@ -665,6 +665,8 @@ model SystemUser {
 
   loginCodes      LoginCode[]
   ticketCompanies SystemUserTicketCompany[]
+  telegramLink    TelegramLink?
+  telegramCodes   TelegramLinkCode[]
   ticketsAssigned Ticket[]                  @relation("TicketAssignee")
   ticketsLogged   Ticket[]                  @relation("TicketLoggedBy")
   ticketEvents    TicketEvent[]
@@ -3038,19 +3040,20 @@ model Ticket {
   createdAt            DateTime       @default(now()) @map("created_at")
   updatedAt            DateTime       @updatedAt @map("updated_at")
 
-  company       Company            @relation(fields: [companyId], references: [id])
-  category      TicketCategory     @relation(fields: [categoryId], references: [id])
-  application   Application?       @relation(fields: [applicationId], references: [id], onDelete: SetNull)
-  location      Location?          @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  asset         Asset?             @relation(fields: [assetId], references: [id], onDelete: SetNull)
-  requester     Person             @relation("TicketRequester", fields: [requesterPersonId], references: [id])
-  requestedFor  Person?            @relation("TicketRequestedFor", fields: [requestedForPersonId], references: [id])
-  loggedBy      SystemUser?        @relation("TicketLoggedBy", fields: [loggedByUserId], references: [id])
-  assignee      SystemUser?        @relation("TicketAssignee", fields: [assigneeUserId], references: [id])
-  relatedTicket Ticket?            @relation("TicketRelated", fields: [relatedTicketId], references: [id], onDelete: SetNull)
-  followUps     Ticket[]           @relation("TicketRelated")
-  events        TicketEvent[]
-  attachments   TicketAttachment[]
+  company          Company            @relation(fields: [companyId], references: [id])
+  category         TicketCategory     @relation(fields: [categoryId], references: [id])
+  application      Application?       @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  location         Location?          @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  asset            Asset?             @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  requester        Person             @relation("TicketRequester", fields: [requesterPersonId], references: [id])
+  requestedFor     Person?            @relation("TicketRequestedFor", fields: [requestedForPersonId], references: [id])
+  loggedBy         SystemUser?        @relation("TicketLoggedBy", fields: [loggedByUserId], references: [id])
+  assignee         SystemUser?        @relation("TicketAssignee", fields: [assigneeUserId], references: [id])
+  relatedTicket    Ticket?            @relation("TicketRelated", fields: [relatedTicketId], references: [id], onDelete: SetNull)
+  followUps        Ticket[]           @relation("TicketRelated")
+  events           TicketEvent[]
+  attachments      TicketAttachment[]
+  telegramMessages TelegramMessage[]
 
   @@index([companyId, status])
   @@index([requesterPersonId])
@@ -3125,4 +3128,85 @@ model TicketAttachment {
 
   @@index([ticketId])
   @@map("ticket_attachments")
+}
+
+// =============================================================================
+// Telegram (Document 26)
+// =============================================================================
+
+/// An IT account's Telegram identity, so the bot knows who taps a button.
+model TelegramLink {
+  id               String    @id @default(uuid()) @db.Uuid
+  systemUserId     String    @unique @map("system_user_id") @db.Uuid
+  telegramUserId   BigInt    @unique @map("telegram_user_id")
+  /// The private chat with the bot (the same number as the user for private chats).
+  chatId           BigInt    @map("chat_id")
+  telegramUsername String?   @map("telegram_username")
+  telegramName     String?   @map("telegram_name")
+  /// A note the bot is waiting for: "hold" or "complete".
+  pendingAction    String?   @map("pending_action")
+  pendingTicketId  String?   @map("pending_ticket_id") @db.Uuid
+  pendingAt        DateTime? @map("pending_at")
+  linkedAt         DateTime  @default(now()) @map("linked_at")
+
+  systemUser SystemUser @relation(fields: [systemUserId], references: [id], onDelete: Cascade)
+
+  @@map("telegram_links")
+}
+
+/// One-time code behind the "Link Telegram" button. Only the hash is stored.
+model TelegramLinkCode {
+  id           String    @id @default(uuid()) @db.Uuid
+  systemUserId String    @map("system_user_id") @db.Uuid
+  codeHash     String    @unique @map("code_hash")
+  expiresAt    DateTime  @map("expires_at")
+  consumedAt   DateTime? @map("consumed_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  systemUser SystemUser @relation(fields: [systemUserId], references: [id], onDelete: Cascade)
+
+  @@index([systemUserId])
+  @@map("telegram_link_codes")
+}
+
+enum TelegramMessageKind {
+  /// The ticket's post in the group or channel.
+  GROUP_POST
+  /// The ticket with its buttons, in an IT person's private chat.
+  PRIVATE_CARD
+  /// Anything else the bot sent about the ticket in a private chat.
+  PRIVATE_NOTE
+}
+
+/// Messages the bot sent about tickets, so it can edit them later and
+/// know which ticket a reply is about.
+model TelegramMessage {
+  id           String              @id @default(uuid()) @db.Uuid
+  ticketId     String              @map("ticket_id") @db.Uuid
+  kind         TelegramMessageKind @map("kind")
+  chatId       BigInt              @map("chat_id")
+  messageId    Int                 @map("message_id")
+  /// The IT account whose private chat this is. Empty for group posts.
+  systemUserId String?             @map("system_user_id") @db.Uuid
+  /// Set when a newer group post replaced this one.
+  supersededAt DateTime?           @map("superseded_at")
+  createdAt    DateTime            @default(now()) @map("created_at")
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([chatId, messageId])
+  @@index([ticketId, kind])
+  @@map("telegram_messages")
+}
+
+/// Groups and channels the bot has been added to, offered in Settings.
+model TelegramChat {
+  chatId    BigInt   @id @map("chat_id")
+  title     String   @map("title")
+  type      String   @map("type")
+  /// The bot's place in the chat: member, administrator, left, kicked.
+  botStatus String   @map("bot_status")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("telegram_chats")
 }

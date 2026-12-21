@@ -37,6 +37,8 @@ import { deleteLocationAction } from "@/modules/organization/actions";
 import { deleteDeviceTypeAction } from "@/modules/infrastructure/actions";
 import { DeviceTypeDialog, DeviceTypeToggle } from "./device-type-dialogs";
 import { TicketCategoryDialog, TicketCategoryRowActions, TicketSettingsForm } from "./ticket-settings";
+import { TelegramChatsForm, TelegramTokenForm } from "./telegram-settings";
+import { availableChats, getTelegramConfig, readListenerStatus } from "@/modules/telegram/config";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -54,6 +56,7 @@ const TABS = [
   { key: "currencies", label: "Currencies" },
   { key: "device-types", label: "Device Types" },
   { key: "tickets", label: "Tickets" },
+  { key: "telegram", label: "Telegram" },
   { key: "security", label: "Security" },
   { key: "email", label: "Email (SMTP)" },
   { key: "notifications", label: "Notifications" },
@@ -110,6 +113,7 @@ export default async function SettingsPage({
           {tab === "currencies" ? <CurrenciesTab canManage={canManage} /> : null}
           {tab === "device-types" ? <DeviceTypesTab canManage={canManage} /> : null}
           {tab === "tickets" ? <TicketsTab canManage={user.permissions.has("tickets.manage")} /> : null}
+          {tab === "telegram" ? <TelegramTab canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "security" ? <SecurityTab canManage={canSecurity} /> : null}
           {tab === "email" ? <EmailTab canManage={canManage} /> : null}
           {tab === "notifications" ? <NotificationsTab canManage={canManage} /> : null}
@@ -446,6 +450,50 @@ async function TicketsTab({ canManage }: { canManage: boolean }) {
         <h2 className="mb-3 text-base font-semibold">Reopening</h2>
         <TicketSettingsForm reopenDays={settings.reopenDays} canManage={canManage} />
       </section>
+    </div>
+  );
+}
+
+/** The Telegram bot for tickets (Doc 26). */
+async function TelegramTab({ canManage }: { canManage: boolean }) {
+  const [config, chats, companies, status, linked] = await Promise.all([
+    getTelegramConfig(),
+    availableChats(),
+    db.company.findMany({ where: { isActive: true, deletedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    readListenerStatus(),
+    db.telegramLink.count(),
+  ]);
+  const connected = !!config.tokenCiphertext && !!config.botUsername;
+  const fresh = status && Date.now() - new Date(status.at).getTime() < 3 * 60_000;
+  let health: { text: string; tone: string } | null = null;
+  if (connected && config.enabled) {
+    if (status && !status.ok && fresh) health = { text: status.error ?? "Telegram is not answering.", tone: "text-danger" };
+    else if (status?.ok && fresh) health = { text: `Listening for messages. ${linked} ${linked === 1 ? "person has" : "people have"} linked Telegram.`, tone: "text-muted-foreground" };
+    else health = { text: "Not listening. Check that the worker is running.", tone: "text-danger" };
+  }
+  return (
+    <div className="space-y-8">
+      <section aria-label="Bot">
+        <h2 className="text-base font-semibold">Bot</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          New tickets are posted to your IT group with an Acknowledge button. The rest happens in each person&apos;s private chat with the bot.
+        </p>
+        <TelegramTokenForm botUsername={connected ? config.botUsername! : null} canManage={canManage} />
+        {health ? <p className={`mt-2 text-sm ${health.tone}`}>{health.text}</p> : null}
+      </section>
+      {connected ? (
+        <section aria-label="Chats">
+          <h2 className="mb-3 text-base font-semibold">Chats</h2>
+          <TelegramChatsForm
+            enabled={config.enabled}
+            defaultChatId={config.defaultChatId ?? null}
+            chats={config.chats}
+            companies={companies}
+            available={chats}
+            canManage={canManage}
+          />
+        </section>
+      ) : null}
     </div>
   );
 }

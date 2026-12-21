@@ -13,6 +13,8 @@ export const QUEUE_NAMES = {
   MAINTENANCE: "axivo-maintenance",
   /** Configuration backups: one run at a time, so two never log in at once. */
   CONFIG_BACKUP: "axivo-config-backup",
+  /** Ticket updates sent to Telegram, one at a time so they arrive in order. */
+  TELEGRAM: "axivo-telegram",
 } as const;
 
 export interface ConfigBackupJobPayload {
@@ -118,4 +120,23 @@ export function getConfigBackupQueue(): Queue {
 
 export async function enqueueConfigBackup(payload: ConfigBackupJobPayload): Promise<void> {
   await getConfigBackupQueue().add(payload.trigger === "SCHEDULED" ? "scheduled" : "manual", payload);
+}
+
+let telegramQueue: Queue | null = null;
+
+export function getTelegramQueue(): Queue {
+  if (!telegramQueue) {
+    telegramQueue = new Queue(QUEUE_NAMES.TELEGRAM, {
+      connection: redisConnection(),
+      defaultJobOptions: {
+        // A job that fails before anything reached Telegram is retried; one
+        // that fails half way logs and stops, so nothing is posted twice.
+        attempts: 4,
+        backoff: { type: "exponential", delay: 15_000 },
+        removeOnComplete: { age: 24 * 3600, count: 2000 },
+        removeOnFail: { age: 7 * 24 * 3600 },
+      },
+    });
+  }
+  return telegramQueue;
 }

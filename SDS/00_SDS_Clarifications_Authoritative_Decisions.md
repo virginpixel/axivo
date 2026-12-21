@@ -378,8 +378,12 @@ Decisions:
     days, or raise a new ticket linked to the old one.
 -   IT can log tickets for people who phone, walk in or email, such as
     the General Manager. There is no VIP flag.
--   Telegram: the bot posts to a group or channel, takes status changes
-    from buttons, and posts every update in the same chat.
+-   Telegram: the group or channel stays quiet. It gets the new ticket
+    with an Acknowledge button, and a short line when it is completed
+    (who and how long). Everything else goes to the assignee's private
+    chat with the bot: hold, resume, complete, the requester's comments,
+    and replies back to the requester. There is no Start button in
+    Telegram (decided 2026-12-21).
 -   Replying to ticket emails is left for later. New emails do not
     create tickets.
 -   Times are measured only. No targets or escalations in this version.

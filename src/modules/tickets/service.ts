@@ -1,4 +1,3 @@
-import "server-only";
 import type { Prisma, TicketEventType, TicketStatus } from "@prisma/client";
 import { db, type DbClient } from "@/shared/db";
 import { nextCounterValue } from "@/shared/counters";
@@ -20,6 +19,7 @@ import {
   type TicketPriorityValue,
 } from "@/modules/tickets/labels";
 import type { LoggedTicketInput, TicketInput } from "@/modules/tickets/validators";
+import { telegramTicketEvent, type TicketTelegramEvent } from "@/modules/telegram/notify";
 
 /**
  * Ticketing (SDS Doc 26). Tickets have no approvals: a person raises one, IT
@@ -470,6 +470,7 @@ export async function createTicket(user: TicketUser, context: AuditContext, inpu
       await alertUser(worker.id, user.userId, `New ticket ${full.number}`, `${full.company.name}: ${full.title}`, full.id);
     }
   }
+  await telegramTicketEvent({ ticketId: ticket.id, event: "created", actorUserId: user.userId });
   return ticket;
 }
 
@@ -494,6 +495,16 @@ function heldSeconds(ticket: { status: TicketStatus; holdStartedAt: Date | null 
   if (ticket.status !== "ON_HOLD" || !ticket.holdStartedAt) return 0;
   return Math.max(0, Math.round((now.getTime() - ticket.holdStartedAt.getTime()) / 1000));
 }
+
+const TELEGRAM_EVENT: Record<ItAction, TicketTelegramEvent> = {
+  acknowledge: "acknowledged",
+  start: "started",
+  hold: "held",
+  resume: "resumed",
+  complete: "completed",
+  cancel: "cancelled",
+  release: "released",
+};
 
 export interface ChangeSource {
   source?: "WEB" | "TELEGRAM" | "EMAIL";
@@ -591,6 +602,12 @@ export async function changeStatus(
     await emailRequester(full, "ticket_cancelled", { note: noteHtml(trimmed!) }, null);
     await alertUser(ticket.assigneeUserId, user.userId, `Ticket ${ticket.number} was cancelled`, trimmed!, ticket.id);
   }
+  await telegramTicketEvent({
+    ticketId: ticket.id,
+    event: TELEGRAM_EVENT[action],
+    actorUserId: user.userId,
+    previousAssigneeUserId: ticket.assigneeUserId,
+  });
   return full;
 }
 
@@ -646,6 +663,7 @@ export async function assignTicket(user: TicketUser, context: AuditContext, tick
   const full = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id }, include: NOTICE_INCLUDE });
   await emailRequester(full, wasNew ? "ticket_acknowledged" : "ticket_reassigned", {}, null);
   await alertUser(target.id, user.userId, `Ticket ${full.number} is assigned to you`, full.title, full.id);
+  await telegramTicketEvent({ ticketId: ticket.id, event: "assigned", actorUserId: user.userId, previousAssigneeUserId: ticket.assigneeUserId });
   return full;
 }
 
@@ -681,6 +699,7 @@ export async function setPriority(user: TicketUser, context: AuditContext, ticke
       tx,
     );
   });
+  await telegramTicketEvent({ ticketId: ticket.id, event: "priority", actorUserId: user.userId });
 }
 
 // ---------------------------------------------------------------------------
@@ -762,6 +781,7 @@ export async function reopenTicket(user: TicketUser, context: AuditContext, tick
       await alertUser(worker.id, user.userId, `Ticket ${ticket.number} was reopened`, `${full.company.name}: ${full.title}`, ticket.id);
     }
   }
+  await telegramTicketEvent({ ticketId: ticket.id, event: "reopened", actorUserId: user.userId, previousAssigneeUserId: ticket.assigneeUserId });
   return full;
 }
 
@@ -811,6 +831,7 @@ export async function cancelOwnTicket(user: TicketUser, context: AuditContext, t
   const full = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id }, include: NOTICE_INCLUDE });
   await emailRequester(full, "ticket_cancelled", { note: trimmed ? noteHtml(trimmed) : "Cancelled by the requester." }, user.personId);
   await alertUser(ticket.assigneeUserId, user.userId, `Ticket ${ticket.number} was cancelled`, trimmed ?? full.title, ticket.id);
+  await telegramTicketEvent({ ticketId: ticket.id, event: "cancelled", actorUserId: user.userId, previousAssigneeUserId: ticket.assigneeUserId });
 }
 
 export async function addComment(
@@ -840,7 +861,7 @@ export async function addComment(
   // Someone who is both IT and the requester writes as the requester unless
   // the note is internal: the requester side is the more visible one.
   const internal = input.internal && asIt;
-  await db.$transaction(async (tx) => {
+  const eventId = await db.$transaction(async (tx) => {
     const event = await tx.ticketEvent.create({
       data: {
         ticketId: ticket.id,
@@ -871,12 +892,14 @@ export async function addComment(
       },
       tx,
     );
+    return event.id;
   });
 
   if (internal) return;
   const full = await db.ticket.findUniqueOrThrow({ where: { id: ticket.id }, include: NOTICE_INCLUDE });
   if (asRequester) {
     await alertUser(ticket.assigneeUserId, user.userId, `New comment on ${ticket.number}`, note || "Added pictures.", ticket.id);
+    await telegramTicketEvent({ ticketId: ticket.id, event: "requester_comment", actorUserId: user.userId, commentEventId: eventId });
   } else {
     await emailRequester(
       full,

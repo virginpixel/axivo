@@ -129,15 +129,15 @@ change is recorded.
 ## Notifications
 | Event | Requester (email) | IT (in-app) | Telegram |
 |---|---|---|---|
-| Ticket raised | Confirmation with the number | IT for the property | New ticket post with buttons |
-| Acknowledged | Who is on it | - | Update |
-| On hold | The reason | - | Update |
-| Comment from IT | The comment | - | - |
-| Comment from requester | - | Yes | Update |
-| Completed | The completion note, and how to reopen | - | Update |
-| Reopened | The reason | Assignee, or IT for the property if back in the queue | Update |
-| Reassigned | Who is on it now | New assignee | Update |
-| Cancelled | The reason | Assignee | Update |
+| Ticket raised | Confirmation with the number | IT for the property | Group: new post with Acknowledge |
+| Acknowledged | Who is on it | - | Group post edited; assignee gets it privately |
+| On hold | The reason | - | Group post edited |
+| Comment from IT | The comment | - | - (can be sent from the private chat) |
+| Comment from requester | - | Yes | Assignee, privately |
+| Completed | The completion note, and how to reopen | - | Group post edited, plus one reply: who and how long |
+| Reopened | The reason | Assignee, or IT for the property if back in the queue | Assignee privately, or a fresh group post |
+| Reassigned | Who is on it now | New assignee | Group post edited; both people told privately |
+| Cancelled | The reason | Assignee | Group post edited |
 
 The person who made a change is not emailed about it. Internal notes
 never go to the requester or to Telegram.
@@ -148,35 +148,59 @@ Adding email replies to tickets is a later phase; it needs the ticket
 mailbox decided first.
 
 ## Telegram
+The group or channel stays quiet. Work happens in each IT person's
+private chat with the bot (decided 2026-12-21).
+
 - A System Administrator creates a bot in BotFather and puts its token
   in Settings → Telegram. The token is stored encrypted.
 - The bot is added to a Telegram group or channel. Settings holds one
-  default chat, and each property can have its own chat instead.
+  default chat, and each property can have its own chat instead. Chats
+  the bot has been added to are listed there to pick from.
 - The worker asks Telegram for updates (long polling). Axivo needs
   internet access out to Telegram, but no public address and no
   webhook.
-- **Linking:** each IT user opens "Link Telegram" on their profile,
-  which opens a private chat with the bot using a one-time code (valid
-  15 minutes). After that the bot knows which Axivo user taps a button.
+- **Linking:** each IT user opens "Link Telegram" on My account, which
+  opens a private chat with the bot using a one-time code (valid 15
+  minutes). After that the bot knows which Axivo user taps a button.
   Unlinking is on the same page. Disabling the user unlinks them.
-- **New ticket post:** number, property, location, category,
-  title, requester, the first 300 characters of the description, a link
-  to the ticket, and buttons.
-- **Buttons:** Acknowledge on a new ticket. After that, Start, On hold
-  and Complete, for the assignee. The post is edited to show the current
-  status and who has it. Each change is also posted as a reply under the
-  ticket's post, so the history shows in the same chat.
-- **Notes from Telegram:** On hold and Complete need a note. The bot
-  asks in the private chat with the user ("Send the completion note for
-  TKT-2026-000123"). The next message there becomes the note. /cancel
-  stops it.
-- **Commands** in the private chat: /mine (my open tickets), /open (the
-  open queue for my properties), /ticket TKT-2026-000123.
+
+**In the group**
+- **New ticket post:** number, property, location, category, title,
+  requester, the first 300 characters of the description, a link to
+  the ticket, and an **Acknowledge** button.
+- When someone acknowledges (or IT assigns it), the post is edited to
+  say who has it. Status changes edit the post quietly; they add no new
+  messages.
+- **Completed:** the post is edited, and one short reply goes under it:
+  who completed it and how long it took (raised to completed).
+- Cancelled: the post is edited. No new message.
+- When a ticket goes back to the queue (released, or reopened with no
+  assignee), a fresh post with Acknowledge appears and the old post
+  says so.
+
+**In the private chat**
+- After acknowledging, the assignee gets the ticket with **On hold**
+  and **Complete** (or **Resume** and **Complete** while on hold).
+  There is no Start button in Telegram; completing from Acknowledged is
+  allowed.
+- On hold and Complete need a note. The bot asks ("Send the completion
+  note for TKT-2026-000123"). The next message becomes the note.
+  /cancel stops it. The question lapses after 15 minutes.
+- The requester's comments go to the assignee here.
+- **Replying:** replying to one of the bot's messages about a ticket
+  adds a comment, which is emailed to the requester as usual. Internal
+  notes are only added in Axivo.
+- Reassigned: the new assignee gets the ticket; the old one is told.
+  Reopened with the same assignee: they are told here.
+- **Commands:** /mine (my open tickets), /open (the open queue for my
+  properties), /ticket TKT-2026-000123, /cancel, /help.
+
+**Rules**
 - A tap from someone who is not linked, or who does not have that
   property, gets a short "You can't do this" pop-up and changes nothing.
 - Photos are not sent to Telegram. Ticket text is, so the requester's
   name and description pass through Telegram. The bot never sends
-  passwords or credentials.
+  passwords, credentials or internal notes.
 - Every Telegram action is recorded in the audit log as the linked user.
 
 ## Timing
