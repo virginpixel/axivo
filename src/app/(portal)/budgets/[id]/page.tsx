@@ -70,7 +70,7 @@ export default async function BudgetPage({
     companies,
     vendors,
     usedBy: [...new Map(lines.filter((l) => l.locationCode).map((l) => [l.locationCode!.toLowerCase(), l.locationCode!])).values()].sort(),
-    canCreateVendors: user.permissions.has("settings.manage"),
+    canCreateVendors: user.permissions.has("settings.manage") || user.permissions.has("budgets.manage"),
   };
   const lastShares = lines.length > 0
     ? lines[lines.length - 1]!.allocations.map((a) => ({ companyId: a.companyId, percent: String(a.percent) }))

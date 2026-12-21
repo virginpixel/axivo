@@ -367,7 +367,7 @@ export function PurchaseDialog({
               <Label htmlFor="pur-supplier">Vendor</Label>
               <Combobox
                 id="pur-supplier" value={form.vendorId}
-                placeholder={vendors.length ? "Select vendor…" : "Add vendors in Settings → Vendors"}
+                placeholder="Select vendor…"
                 emptyLabel="None"
                 options={vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
                 onChange={(value) => setForm({ ...form, vendorId: value })}

@@ -434,7 +434,7 @@ export function AssetDialog({
               onCreate={createHandler(quickCreateManufacturerAction)}
               createNoun="manufacturer"
             />
-            <HelperText>Managed in Settings, Manufacturers.</HelperText>
+            <HelperText>Not listed? Type the name to add it.</HelperText>
           </div>
           <div>
             <Label htmlFor="asset-model">Model</Label>

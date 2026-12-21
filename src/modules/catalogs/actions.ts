@@ -598,11 +598,14 @@ export async function setBaseCurrencyAction(code: string): Promise<ActionResult<
 
 // ---------------------------------------------------------------------------
 // Inline quick-create (used by CreatableCombobox). Return {value,label}.
+// Vendors, manufacturers and models can be added here by anyone who manages
+// the records that use them (IT Administrators), not only Settings. Editing
+// and deleting them stays in Settings.
 // ---------------------------------------------------------------------------
 
 export async function quickCreateManufacturerAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("settings.manage");
+    const { audit } = await requirePermission("settings.manage", "assets.manage");
     const trimmed = name.trim();
     if (!trimmed) throw new BusinessRuleError("Enter a name.");
     const existing = await db.manufacturer.findFirst({ where: { name: { equals: trimmed, mode: "insensitive" }, deletedAt: null } });
@@ -635,7 +638,7 @@ async function findOrCreateVendor(audit: AuditContext, name: string) {
 /** Inline vendor creation for pickers that store the vendor's NAME (assets). */
 export async function quickCreateVendorAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("settings.manage");
+    const { audit } = await requirePermission("settings.manage", "assets.manage", "contracts.manage", "licenses.manage", "budgets.manage");
     const item = await findOrCreateVendor(audit, name);
     return ok({ value: item.name, label: item.name });
   } catch (error) {
@@ -649,7 +652,7 @@ export async function quickCreateVendorAction(name: string): Promise<ActionResul
  */
 export async function quickCreateVendorIdAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("settings.manage");
+    const { audit } = await requirePermission("settings.manage", "assets.manage", "contracts.manage", "licenses.manage", "budgets.manage");
     const item = await findOrCreateVendor(audit, name);
     return ok({ value: item.id, label: item.name });
   } catch (error) {
@@ -659,7 +662,7 @@ export async function quickCreateVendorIdAction(name: string): Promise<ActionRes
 
 export async function quickCreateAssetModelAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("settings.manage");
+    const { audit } = await requirePermission("settings.manage", "assets.manage");
     const trimmed = name.trim();
     if (!trimmed) throw new BusinessRuleError("Enter a name.");
     const existing = await db.assetModel.findFirst({ where: { name: { equals: trimmed, mode: "insensitive" }, deletedAt: null } });

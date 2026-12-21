@@ -150,7 +150,7 @@ export function ContractDialog({
               onCreate={createHandler(quickCreateVendorIdAction)}
               createNoun="vendor"
             />
-            <HelperText>Vendors are managed in Settings, Vendors.</HelperText>
+            <HelperText>Not listed? Type the name to add it.</HelperText>
             <FieldError message={fieldErrors.vendorId} />
           </div>
           <div>

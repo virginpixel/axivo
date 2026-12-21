@@ -189,6 +189,11 @@ action):
   Administrator.
 - Ticket properties beyond your own are set only by a System
   Administrator.
+- Vendors, manufacturers and models can be added from a form by anyone
+  who manages the records that use them: assets (manufacturers and
+  models), and assets, contracts, licenses or budgets (vendors). By
+  default that is IT Administrators. Editing and deleting them stays
+  with settings.manage (decided 21 December 2026).
 
 ------------------------------------------------------------------------
 

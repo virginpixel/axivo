@@ -231,6 +231,21 @@ describe("accounts", () => {
   });
 });
 
+describe("vendors, manufacturers and models", () => {
+  it("lets an IT Administrator add them from a form, but not IT Support, and not edit them", async () => {
+    const catalogs = await import("@/modules/catalogs/actions");
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const itSupport = await load("IT_SUPPORT", ids.hrh!);
+    expect(await as(itAdmin, () => catalogs.quickCreateVendorIdAction("Island Tech Supplies"))).toMatchObject({ ok: true });
+    expect(await as(itAdmin, () => catalogs.quickCreateVendorAction("Island Tech Supplies"))).toMatchObject({ ok: true });
+    expect(await as(itAdmin, () => catalogs.quickCreateManufacturerAction("Ubiquiti Test"))).toMatchObject({ ok: true });
+    expect(await as(itAdmin, () => catalogs.quickCreateAssetModelAction("UniFi U7 Test"))).toMatchObject({ ok: true });
+    expect(await as(itSupport, () => catalogs.quickCreateVendorIdAction("Another Vendor"))).toMatchObject({ ok: false, kind: "authorization" });
+    const vendor = await db.vendor.findFirstOrThrow({ where: { name: "Island Tech Supplies" } });
+    expect(await as(itAdmin, () => catalogs.deleteVendorAction(vendor.id))).toMatchObject({ ok: false, kind: "authorization" });
+  });
+});
+
 describe("each property's records stay with it", () => {
   it("answers 'not found' when a Hard Rock IT Administrator reaches for Crossroads records", async () => {
     const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);

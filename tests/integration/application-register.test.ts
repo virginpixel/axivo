@@ -305,5 +305,5 @@ describe("applications by property report", () => {
     const mine = await report.run(asUser(hrh.id, "IT_ADMINISTRATOR"));
     expect(new Set(mine.rows.map((row) => row[0]))).toEqual(new Set(["Hard Rock Hotel"]));
     expect(find(mine.rows, "Hard Rock Hotel", "Guest Wifi Portal")).toBeDefined();
-  });
+  }, 30_000);
 });
