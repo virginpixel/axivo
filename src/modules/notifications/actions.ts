@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
-import { assertInCompany, companyWhere } from "@/shared/auth/scope";
+import { assertInCompany, companyWhere, isGlobal } from "@/shared/auth/scope";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { requirePermission, requireUser } from "@/shared/auth/guard";
 import { recordAudit } from "@/shared/audit/audit";
@@ -99,7 +99,11 @@ const templateSchema = z
 /** Saving a template creates a new version; history is preserved (Doc 14 Ch2). */
 export async function saveTemplateAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
-    const { audit } = await requirePermission("notifications.manage");
+    const { audit, user } = await requirePermission("notifications.manage");
+    // Every property's emails are written from the same templates (Doc 14 Ch2).
+    if (!isGlobal(user)) {
+      throw new BusinessRuleError("Only someone who covers every property can change a template, because every property uses it.");
+    }
     const input = parse(templateSchema, raw);
     const latest = await db.notificationTemplate.findFirst({
       where: { key: input.key },

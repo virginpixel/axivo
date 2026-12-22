@@ -252,6 +252,19 @@ describe("the mail password", () => {
   });
 });
 
+describe("email templates", () => {
+  it("are changed only by someone who covers every property", async () => {
+    const { saveTemplateAction } = await import("@/modules/notifications/actions");
+    const template = { key: "request_rejected", name: "Request Rejected", type: "REQUEST_REJECTED", subject: "Changed", body: "Changed" };
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const save = (user: User) => as(user, () => saveTemplateAction(template));
+    expect(await save(itAdmin)).toMatchObject({ ok: false, error: expect.stringContaining("covers every property") });
+    expect(await db.notificationTemplate.count({ where: { key: "request_rejected", subject: "Changed" } })).toBe(0);
+    expect(await save({ ...itAdmin, allCompanies: true })).toMatchObject({ ok: true });
+    expect(await save(await load("SYSTEM_ADMINISTRATOR", ids.cxr!))).toMatchObject({ ok: true });
+  });
+});
+
 describe("text in emails", () => {
   it("is escaped in the body and kept to one line in the subject", async () => {
     const { queueNotification } = await import("@/modules/notifications/service");

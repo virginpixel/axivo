@@ -1,4 +1,4 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getEmailChrome } from "@/modules/notifications/service";
@@ -29,6 +29,7 @@ export default async function NotificationsPage({
   const pageSize = 10;
   const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("notifications.manage");
+  const canEditTemplates = canManage && isGlobalAdmin;
   const companyScope = isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] };
 
   const where: Prisma.NotificationWhereInput = {
@@ -134,7 +135,9 @@ export default async function NotificationsPage({
                   <TD><StatusBadge status={notification.status} /></TD>
                   {canManage ? (
                     <TD className="text-right">
-                      <NotificationRowActions notificationId={notification.id} status={notification.status} />
+                      {coversCompany(user, notification.companyId) ? (
+                        <NotificationRowActions notificationId={notification.id} status={notification.status} />
+                      ) : null}
                     </TD>
                   ) : null}
                 </TR>
@@ -157,12 +160,15 @@ export default async function NotificationsPage({
       )}
 
       <section aria-label="Notification templates" className="mt-8">
-        <h2 className="mb-3 text-base font-semibold">Templates</h2>
+        <h2 className="text-base font-semibold">Templates</h2>
+        <p className="mb-3 mt-1 text-sm text-muted-foreground">
+          Every property uses these{canManage && !canEditTemplates ? ", so only someone who covers every property can change them" : ""}.
+        </p>
         <Table>
           <THead>
             <TR>
               <TH>Key</TH><TH>Name</TH><TH>Type</TH><TH>Subject</TH><TH>Version</TH>
-              {canManage ? <TH className="text-right">Actions</TH> : null}
+              {canEditTemplates ? <TH className="text-right">Actions</TH> : null}
             </TR>
           </THead>
           <TBody>
@@ -173,7 +179,7 @@ export default async function NotificationsPage({
                 <TD className="text-xs">{template.type}</TD>
                 <TD className="max-w-72 truncate text-xs">{template.subject}</TD>
                 <TD>v{template.version}</TD>
-                {canManage ? (
+                {canEditTemplates ? (
                   <TD className="text-right">
                     <TemplateDialog
                       template={{

@@ -77,7 +77,7 @@ export const PERMISSIONS = {
 
   // Notifications
   "notifications.view": "View notification history",
-  "notifications.manage": "Manage templates, resend and cancel notifications",
+  "notifications.manage": "Resend and cancel notifications, and edit the email templates when the account covers every property",
 
   // Reports
   "reports.view": "View reports and dashboards",

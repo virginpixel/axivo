@@ -122,6 +122,8 @@ Variables are resolved automatically at send time.
 ### Business Rules
 
 - Templates are versioned.
+- Every property uses the same templates, so only someone who covers every
+  property may change them.
 - Disabled templates cannot be used for new notifications.
 - Existing delivery history remains unchanged.
 
