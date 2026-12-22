@@ -38,7 +38,7 @@ One phone-friendly page at `/me`, after sign-in. The site root sends
 signed-in people to their own home (Staff to `/me`, IT to the
 dashboard) and everyone else to sign-in:
 - **New ticket**
-- **My tickets**: tickets raised by them or for them
+- **My tickets**: tickets raised by them or for them, ten to a page
 - **Request forms**: the request forms (Document 22), at `/r`
 - **My requests**: requests they raised or that are for them (Document 09
   Chapter 9)

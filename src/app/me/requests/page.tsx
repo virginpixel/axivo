@@ -1,18 +1,24 @@
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { listMyRequests } from "@/modules/requests/mine";
 import { cn } from "@/shared/utils";
+import { BackLink } from "@/shared/ui/navigation-memory";
+import { Pagination } from "@/shared/ui/page";
 import { staffPageUser } from "../staff-page";
 import { MyRequestList } from "./my-request-list";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My requests" };
 
-export default async function MyRequestsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view } = await searchParams;
+export default async function MyRequestsPage({ searchParams }: { searchParams: Promise<{ view?: string; page?: string }> }) {
+  const { view, page: asked } = await searchParams;
   const closed = view === "closed";
-  const user = await staffPageUser(closed ? "/me/requests?view=closed" : "/me/requests");
-  const requests = await listMyRequests(user, closed);
+  const hrefFor = (page: number) => {
+    const query = [closed ? "view=closed" : "", page > 1 ? `page=${page}` : ""].filter(Boolean).join("&");
+    return query ? `/me/requests?${query}` : "/me/requests";
+  };
+  const user = await staffPageUser(hrefFor(Number(asked) || 1));
+  const { rows, page, pageCount, total } = await listMyRequests(user, closed, Number(asked) || 1);
 
   const tab = (active: boolean) =>
     cn(
@@ -22,9 +28,7 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
 
   return (
     <div className="space-y-5">
-      <Link href="/me" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Home
-      </Link>
+      <BackLink href="/me" label="Home" />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">My requests</h1>
         <Link
@@ -42,7 +46,8 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: P
           Closed
         </Link>
       </nav>
-      <MyRequestList requests={requests} empty={closed ? "No closed requests yet." : "You have no open requests."} />
+      <MyRequestList requests={rows} empty={closed ? "No closed requests yet." : "You have no open requests."} />
+      {pageCount > 1 ? <Pagination page={page} pageCount={pageCount} total={total} buildHref={hrefFor} /> : null}
     </div>
   );
 }

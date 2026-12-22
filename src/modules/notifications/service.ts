@@ -4,6 +4,7 @@ import { enqueueEmail } from "@/shared/queue/queue";
 import { sendEmail } from "@/shared/email/mailer";
 import { recordAudit, SYSTEM_ACTOR, type AuditContext } from "@/shared/audit/audit";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
+import { emailLogo } from "@/modules/organization/logo";
 import type { NotificationChannel } from "@prisma/client";
 
 /**
@@ -142,8 +143,13 @@ export async function createInAppNotification(
  * Notifications preview call this, so what an administrator previews is what a
  * recipient receives - previously the preview showed the bare template body
  * while the delivered mail carried a header and footer nobody could see.
+ *
+ * An email about a company's request, ticket or contract carries that
+ * company's logo, or its name when it has none, never another company's. The
+ * brand logo is for email about no company in particular, and for everyone
+ * until the first company logo is uploaded.
  */
-export async function getEmailChrome(): Promise<EmailChrome> {
+export async function getEmailChrome(companyId?: string | null): Promise<EmailChrome> {
   try {
     const { getSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
     const { publicBaseUrl } = await import("@/shared/settings/runtime");
@@ -153,6 +159,16 @@ export async function getEmailChrome(): Promise<EmailChrome> {
       logoStorageKey?: string;
     }>(SETTING_KEYS.BRANDING);
     const baseUrl = await publicBaseUrl();
+    const company = companyId ? await emailLogo(companyId) : null;
+    if (company) {
+      return {
+        logoUrl: company.path ? `${baseUrl}${company.path}` : null,
+        logoSize: company.size,
+        companyName: company.name,
+        systemName: branding.systemName || "Axivo",
+        primaryColor: BRAND_PRIMARY,
+      };
+    }
     return {
       // Email clients cannot reach a relative path, so the logo needs the
       // configured public base URL in front of it.
@@ -194,7 +210,7 @@ export async function deliverEmailNotification(notificationId: string): Promise<
         name: recipient.name,
       })),
       subject: notification.subject,
-      html: wrapEmail(notification.subject, notification.body, await getEmailChrome()),
+      html: wrapEmail(notification.subject, notification.body, await getEmailChrome(notification.companyId)),
     });
     await db.notification.update({
       where: { id: notificationId },

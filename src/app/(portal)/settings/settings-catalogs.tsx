@@ -205,7 +205,7 @@ export function LogoUploadForm({ hasLogo }: { hasLogo: boolean }) {
       <CardHeader>
         <CardTitle>Brand logo</CardTitle>
         <CardDescription>
-          Shown on the sign-in screen, the request portal and every email. PNG, JPG, SVG or WEBP up to 2 MB. Request forms and documents use each company&apos;s own logo, set under Organization.
+          Shown on the sign-in screen and the staff pages. PNG, JPG, SVG or WEBP up to 2 MB. Request forms, documents and emails use each company&apos;s own logo, set under Organization.
         </CardDescription>
       </CardHeader>
       <CardContent>

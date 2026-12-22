@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/shared/ui/navigation-memory";
 import { cn } from "@/shared/utils";
 
 /** Standard page structure per SDS Doc 03 Ch3: title, back link, actions, filters, content, pagination. */
@@ -37,12 +37,12 @@ export function PageHeader({
     <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="min-w-0">
         {derived ? (
-          <Link
+          <BackLink
             href={derived.href}
-            className="mb-3 inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-link"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden /> Back to {derived.label}
-          </Link>
+            label={derived.label}
+            prefix="Back to "
+            className="mb-3 font-medium hover:text-link"
+          />
         ) : null}
         <h1 className="font-display text-4xl tracking-tight">{title}</h1>
         {description ? (

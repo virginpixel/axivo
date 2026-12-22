@@ -2,7 +2,7 @@ import zlib from "node:zlib";
 import { db } from "@/shared/db";
 import { storage } from "@/shared/storage/storage";
 import { ValidationError } from "@/shared/errors";
-import { COMPANY_LOGO_MAX_BYTES } from "@/shared/company-logo";
+import { COMPANY_LOGO_MAX_BYTES, companyLogoUrl } from "@/shared/company-logo";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 
 /** Company logos: checking an upload, and finding the one a document needs. */
@@ -64,6 +64,53 @@ export async function storeCompanyLogo(file: File): Promise<string> {
 /** Whether any company has its own logo yet. */
 export async function companyLogosInUse(): Promise<boolean> {
   return (await db.company.count({ where: { logoPath: { not: null }, deletedAt: null } })) > 0;
+}
+
+/** A PNG or JPG's size in pixels, read from its header. */
+export function imageSize(content: Buffer): { width: number; height: number } | null {
+  if (content.subarray(0, 8).equals(PNG_SIGNATURE) && content.length >= 24) {
+    return { width: content.readUInt32BE(16), height: content.readUInt32BE(20) };
+  }
+  if (content[0] !== 0xff || content[1] !== 0xd8) return null;
+  let offset = 2;
+  while (offset + 9 < content.length) {
+    if (content[offset] !== 0xff) return null;
+    const marker = content[offset + 1]!;
+    // The frame header; C4, C8 and CC are tables that share its range.
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      return { width: content.readUInt16BE(offset + 7), height: content.readUInt16BE(offset + 5) };
+    }
+    offset += 2 + content.readUInt16BE(offset + 2);
+  }
+  return null;
+}
+
+/** The room a logo gets in an email: wide ones fill it, tall ones stay short. */
+const EMAIL_LOGO_BOX = { width: 180, height: 80 };
+
+/**
+ * How a company is shown at the top of an email about it, or null while no
+ * company has a logo and the brand logo still stands for everyone.
+ */
+export async function emailLogo(
+  companyId: string,
+): Promise<{ name: string; path: string | null; size: { width: number; height: number } | null } | null> {
+  const company = await db.company.findUnique({ where: { id: companyId }, select: { id: true, name: true, logoPath: true } });
+  if (!company) return null;
+  if (!company.logoPath) return (await companyLogosInUse()) ? { name: company.name, path: null, size: null } : null;
+  const content = await storage.read(company.logoPath).catch(() => null);
+  if (!content) return { name: company.name, path: null, size: null };
+  // Outlook takes no maximum height, so the size is worked out beforehand.
+  const size = imageSize(content);
+  const scale = size ? Math.min(1, EMAIL_LOGO_BOX.width / size.width, EMAIL_LOGO_BOX.height / size.height) : 0;
+  return {
+    name: company.name,
+    path: companyLogoUrl(company),
+    size:
+      size && scale > 0 && Number.isFinite(scale)
+        ? { width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) }
+        : null,
+  };
 }
 
 /**

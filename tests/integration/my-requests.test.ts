@@ -190,7 +190,7 @@ const toNamed = { requestedForName: "named Person", requestedForEmail: "named@te
 
 const see = async (who: string, id: string) => (await import("@/modules/requests/mine")).getMyRequest(await load(who), id);
 const listed = async (who: string, closed = false) =>
-  (await (await import("@/modules/requests/mine")).listMyRequests(await load(who), closed)).map((row) => row.id);
+  (await (await import("@/modules/requests/mine")).listMyRequests(await load(who), closed)).rows.map((row) => row.id);
 
 describe("my requests", () => {
   it("shows a request to who raised it and who it is for, and nobody else", async () => {
@@ -287,6 +287,29 @@ describe("my requests", () => {
       as(await load("raiser"), () => GET(new Request(`http://localhost/api/requests/${id}/pdf`), { params: Promise.resolve({ id }) })),
     ).rejects.toThrow();
     expect((await db.request.findUniqueOrThrow({ where: { id } })).status).toBe("PENDING_APPROVAL");
+  });
+
+  it("shows ten to a page, with what needs the person first", async () => {
+    const { listMyRequests } = await import("@/modules/requests/mine");
+    const viewer = await load("raiser");
+    const first = (await listMyRequests(viewer, false)).rows[0]!;
+    const oldest = await db.request.findFirstOrThrow({ where: { submittedById: viewer.userId, status: "PENDING_APPROVAL" }, orderBy: { submittedAt: "asc" } });
+    expect(first.id).not.toBe(oldest.id);
+    const { id, requestNumber, ...copy } = await db.request.findUniqueOrThrow({ where: { id: oldest.id } });
+    await db.request.createMany({
+      data: Array.from({ length: 23 }, (_, i) => ({ ...copy, fieldData: {}, requestNumber: `${requestNumber}-${i}`, status: "COMPLETED" as const })),
+    });
+    const closed = await listMyRequests(viewer, true);
+    expect(closed.rows).toHaveLength(10);
+    const pages = await Promise.all(Array.from({ length: closed.pageCount }, (_, i) => listMyRequests(viewer, true, i + 1)));
+    const ids = pages.flatMap((page) => page.rows.map((row) => row.id));
+    expect(new Set(ids).size).toBe(closed.total);
+    // Past the end is the last page, not an empty one.
+    expect(await listMyRequests(viewer, true, 99)).toMatchObject({ page: closed.pageCount });
+    await db.request.update({ where: { id }, data: { status: "CORRECTION_REQUESTED" } });
+    expect((await listMyRequests(viewer, false)).rows[0]!.id).toBe(id);
+    await db.request.update({ where: { id }, data: { status: "PENDING_APPROVAL" } });
+    await db.request.deleteMany({ where: { requestNumber: { startsWith: `${requestNumber}-` } } });
   });
 
   it("hides a request IT deleted", async () => {

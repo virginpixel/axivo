@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/shared/auth/session";
 import { db } from "@/shared/db";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ToastProvider } from "@/shared/ui/toast";
+import { NavigationMemory } from "@/shared/ui/navigation-memory";
 import { MobileNav, Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { NavigationPendingProvider, PendingArea } from "./navigation-pending";
@@ -70,6 +72,9 @@ export default async function PortalLayout({ children }: { children: React.React
           {/* scroll-pt matches the padding, so a new page opens at its very top. */}
           <main className="relative flex-1 scroll-pt-6 overflow-y-auto px-5 py-6 md:scroll-pt-9 md:px-11 md:py-9">
             <PendingArea>{children}</PendingArea>
+            <Suspense>
+              <NavigationMemory scrolls="main" />
+            </Suspense>
           </main>
         </div>
       </div>

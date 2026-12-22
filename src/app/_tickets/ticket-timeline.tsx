@@ -53,7 +53,7 @@ export function TicketTimeline({ ticket }: { ticket: TicketDetail }) {
                   <Phone className="h-3 w-3" aria-hidden /> Logged by IT
                 </span>
               ) : null}
-              <time className="ml-auto text-xs text-muted-foreground" dateTime={event.createdAt.toISOString()}>
+              <time className="w-full text-xs text-muted-foreground" dateTime={event.createdAt.toISOString()}>
                 {formatDateTime(event.createdAt)}
               </time>
             </div>

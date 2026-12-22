@@ -1,18 +1,24 @@
 import Link from "next/link";
-import { ArrowLeft, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { listMyTickets } from "@/modules/tickets/service";
 import { cn } from "@/shared/utils";
+import { BackLink } from "@/shared/ui/navigation-memory";
+import { Pagination } from "@/shared/ui/page";
 import { MyTicketList } from "../../_tickets/my-ticket-list";
 import { staffPageUser } from "../staff-page";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "My tickets" };
 
-export default async function MyTicketsPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { view } = await searchParams;
+export default async function MyTicketsPage({ searchParams }: { searchParams: Promise<{ view?: string; page?: string }> }) {
+  const { view, page: asked } = await searchParams;
   const closed = view === "closed";
-  const user = await staffPageUser(closed ? "/me/tickets?view=closed" : "/me/tickets");
-  const tickets = await listMyTickets(user.personId, closed);
+  const hrefFor = (page: number) => {
+    const query = [closed ? "view=closed" : "", page > 1 ? `page=${page}` : ""].filter(Boolean).join("&");
+    return query ? `/me/tickets?${query}` : "/me/tickets";
+  };
+  const user = await staffPageUser(hrefFor(Number(asked) || 1));
+  const { rows, page, pageCount, total } = await listMyTickets(user.personId, closed, Number(asked) || 1);
 
   const tab = (active: boolean) =>
     cn(
@@ -22,9 +28,7 @@ export default async function MyTicketsPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-5">
-      <Link href="/me" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> Home
-      </Link>
+      <BackLink href="/me" label="Home" />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">My tickets</h1>
         <Link
@@ -42,7 +46,8 @@ export default async function MyTicketsPage({ searchParams }: { searchParams: Pr
           Closed
         </Link>
       </nav>
-      <MyTicketList tickets={tickets} empty={closed ? "No closed tickets yet." : "You have no open tickets."} />
+      <MyTicketList tickets={rows} empty={closed ? "No closed tickets yet." : "You have no open tickets."} />
+      {pageCount > 1 ? <Pagination page={page} pageCount={pageCount} total={total} buildHref={hrefFor} /> : null}
     </div>
   );
 }

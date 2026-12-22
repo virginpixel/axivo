@@ -52,7 +52,7 @@ export default async function StaffHomePage() {
             All your tickets
           </Link>
         </div>
-        <MyTicketList tickets={open.slice(0, 10)} empty="You have no open tickets." />
+        <MyTicketList tickets={open.rows} empty="You have no open tickets." />
       </section>
 
       <section className="space-y-3">
@@ -62,7 +62,7 @@ export default async function StaffHomePage() {
             All your requests
           </Link>
         </div>
-        <MyRequestList requests={requests.slice(0, 10)} empty="You have no open requests." />
+        <MyRequestList requests={requests.rows} empty="You have no open requests." />
       </section>
     </div>
   );

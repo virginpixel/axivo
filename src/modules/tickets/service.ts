@@ -10,6 +10,7 @@ import { queueNotification, createInAppNotification } from "@/modules/notificati
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import { fullName } from "@/shared/utils";
+import { pageOf, STAFF_PAGE_SIZE } from "@/shared/paging";
 import {
   OPEN_STATUSES,
   PRIORITY_LABELS,
@@ -914,20 +915,24 @@ export async function getTicketForRequester(personId: string, ticketId: string):
   };
 }
 
-export async function listMyTickets(personId: string, closed: boolean) {
-  return db.ticket.findMany({
-    where: {
-      OR: [{ requesterPersonId: personId }, { requestedForPersonId: personId }],
-      status: closed ? { in: ["COMPLETED", "CANCELLED"] } : { in: OPEN_STATUSES },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: closed ? 50 : 100,
+export async function listMyTickets(personId: string, closed: boolean, asked = 1) {
+  const where: Prisma.TicketWhereInput = {
+    OR: [{ requesterPersonId: personId }, { requestedForPersonId: personId }],
+    status: closed ? { in: ["COMPLETED", "CANCELLED"] } : { in: OPEN_STATUSES },
+  };
+  const { skip, ...paging } = pageOf(await db.ticket.count({ where }), asked, STAFF_PAGE_SIZE);
+  const rows = await db.ticket.findMany({
+    where,
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    skip,
+    take: STAFF_PAGE_SIZE,
     include: {
       company: { select: { name: true } },
       category: { select: { name: true } },
       assignee: { include: { person: true } },
     },
   });
+  return { rows, ...paging };
 }
 
 export type QueueView = "open" | "new" | "mine" | "hold" | "completed" | "cancelled" | "all";

@@ -1,6 +1,7 @@
 import { db } from "@/shared/db";
 import { issueToken } from "@/shared/tokens/secure-tokens";
 import { BusinessRuleError, NotFoundError } from "@/shared/errors";
+import { pageOf, STAFF_PAGE_SIZE } from "@/shared/paging";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { requestPartyIds, resolveApprovers } from "@/modules/workflow/engine";
 import type { Prisma, RequestStatus } from "@prisma/client";
@@ -80,15 +81,36 @@ function itemLabel(item: {
   );
 }
 
-export async function listMyRequests(viewer: Viewer, closed: boolean) {
-  const rows = await db.request.findMany({
+export async function listMyRequests(viewer: Viewer, closed: boolean, asked = 1) {
+  const all = await db.request.findMany({
     where: {
       deletedAt: null,
       OR: [...raisedBy(viewer), ...raisedFor(viewer)],
       status: closed ? { in: CLOSED } : { notIn: CLOSED },
     },
-    orderBy: { submittedAt: "desc" },
-    take: closed ? 50 : 100,
+    orderBy: [{ submittedAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true,
+      status: true,
+      submittedById: true,
+      requesterPersonId: true,
+      requesterEmail: true,
+      requestedForPersonId: true,
+      requestedForEmail: true,
+    },
+  });
+  // What is waiting for them comes first, then the newest.
+  const needsThem = (row: (typeof all)[number]) => {
+    const side = viewerSide(viewer, row);
+    return (
+      (side.raised && row.status === "CORRECTION_REQUESTED") || (side.forMe && row.status === "PENDING_ACKNOWLEDGEMENT")
+    );
+  };
+  const ordered = [...all.filter(needsThem), ...all.filter((row) => !needsThem(row))].map((row) => row.id);
+  const { skip, ...paging } = pageOf(ordered.length, asked, STAFF_PAGE_SIZE);
+  const ids = ordered.slice(skip, skip + STAFF_PAGE_SIZE);
+  const found = await db.request.findMany({
+    where: { id: { in: ids } },
     include: {
       form: { select: { name: true } },
       items: {
@@ -104,7 +126,8 @@ export async function listMyRequests(viewer: Viewer, closed: boolean) {
       },
     },
   });
-  const mine = rows.map((row) => {
+  found.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+  const rows = found.map((row) => {
     const waitingFor = row.items
       .filter((item) => item.status === "PENDING_APPROVAL")
       .flatMap((item) => item.workflowInstances[0]?.stepInstances ?? [])
@@ -123,13 +146,10 @@ export async function listMyRequests(viewer: Viewer, closed: boolean) {
       ...viewerSide(viewer, row),
     };
   });
-  // What is waiting for them comes first, then the newest.
-  const needsThem = (row: (typeof mine)[number]) =>
-    (row.raised && row.status === "CORRECTION_REQUESTED") || (row.forMe && row.status === "PENDING_ACKNOWLEDGEMENT");
-  return [...mine.filter(needsThem), ...mine.filter((row) => !needsThem(row))];
+  return { rows, ...paging };
 }
 
-export type MyRequestRow = Awaited<ReturnType<typeof listMyRequests>>[number];
+export type MyRequestRow = Awaited<ReturnType<typeof listMyRequests>>["rows"][number];
 
 function answerText(value: unknown): string {
   if (Array.isArray(value)) return value.join(", ");

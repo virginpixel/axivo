@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { BackLink } from "@/shared/ui/navigation-memory";
 import { getTicketForRequester, withinReopenWindow } from "@/modules/tickets/service";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { Badge } from "@/shared/ui/badge";
@@ -27,9 +26,7 @@ export default async function MyTicketPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="space-y-6">
-      <Link href="/me/tickets" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> My tickets
-      </Link>
+      <BackLink href="/me/tickets" label="My tickets" from={[{ href: "/me", label: "Home" }]} />
 
       <div>
         <div className="flex flex-wrap items-center gap-2">

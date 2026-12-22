@@ -452,7 +452,7 @@ export async function submitPublicRequest(
 
   // Submission confirmation to the requester.
   await queueNotification({
-    companyId: form.companyId,
+    companyId: catalogueCompanyId,
     eventType: "REQUEST_SUBMITTED",
     templateKey: "request_submitted",
     variables: {

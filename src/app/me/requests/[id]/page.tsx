@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Check, Clock, Minus, Undo2, X } from "lucide-react";
+import { BackLink } from "@/shared/ui/navigation-memory";
+import { Check, Clock, Minus, Undo2, X } from "lucide-react";
 import { getMyRequest, type MyRequest } from "@/modules/requests/mine";
 import { STAFF_STATUS_LABELS } from "@/modules/requests/labels";
 import { StatusBadge } from "@/shared/ui/badge";
@@ -25,9 +25,7 @@ export default async function MyRequestPage({ params }: { params: Promise<{ id: 
   const several = request.items.length > 1;
   return (
     <div className="space-y-6">
-      <Link href="/me/requests" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden /> My requests
-      </Link>
+      <BackLink href="/me/requests" label="My requests" from={[{ href: "/me", label: "Home" }]} />
 
       <div>
         <div className="flex flex-wrap items-center gap-2">
@@ -154,19 +152,25 @@ function StepRow({ step }: { step: Step }) {
       <div className="min-w-0 flex-1 text-sm">
         <p className="break-words font-medium">{step.name}</p>
         {step.history.map((event) => (
-          <p key={event.id} className="mt-0.5 break-words text-muted-foreground">
-            {[VERBS[event.action] ?? event.action, event.name].filter(Boolean).join(" ")}, {formatDateTime(event.at)}
-          </p>
+          <Event key={event.id} text={[VERBS[event.action] ?? event.action, event.name].filter(Boolean).join(" ")} at={event.at} />
         ))}
-        {step.status === "ACTIVE" ? <p className="mt-0.5 break-words text-muted-foreground">{waiting}</p> : null}
-        {step.status === "PENDING" ? <p className="mt-0.5 text-muted-foreground">Not started yet.</p> : null}
+        {step.status === "ACTIVE" ? <Event text={waiting} at={null} /> : null}
+        {step.status === "PENDING" ? <Event text="Not started yet." at={null} /> : null}
         {step.isIt && step.status === "APPROVED" ? (
-          <p className="mt-0.5 text-muted-foreground">
-            Done{step.completedAt ? `, ${formatDateTime(step.completedAt)}` : ""}
-          </p>
+          <Event text="Done" at={step.completedAt} />
         ) : null}
       </div>
     </li>
+  );
+}
+
+/** What happened, with when on a line of its own. */
+function Event({ text, at }: { text: string; at: Date | null }) {
+  return (
+    <div className="mt-1">
+      <p className="break-words">{text}</p>
+      {at ? <p className="text-xs text-muted-foreground">{formatDateTime(at)}</p> : null}
+    </div>
   );
 }
 

@@ -381,7 +381,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                               return null;
                             })()}
                             {step.actions.map((action) => (
-                              <p key={action.id} className="mt-1 text-xs">
+                              <div key={action.id} className="mt-1 text-xs">
                                 <span className="font-medium">
                                   {action.person.firstName} {action.person.lastName}
                                 </span>{" "}
@@ -389,8 +389,8 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                                 {action.comments ? <span className="text-muted-foreground">: “{action.comments}”</span> : null}
                                 {/* Timestamp so the sequence of decisions is legible,
                                     e.g. an approval before vs. after a correction. */}
-                                <span className="ml-1.5 whitespace-nowrap text-muted-foreground">· {formatDateTime(action.createdAt)}</span>
-                              </p>
+                                <p className="text-muted-foreground">{formatDateTime(action.createdAt)}</p>
+                              </div>
                             ))}
                             {myActionableSteps.has(step.id) ? (
                               <ApprovalActionPanel stepInstanceId={step.id} />

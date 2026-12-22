@@ -647,7 +647,7 @@ credentials.
 
 Whoever raised a request can open the correction page for an item from here. It
 is the page the emailed link opens, with the same rules. What is waiting for
-them is listed first. Only IT cancels a request.
+them is listed first, ten to a page. Only IT cancels a request.
 
 End of Chapter 9.
 

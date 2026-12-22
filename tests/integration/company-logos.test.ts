@@ -257,6 +257,37 @@ describe("company logos", () => {
     expect(subtitle).toBe("SAii Lagoon");
   });
 
+  it("heads emails with the logo of the company they are about", async () => {
+    const { getEmailChrome } = await import("@/modules/notifications/service");
+    const { wrapEmail } = await import("@/shared/email/template");
+    const { GET } = await import("@/app/api/companies/[id]/logo/route");
+    const cross = await getEmailChrome(ids.cxr);
+    expect(cross).toMatchObject({ companyName: "Crossroads", logoUrl: expect.stringContaining(`/api/companies/${ids.cxr}/logo`), logoSize: { width: 2, height: 2 } });
+    expect(wrapEmail("Hi", "Body", cross)).toContain(`/api/companies/${ids.cxr}/logo`);
+    // A company without one is named; nobody else's logo is borrowed.
+    const saii = await getEmailChrome(ids.saii);
+    expect(saii.logoUrl).toBeNull();
+    expect(wrapEmail("Hi", "Body", saii)).toContain("SAii Lagoon</span>");
+    // About no company in particular: the brand.
+    expect((await getEmailChrome(null)).companyName).toBeUndefined();
+
+    // A mail program loads the picture without signing in.
+    const load = (id: string) => GET(new Request("http://localhost"), { params: Promise.resolve({ id }) });
+    const response = await load(ids.cxr!);
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer()).equals(png(70))).toBe(true);
+    expect((await load(ids.saii!)).status).toBe(404);
+    expect((await load("../../etc/passwd")).status).toBe(404);
+  });
+
+  it("reads the size of a PNG and a JPG", async () => {
+    const { imageSize } = await import("@/modules/organization/logo");
+    expect(imageSize(png(1))).toEqual({ width: 2, height: 2 });
+    const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 2, 0xff, 0xc4, 0, 3, 9, 0xff, 0xc2, 0, 11, 8, 0, 60, 1, 44, 3, 0, 0, 0]);
+    expect(imageSize(jpg)).toEqual({ width: 300, height: 60 });
+    expect(imageSize(Buffer.from("not a picture"))).toBeNull();
+  });
+
   it("heads generated documents with the employee's company", async () => {
     const service = await import("@/modules/assets/service");
     const category = await db.assetCategory.create({ data: { name: "Laptops" } });

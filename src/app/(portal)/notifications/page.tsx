@@ -47,8 +47,14 @@ export default async function NotificationsPage({
       : {}),
   };
 
-  // The same chrome delivery uses, so the preview is faithful.
-  const emailChrome = await getEmailChrome();
+  // The same chrome delivery uses, so the preview is faithful. The logo depends
+  // on the company an email is about; the viewer's own stands in for it.
+  const emailChrome = await getEmailChrome(user.companyId);
+  // Loaded from wherever this page is open; an email carries the full address.
+  if (emailChrome.logoUrl) {
+    const { pathname, search } = new URL(emailChrome.logoUrl);
+    emailChrome.logoUrl = pathname + search;
+  }
   const [rows, total, statusCounts, templates] = await Promise.all([
     db.notification.findMany({
       where,

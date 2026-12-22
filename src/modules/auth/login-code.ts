@@ -104,7 +104,7 @@ export async function requestLoginCode(identifier: string, context: RequestConte
       userAgent: context.userAgent,
     };
     try {
-      const chrome = await getEmailChrome();
+      const chrome = await getEmailChrome(account.person.companyId);
       const subject = `${code} is your ${chrome.systemName} sign-in code`;
       const body =
         `Dear ${escape(account.person.firstName)},<br/><br/>` +

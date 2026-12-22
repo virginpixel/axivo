@@ -5,7 +5,7 @@ import { formatDateTime, fullName } from "@/shared/utils";
 import { STATUS_LABELS, STATUS_VARIANTS } from "@/modules/tickets/labels";
 import type { listMyTickets } from "@/modules/tickets/service";
 
-type Row = Awaited<ReturnType<typeof listMyTickets>>[number];
+type Row = Awaited<ReturnType<typeof listMyTickets>>["rows"][number];
 
 /** The requester's tickets as tappable rows. */
 export function MyTicketList({ tickets, empty }: { tickets: Row[]; empty: string }) {

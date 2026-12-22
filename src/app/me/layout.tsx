@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { getCurrentUser } from "@/shared/auth/session";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ToastProvider } from "@/shared/ui/toast";
+import { NavigationMemory } from "@/shared/ui/navigation-memory";
 import { AccountMenu } from "./account-menu";
 
 /**
@@ -47,6 +49,9 @@ export default async function StaffLayout({ children }: { children: React.ReactN
           </div>
         </header>
         <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">{children}</main>
+        <Suspense>
+          <NavigationMemory scrolls="window" />
+        </Suspense>
       </div>
     </ToastProvider>
   );

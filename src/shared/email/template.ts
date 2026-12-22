@@ -9,8 +9,12 @@
  */
 
 export interface EmailChrome {
-  /** Absolute URL of the brand logo, or null when none is configured. */
+  /** Absolute URL of the logo at the top, or null to show the name instead. */
   logoUrl: string | null;
+  /** Shown size, worked out from the picture. Without it the logo is 140 wide. */
+  logoSize?: { width: number; height: number } | null;
+  /** Whose email it is, when that is a company: its name stands in for a logo. */
+  companyName?: string | null;
   systemName: string;
   primaryColor: string;
 }
@@ -53,17 +57,23 @@ export function emailButton(url: string, label: string, color = "#3f53ca"): stri
 }
 
 /**
- * Wrap a rendered template body in the email chrome. The brand logo sits
+ * Wrap a rendered template body in the email chrome. The logo sits
  * centred above the greeting rather than inside a coloured bar carrying the
  * product name: a recipient should see the organisation writing to them, not
  * the software that sent it. The brand colour survives as a thin top rule.
  */
 export function wrapEmail(subject: string, bodyHtml: string, chrome: EmailChrome): string {
+  const sender = chrome.companyName ?? chrome.systemName;
+  const size = chrome.logoSize;
   const header = chrome.logoUrl
     ? // Word (Outlook on Windows) ignores max-width/max-height, so a width
       // attribute is set explicitly or the logo renders at its native size.
-      `<img src="${escapeHtmlAttribute(chrome.logoUrl)}" alt="${escapeHtmlAttribute(chrome.systemName)}" width="140" style="width:140px;max-width:140px;height:auto;display:inline-block;" />`
-    : `<span style="font-size:18px;font-weight:bold;color:${escapeHtmlAttribute(chrome.primaryColor)};">${escapeHtmlText(chrome.systemName)}</span>`;
+      `<img src="${escapeHtmlAttribute(chrome.logoUrl)}" alt="${escapeHtmlAttribute(sender)}" ${
+        size
+          ? `width="${size.width}" height="${size.height}" style="width:${size.width}px;height:${size.height}px;display:inline-block;"`
+          : `width="140" style="width:140px;max-width:140px;height:auto;display:inline-block;"`
+      } />`
+    : `<span style="font-size:18px;font-weight:bold;color:${escapeHtmlAttribute(chrome.primaryColor)};">${escapeHtmlText(sender)}</span>`;
 
   return `<!DOCTYPE html>
 <html lang="en" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">

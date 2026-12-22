@@ -107,7 +107,7 @@ export async function sendDeliveryEmail(
 ): Promise<void> {
   const delivery = await db.credentialDelivery.findUnique({
     where: { id: deliveryId },
-    include: { person: true, application: true },
+    include: { person: true, application: true, requestItem: { select: { request: { select: { companyId: true } } } } },
   });
   if (!delivery) throw new NotFoundError("Credential delivery not found.");
   if (delivery.status === "REVOKED") {
@@ -125,7 +125,9 @@ export async function sendDeliveryEmail(
   });
   const url = await tokenActionUrl("/action/credentials", token);
   await queueNotification({
-    companyId: delivery.person.companyId,
+    // Access asked for on a company's form is that company's email, like the
+    // form itself; otherwise it is the person's own company's.
+    companyId: delivery.requestItem?.request.companyId ?? delivery.person.companyId,
     eventType: "CREDENTIAL_DELIVERY",
     templateKey: "credential_delivery",
     variables: {

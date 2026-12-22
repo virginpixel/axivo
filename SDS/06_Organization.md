@@ -100,7 +100,7 @@ A company owns:
 ### Business Rules
 
 - Company Code must be unique.
-- Request forms, request PDFs and checkout authorisations carry the logo of the company the form belongs to, or for a shared form the company of the person the request is for. Handover and clearance forms carry the logo of the employee's company. A company without a logo shows its name, never another company's logo.
+- Request forms, request PDFs and checkout authorisations carry the logo of the company the form belongs to, or for a shared form the company of the person the request is for. Handover and clearance forms carry the logo of the employee's company. Emails follow the same rule: those about a request carry the logo of the request's company, those about a ticket, contract or license that of its company, and sign-in codes that of the person's. A company without a logo shows its name, never another company's logo.
 - Companies cannot be deleted while referenced.
 - Companies may be disabled.
 - Disabled companies cannot receive new records.
