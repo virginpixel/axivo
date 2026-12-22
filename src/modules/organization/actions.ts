@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
+import { storage } from "@/shared/storage/storage";
+import { storeCompanyLogo } from "./logo";
 import * as service from "./service";
 import {
   companySchema,
@@ -26,10 +28,28 @@ import {
 
 // --- Companies ---
 
-export async function createCompanyAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
+/**
+ * Save a company with the logo sent alongside it: `logo` holds a new file, or
+ * `removeLogo` takes the current one away. The rest of the form is checked
+ * first, and a file whose company could not be saved is not left behind.
+ */
+async function withLogo<T>(form: FormData | undefined, save: (logoPath: string | null | undefined) => Promise<T>): Promise<T> {
+  const file = form?.get("logo");
+  if (!(file instanceof File) || file.size === 0) return save(form?.get("removeLogo") ? null : undefined);
+  const logoPath = await storeCompanyLogo(file);
   try {
-    const { audit, user } = await requirePermission("organization.company.manage");
-    const company = await service.createCompany(audit, parse(companySchema, raw));
+    return await save(logoPath);
+  } catch (error) {
+    await storage.delete(logoPath).catch(() => undefined);
+    throw error;
+  }
+}
+
+export async function createCompanyAction(raw: unknown, logo?: FormData): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { audit } = await requirePermission("organization.company.manage");
+    const input = parse(companySchema, raw);
+    const company = await withLogo(logo, (logoPath) => service.createCompany(audit, input, logoPath));
     revalidatePath("/organization");
     return ok({ id: company.id });
   } catch (error) {
@@ -37,12 +57,14 @@ export async function createCompanyAction(raw: unknown): Promise<ActionResult<{ 
   }
 }
 
-export async function updateCompanyAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
+export async function updateCompanyAction(id: string, raw: unknown, logo?: FormData): Promise<ActionResult<{ id: string }>> {
   try {
     const { audit, user } = await requirePermission("organization.company.manage");
     assertInCompany(user, id, "Company");
-    const company = await service.updateCompany(audit, id, parse(companySchema, raw));
+    const input = parse(companySchema, raw);
+    const company = await withLogo(logo, (logoPath) => service.updateCompany(audit, id, input, logoPath));
     revalidatePath("/organization");
+    revalidatePath("/r", "layout");
     return ok({ id: company.id });
   } catch (error) {
     return toActionError(error);

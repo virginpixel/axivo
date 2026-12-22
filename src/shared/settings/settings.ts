@@ -26,6 +26,8 @@ export const SETTING_KEYS = {
 
   // Branding (Doc 17 Ch6)
   BRANDING: "branding.global",
+  // The next two are no longer set anywhere: each company has its own logo.
+  // They still show until the first company logo is uploaded.
   /** Logos (left/center/right) stamped onto generated PDFs (handover, clearance). */
   GENERATED_LOGOS: "branding.generatedLogos",
   /** Logos (left/center/right) shown in the header of public request forms. */

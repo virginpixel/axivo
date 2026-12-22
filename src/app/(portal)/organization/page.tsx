@@ -4,6 +4,8 @@ import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { CompanyPill } from "@/shared/ui/filter-pill";
+import { CompanyLogo } from "@/shared/ui/company-logo";
+import { companyLogoUrl } from "@/shared/company-logo";
 import { DeleteButton } from "@/shared/ui/delete-button";
 import { PageHeader } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
@@ -152,6 +154,7 @@ export default async function OrganizationPage({
               initialSort={{ key: "name", dir: "asc" }}
               columns={[
                 { key: "name", label: "Name" },
+                { key: "logo", label: "Logo", sortable: false },
                 { key: "status", label: "Status" },
                 { key: "actions", label: "Actions", sortable: false, align: "right" },
               ]}
@@ -162,6 +165,13 @@ export default async function OrganizationPage({
                   key: company.id,
                   cells: {
                     name: { sortValue: company.name, node: company.name, className: "font-medium" },
+                    logo: {
+                      node: company.logoPath ? (
+                        <CompanyLogo src={companyLogoUrl(company)!} name={`${company.name} logo`} className="h-9 max-w-28 object-left" />
+                      ) : (
+                        <span className="text-muted-foreground">None</span>
+                      ),
+                    },
                     status: {
                       sortValue: company.isActive ? 0 : 1,
                       node: <StatusBadge status={company.isActive ? "ACTIVE" : "CANCELLED"} />,
@@ -174,6 +184,7 @@ export default async function OrganizationPage({
                               id: company.id,
                               name: company.name,
                               description: company.description,
+                              logoUrl: companyLogoUrl(company),
                             }}
                           />
                           <ToggleActiveButton entity="company" id={company.id} isActive={company.isActive} />

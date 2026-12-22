@@ -16,7 +16,7 @@ import {
   UploadSettingsForm,
   ForceLogoutButton,
 } from "./settings-forms";
-import { LogoUploadForm, TimezoneForm, AssetCategoryToggle, CatalogSection, GeneratedLogosForm, RequestFormLogosForm } from "./settings-catalogs";
+import { LogoUploadForm, TimezoneForm, AssetCategoryToggle, CatalogSection } from "./settings-catalogs";
 import { SoftwareUpdateForm } from "./software-update";
 import { TunnelAccessForm } from "./tunnel-access";
 import { getTunnelStatus } from "@/modules/tunnel/service";
@@ -752,7 +752,7 @@ async function LocationsTab({
 }
 
 async function GeneralTab({ canManage }: { canManage: boolean }) {
-  const [branding, general, maintenance, uploadMaxMb, allowedTypes, generatedLogos, requestFormLogos, tunnel] = await Promise.all([
+  const [branding, general, maintenance, uploadMaxMb, allowedTypes, tunnel] = await Promise.all([
     getSetting<{ systemName: string; primaryColor: string; secondaryColor: string; logoStorageKey?: string }>(
       SETTING_KEYS.BRANDING,
     ),
@@ -760,23 +760,14 @@ async function GeneralTab({ canManage }: { canManage: boolean }) {
     getSetting<{ enabled: boolean; message: string }>(SETTING_KEYS.MAINTENANCE_MODE),
     getSetting<number>(SETTING_KEYS.UPLOAD_MAX_MB),
     getSetting<string[]>(SETTING_KEYS.UPLOAD_ALLOWED_TYPES),
-    getSetting<Record<string, unknown>>(SETTING_KEYS.GENERATED_LOGOS),
-    getSetting<Record<string, unknown>>(SETTING_KEYS.REQUEST_FORM_LOGOS),
     getTunnelStatus(),
   ]);
-  const logoPresent = (set: Record<string, unknown>) => ({
-    left: !!(set.left as { storageKey?: string } | null)?.storageKey,
-    center: !!(set.center as { storageKey?: string } | null)?.storageKey,
-    right: !!(set.right as { storageKey?: string } | null)?.storageKey,
-  });
   const timezones: string[] = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] })
     .supportedValuesOf?.("timeZone") ?? ["UTC"];
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-5">
         {canManage ? <LogoUploadForm hasLogo={!!branding.logoStorageKey} /> : null}
-        {canManage ? <RequestFormLogosForm present={logoPresent(requestFormLogos)} /> : null}
-        {canManage ? <GeneratedLogosForm present={logoPresent(generatedLogos)} /> : null}
       </div>
       <div className="space-y-5">
         {canManage ? (

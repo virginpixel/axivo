@@ -1,6 +1,7 @@
 import { db } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { storage } from "@/shared/storage/storage";
 import { provisionCompanyDefaults } from "./provisioning";
 import type {
   CompanyInput,
@@ -25,10 +26,10 @@ const MODULE = "organization";
 // Companies (Doc 06 Ch2) - System Administrator only (enforced by actions).
 // ---------------------------------------------------------------------------
 
-export async function createCompany(context: AuditContext, input: CompanyInput) {
+export async function createCompany(context: AuditContext, input: CompanyInput, logoPath: string | null = null) {
   return db.$transaction(async (tx) => {
     const company = await tx.company.create({
-      data: { ...input, createdById: context.actorUserId ?? null },
+      data: { ...input, logoPath, createdById: context.actorUserId ?? null },
     });
     // Standard request types and document categories are provisioned
     // automatically so forms can be built and documents filed without extra
@@ -50,13 +51,14 @@ export async function createCompany(context: AuditContext, input: CompanyInput) 
   });
 }
 
-export async function updateCompany(context: AuditContext, id: string, input: CompanyInput) {
+/** `logoPath`: a new logo's storage key, null to remove it, undefined to keep it. */
+export async function updateCompany(context: AuditContext, id: string, input: CompanyInput, logoPath?: string | null) {
   const existing = await db.company.findFirst({ where: { id, deletedAt: null } });
   if (!existing) throw new NotFoundError("Company not found.");
-  return db.$transaction(async (tx) => {
+  const updated = await db.$transaction(async (tx) => {
     const company = await tx.company.update({
       where: { id },
-      data: { ...input, updatedById: context.actorUserId ?? null },
+      data: { ...input, logoPath, updatedById: context.actorUserId ?? null },
     });
     await recordAudit(
       { ...context, companyId: id },
@@ -72,11 +74,17 @@ export async function updateCompany(context: AuditContext, id: string, input: Co
           company as unknown as Record<string, unknown>,
           ["name", "description", "timezone", "currency"],
         ),
+        ...(logoPath !== undefined ? { details: { logo: logoPath ? "Uploaded" : "Removed" } } : {}),
       },
       tx,
     );
     return company;
   });
+  // The replaced file goes only once the change is saved.
+  if (logoPath !== undefined && existing.logoPath && existing.logoPath !== logoPath) {
+    await storage.delete(existing.logoPath).catch(() => undefined);
+  }
+  return updated;
 }
 
 export async function setCompanyActive(context: AuditContext, id: string, isActive: boolean) {

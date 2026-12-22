@@ -4,6 +4,8 @@ import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ChevronRight, ArrowLeft, Building2 } from "lucide-react";
 import { staffPageUser } from "@/app/me/staff-page";
 import { servesCompany } from "@/shared/auth/sharing";
+import { companyLogoUrl } from "@/shared/company-logo";
+import { CompanyLogo } from "@/shared/ui/company-logo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Submit a request" };
@@ -26,7 +28,7 @@ export default async function RequestFormsPage({
     db.company.findMany({
       where: { isActive: true, deletedAt: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, logoPath: true },
     }),
     db.form.findMany({
       // Include shared forms (companyId null) alongside company-bound ones.
@@ -51,7 +53,7 @@ export default async function RequestFormsPage({
   const groups: Group[] = [];
   for (const company of companies) {
     const groupForms = forms.filter((form) => servesCompany(form, company.id));
-    if (groupForms.length > 0) groups.push({ id: company.id, name: company.name, forms: groupForms });
+    if (groupForms.length > 0) groups.push({ id: company.id, name: company.name, logo: companyLogoUrl(company), forms: groupForms });
   }
 
   // The chooser only earns its place when more than one company has forms.
@@ -59,6 +61,11 @@ export default async function RequestFormsPage({
 
   const activeGroup =
     showChooser && selected ? (groups.find((group) => group.id === selected) ?? null) : null;
+
+  // One company's list carries that company's logo: the one picked, or the
+  // only one with forms. The chooser itself belongs to nobody in particular, so
+  // it keeps the brand logo, as does everything until a company has its own.
+  const heading = activeGroup ?? (showChooser ? null : (groups[0] ?? null));
 
   const subtitle =
     forms.length === 0
@@ -77,11 +84,13 @@ export default async function RequestFormsPage({
           <ArrowLeft className="h-4 w-4" aria-hidden /> Home
         </Link>
         <div className="mb-8 text-center">
-          {branding.logoStorageKey ? (
+          {heading?.logo ? (
+            <CompanyLogo src={heading.logo} name={heading.name} className="mx-auto mb-3 h-20" />
+          ) : branding.logoStorageKey && (!heading || !companies.some((company) => company.logoPath)) ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/api/branding/logo" alt="" className="mx-auto mb-3 max-h-16 w-auto dark:brightness-0 dark:invert" />
           ) : null}
-          <p className="label-caps text-accent-foreground">{branding.systemName ?? "Axivo"}</p>
+          <p className="label-caps text-accent-foreground">{heading?.name ?? branding.systemName ?? "Axivo"}</p>
           <h1 className="mt-1.5 text-3xl font-semibold">Submit a request</h1>
           <p className="mx-auto mt-2 max-w-[52ch] text-sm leading-relaxed text-muted-foreground">
             {subtitle}
@@ -96,7 +105,7 @@ export default async function RequestFormsPage({
           <ul className="space-y-2">
             {forms.map((form) => (
               <li key={form.id}>
-                <FormLink form={form} />
+                <FormLink form={form} companyId={heading?.id} />
               </li>
             ))}
           </ul>
@@ -108,11 +117,10 @@ export default async function RequestFormsPage({
             >
               <ArrowLeft className="h-4 w-4" /> All companies
             </Link>
-            <h2 className="text-lg font-semibold">{activeGroup.name}</h2>
             <ul className="space-y-2">
               {activeGroup.forms.map((form) => (
                 <li key={form.id}>
-                  <FormLink form={form} />
+                  <FormLink form={form} companyId={activeGroup.id} />
                 </li>
               ))}
             </ul>
@@ -123,10 +131,17 @@ export default async function RequestFormsPage({
               <li key={group.id}>
                 <Link
                   href={`/r?c=${group.id}`}
+                  prefetch={false}
                   className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/60"
                 >
                   <span className="flex min-w-0 items-center gap-3">
-                    <Building2 className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="flex h-12 w-24 shrink-0 items-center justify-center">
+                      {group.logo ? (
+                        <CompanyLogo src={group.logo} name="" className="max-h-12" />
+                      ) : (
+                        <Building2 className="h-5 w-5 text-muted-foreground" aria-hidden />
+                      )}
+                    </span>
                     <span className="min-w-0">
                       <span className="block truncate font-semibold">{group.name}</span>
                       <span className="block text-xs text-muted-foreground">
@@ -148,6 +163,8 @@ export default async function RequestFormsPage({
 interface Group {
   id: string;
   name: string;
+  /** Address of the company's logo, when it has one. */
+  logo: string | null;
   forms: {
     id: string;
     slug: string;
@@ -158,7 +175,7 @@ interface Group {
 }
 
 /** One selectable form. */
-function FormLink({ form }: { form: Group["forms"][number] }) {
+function FormLink({ form, companyId }: { form: Group["forms"][number]; companyId?: string }) {
   const kindLabel =
     form.requestType.kind === "ASSET_REQUEST"
       ? "Asset request"
@@ -169,7 +186,10 @@ function FormLink({ form }: { form: Group["forms"][number] }) {
           : "Application access";
   return (
     <Link
-      href={`/r/${form.slug}`}
+      // nginx limits how often these pages are opened; fetching every form on
+      // the list ahead of time would use that up before one is chosen.
+      prefetch={false}
+      href={companyId ? `/r/${form.slug}?c=${companyId}` : `/r/${form.slug}`}
       className="flex items-center justify-between gap-3 rounded-lg border bg-card p-4 transition-colors hover:border-primary/60"
     >
       <span>

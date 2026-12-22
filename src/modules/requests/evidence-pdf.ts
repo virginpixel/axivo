@@ -1,35 +1,11 @@
 import { isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
-import { storage } from "@/shared/storage/storage";
-import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
+import { headerLogos } from "@/modules/organization/logo";
+import { SETTING_KEYS } from "@/shared/settings/settings";
 import { BRAND_PRIMARY } from "@/shared/branding";
 import { renderPdf, type PdfSection } from "@/shared/pdf/pdf";
 import { formatDate, formatDateTime } from "@/shared/utils";
 import type { AuthenticatedUser } from "@/shared/auth/session";
-
-/** Read the configured request-form logos from storage, so the evidence PDF
- * carries the same header as the public request forms (Doc 03 Ch9). */
-async function loadRequestFormLogos(): Promise<{ left?: Buffer; center?: Buffer; right?: Buffer } | null> {
-  try {
-    const config = await getSetting<Record<string, { storageKey: string } | null>>(SETTING_KEYS.REQUEST_FORM_LOGOS);
-    const positions = ["left", "center", "right"] as const;
-    const result: { left?: Buffer; center?: Buffer; right?: Buffer } = {};
-    let any = false;
-    for (const position of positions) {
-      const key = config[position]?.storageKey;
-      if (!key) continue;
-      try {
-        result[position] = await storage.read(key);
-        any = true;
-      } catch {
-        /* ignore missing file */
-      }
-    }
-    return any ? result : null;
-  } catch {
-    return null;
-  }
-}
 
 const cell = (value: unknown): string =>
   Array.isArray(value)
@@ -255,11 +231,17 @@ export async function buildRequestEvidencePdf(
     },
   });
 
-  const logos = await loadRequestFormLogos();
+  // Headed by the company of the person the request is for, as the form was
+  // when it was filled in. Older requests only know the company they went to.
+  const company =
+    (request.requestedForCompanyId
+      ? await db.company.findUnique({ where: { id: request.requestedForCompanyId }, select: { id: true, name: true } })
+      : null) ?? request.company;
+  const logos = await headerLogos(company.id, SETTING_KEYS.REQUEST_FORM_LOGOS);
 
   const pdf = await renderPdf({
     title: formName,
-    subtitle: request.company.name,
+    subtitle: company.name,
     meta: [
       { label: "Request number", value: request.requestNumber },
       { label: "Submitted", value: formatDate(request.submittedAt) },
@@ -267,7 +249,7 @@ export async function buildRequestEvidencePdf(
     ],
     branding: {
       systemName: "Axivo",
-      companyName: request.company.name,
+      companyName: company.name,
       primaryColor: BRAND_PRIMARY,
       ...(logos ? { logos } : {}),
     },

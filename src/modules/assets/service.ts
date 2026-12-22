@@ -7,6 +7,7 @@ import { handoverTerms, HANDOVER_TERMS_VERSION } from "./handover-terms";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import { createGeneratedPdf } from "@/modules/documents/service";
 import { renderPdf } from "@/shared/pdf/pdf";
+import { headerLogos } from "@/modules/organization/logo";
 import { queueNotification } from "@/modules/notifications/service";
 import { issueToken, tokenActionUrl, revokeTokensForTarget } from "@/shared/tokens/secure-tokens";
 import { validateCustomFieldValue, type CustomFieldFormat } from "@/modules/catalogs/format";
@@ -645,7 +646,7 @@ export async function cancelAssignment(context: AuditContext, assignmentId: stri
  */
 function handoverPdfDefinition(
   person: { firstName: string; lastName: string; employeeId: string; email: string;
-    isThirdParty: boolean; externalCompanyName: string | null;
+    isThirdParty: boolean; externalCompanyName: string | null; companyId: string;
     company: { name: string }; department: { name: string } | null; position: { name: string } | null },
   assignments: { assignedAt: Date; department: { name: string; company: { name: string } } | null;
     asset: { name: string; assetTag: string | null; serialNumber: string | null;
@@ -661,7 +662,7 @@ function handoverPdfDefinition(
   const showHolder = departmentAssets.length > 0;
   return {
       title: "Asset Handover Form",
-      branding: { systemName: "Axivo", companyName: person.company.name },
+      branding: { systemName: "Axivo", companyName: person.company.name, companyId: person.companyId },
       sections: [
         {
           // A third party is not staff, so the block names their employer in
@@ -809,12 +810,12 @@ export async function renderHandoverPreview(personId: string, assignmentIds: str
     orderBy: { assignedAt: "asc" },
   });
   if (assignments.length === 0) throw new BusinessRuleError("No eligible assignments for handover.");
-  return renderPdf(
-    handoverPdfDefinition(person, assignments, {
-      acknowledgedAt: null, acknowledgedIp: null, acknowledgedUserAgent: null,
-      acknowledgedTermsVersion: null, acknowledgedHash: null,
-    }),
-  );
+  const definition = handoverPdfDefinition(person, assignments, {
+    acknowledgedAt: null, acknowledgedIp: null, acknowledgedUserAgent: null,
+    acknowledgedTermsVersion: null, acknowledgedHash: null,
+  });
+  const logos = await headerLogos(person.companyId);
+  return renderPdf({ ...definition, branding: { ...definition.branding, ...(logos ? { logos } : {}) } });
 }
 
 async function generateHandoverDocument(
@@ -1321,7 +1322,7 @@ export async function completeClearance(
     ],
     definition: {
       title: "Clearance Form",
-      branding: { systemName: "Axivo", companyName: clearance.person.company.name },
+      branding: { systemName: "Axivo", companyName: clearance.person.company.name, companyId: clearance.person.companyId },
       sections: [
         {
           heading: "Employee",

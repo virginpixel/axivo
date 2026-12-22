@@ -10,8 +10,10 @@ import { formatDateTimeWithZone } from "@/shared/utils";
 export interface PdfBranding {
   systemName: string;
   companyName?: string;
+  /** The company whose logo heads the document. */
+  companyId?: string;
   primaryColor?: string;
-  /** Optional header logos (PNG/JPG bytes) positioned left / center / right. */
+  /** Header logos (PNG/JPG bytes). One company's logo goes in the center. */
   logos?: { left?: Buffer; center?: Buffer; right?: Buffer };
 }
 
@@ -57,12 +59,14 @@ export async function renderPdf(definition: PdfDefinition): Promise<Buffer> {
       }
     };
 
-    // Optional logo band (left / center / right), sitting above the title.
+    // Logo band, sitting above the title.
     const logos = definition.branding.logos;
     if (logos && (logos.left || logos.center || logos.right)) {
       const bandY = doc.y;
-      const h = 46;
-      const w = 150;
+      // A single logo has the row to itself, so it can be larger.
+      const alone = !logos.left && !logos.right;
+      const h = alone ? 60 : 46;
+      const w = alone ? 220 : 150;
       const place = (buffer: Buffer | undefined, x: number, align: "left" | "center" | "right") => {
         if (!buffer) return;
         try {
@@ -75,6 +79,14 @@ export async function renderPdf(definition: PdfDefinition): Promise<Buffer> {
       place(logos.center, (595 - w) / 2, "center");
       place(logos.right, RIGHT - w, "right");
       doc.y = bandY + h + 12;
+    } else if (definition.branding.companyName && definition.branding.companyName !== definition.subtitle) {
+      // No logo: the company is named instead.
+      doc
+        .fillColor(ink)
+        .font("Helvetica-Bold")
+        .fontSize(12)
+        .text(definition.branding.companyName, LEFT, doc.y, { width: WIDTH, align: "center" });
+      doc.moveDown(0.8);
     }
 
     // Title block: the document is the form, so its own title leads.

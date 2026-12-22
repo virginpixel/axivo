@@ -3,11 +3,15 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/shared/db";
 import { getPublicForm } from "@/modules/forms/service";
-import { PublicRequestForm, type PublicField as PublicRequestField } from "./request-form";
+import type { PublicField as PublicRequestField } from "./request-form";
+import { RequestFormPage } from "./request-form-page";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { ToastProvider } from "@/shared/ui/toast";
 import { staffPageUser } from "@/app/me/staff-page";
 import { sharedWithLabel, usableAt } from "@/shared/auth/sharing";
+import { companyLogoUrl } from "@/shared/company-logo";
+import { companyLogosInUse } from "@/modules/organization/logo";
+import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -16,9 +20,17 @@ export const dynamic = "force-dynamic";
  * Doc 26; the requester's details start from their People record and can be
  * changed. Inline validation client-side, full validation server-side.
  */
-export default async function PublicFormPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function PublicFormPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ c?: string }>;
+}) {
   const { slug } = await params;
-  const user = await staffPageUser(`/r/${slug}`);
+  // The company whose list the form was opened from.
+  const { c: from } = await searchParams;
+  const user = await staffPageUser(from ? `/r/${slug}?c=${encodeURIComponent(from)}` : `/r/${slug}`);
   const form = await getPublicForm(slug);
   if (!form || !form.currentVersion) notFound();
 
@@ -96,7 +108,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
   const companies = await db.company.findMany({
     where: { isActive: true, deletedAt: null },
     orderBy: { name: "asc" },
-    select: { id: true, name: true },
+    select: { id: true, name: true, logoPath: true },
   });
 
   // Extra questions defined on each application and asset category this form
@@ -122,95 +134,76 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
     });
   }
 
-  const { getSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
-  const logoSet = await getSetting<Record<string, { storageKey?: string } | null>>(SETTING_KEYS.REQUEST_FORM_LOGOS);
-  const formLogos = {
-    left: !!logoSet.left?.storageKey,
-    center: !!logoSet.center?.storageKey,
-    right: !!logoSet.right?.storageKey,
-  };
+  // Opened from a company's list, that company's logo shows until the request
+  // names one; otherwise the signed-in person's own.
+  const serves = (id: string | undefined) => !!id && (!servedIds || servedIds.includes(id)) && companies.some((c) => c.id === id);
+  const startCompanyId = [from, me?.companyId].find(serves) ?? null;
+  const logos: Record<string, string> = {};
+  for (const company of companies) {
+    const url = companyLogoUrl(company);
+    if (url) logos[company.id] = url;
+  }
+  const earlierSet = (await companyLogosInUse())
+    ? {}
+    : await getSetting<Record<string, { storageKey?: string } | null>>(SETTING_KEYS.REQUEST_FORM_LOGOS);
+  const earlierLogos = ["left", "center", "right"]
+    .filter((position) => earlierSet[position]?.storageKey)
+    .map((position) => `/api/branding/form-logo/${position}`);
 
   return (
     <ToastProvider>
       <main className="min-h-screen bg-background py-8">
         <div className="mx-auto w-full max-w-2xl px-4">
           <Link
-            href={form.companyId ? `/r?c=${form.companyId}` : "/r"}
+            href={form.companyId || startCompanyId === from ? `/r?c=${form.companyId ?? from}` : "/r"}
             className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden /> Back to forms
           </Link>
-          <div className="mb-6 text-center">
-            {(formLogos.left || formLogos.center || formLogos.right) ? (
-              // Customer logos are usually dark artwork; on the dark ground they
-              // would vanish, so in dark mode they are flattened to white.
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div className="flex h-14 flex-1 items-center justify-start">
-                  {formLogos.left ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/api/branding/form-logo/left" alt="" className="max-h-14 max-w-full object-contain dark:brightness-0 dark:invert" />
-                  ) : null}
-                </div>
-                <div className="flex h-14 flex-1 items-center justify-center">
-                  {formLogos.center ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/api/branding/form-logo/center" alt="" className="max-h-14 max-w-full object-contain dark:brightness-0 dark:invert" />
-                  ) : null}
-                </div>
-                <div className="flex h-14 flex-1 items-center justify-end">
-                  {formLogos.right ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src="/api/branding/form-logo/right" alt="" className="max-h-14 max-w-full object-contain dark:brightness-0 dark:invert" />
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-            <p className="label-caps text-accent-foreground">
-              {form.company?.name ?? sharedWithLabel(form.companies.map((row) => row.company.name))}
-            </p>
-            <h1 className="mt-1.5 text-3xl font-semibold">{form.name}</h1>
-            {form.description ? (
-              <p className="mt-2 text-sm text-muted-foreground">{form.description}</p>
-            ) : null}
-          </div>
-          <PublicRequestForm
-            slug={form.slug}
-            requestTypeKind={kind}
-            fields={form.currentVersion.fields.map((field) => ({
-              fieldKey: field.fieldKey,
-              label: field.label,
-              fieldType: field.fieldType,
-              placeholder: field.placeholder,
-              helpText: field.helpText,
-              isRequired: field.isRequired,
-              defaultValue: field.defaultValue,
-              options: (field.options as string[] | null) ?? [],
-              visibilityRules: field.visibilityRules as never,
-            }))}
-            applications={applications.map((application) => ({
-              id: application.id,
-              name: application.name,
-              companyId: application.companyId,
-              isShared: application.isShared,
-              usedAt: application.usedAt,
-              roles: application.roles.map((role) => ({ id: role.id, name: role.name, description: role.description })),
-            }))}
-            assetCategories={assetCategories.map((category) => ({
-              id: category.id,
-              name: category.name,
-            }))}
-            departments={departments}
-            positions={positions}
-            companies={companies}
-            formCompanyId={form.companyId}
-            servedCompanyIds={form.companyId ? null : servedIds}
-            requestFieldsByTarget={requestFieldsByTarget}
-            allowsMixedItems={form.allowsMixedItems}
-            allowsThirdParty={form.allowsThirdParty}
-            fixedApplicationId={form.applicationId}
-            fixedAssetCategoryId={form.assetCategoryId}
-            signedIn={
-              me
+          <RequestFormPage
+            title={form.name}
+            description={form.description}
+            servesLabel={form.company?.name ?? sharedWithLabel(form.companies.map((row) => row.company.name))}
+            logos={logos}
+            startCompanyId={startCompanyId}
+            earlierLogos={earlierLogos}
+            form={{
+              slug: form.slug,
+              requestTypeKind: kind,
+              fields: form.currentVersion.fields.map((field) => ({
+                fieldKey: field.fieldKey,
+                label: field.label,
+                fieldType: field.fieldType,
+                placeholder: field.placeholder,
+                helpText: field.helpText,
+                isRequired: field.isRequired,
+                defaultValue: field.defaultValue,
+                options: (field.options as string[] | null) ?? [],
+                visibilityRules: field.visibilityRules as never,
+              })),
+              applications: applications.map((application) => ({
+                id: application.id,
+                name: application.name,
+                companyId: application.companyId,
+                isShared: application.isShared,
+                usedAt: application.usedAt,
+                roles: application.roles.map((role) => ({ id: role.id, name: role.name, description: role.description })),
+              })),
+              assetCategories: assetCategories.map((category) => ({
+                id: category.id,
+                name: category.name,
+              })),
+              departments,
+              positions,
+              companies: companies.map(({ id, name }) => ({ id, name })),
+              formCompanyId: form.companyId,
+              servedCompanyIds: form.companyId ? null : servedIds,
+              requestFieldsByTarget,
+              allowsMixedItems: form.allowsMixedItems,
+              allowsThirdParty: form.allowsThirdParty,
+              fixedApplicationId: form.applicationId,
+              fixedAssetCategoryId: form.assetCategoryId,
+              signedIn: me
                 ? {
                     name: `${me.firstName} ${me.lastName}`.trim(),
                     email: me.email,
@@ -219,8 +212,8 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
                     positionTitle: me.position?.name ?? "",
                     companyId: me.companyId,
                   }
-                : null
-            }
+                : null,
+            }}
           />
           <p className="mt-6 text-center text-xs text-muted-foreground">
             Your submission will be routed automatically for approval.

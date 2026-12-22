@@ -166,7 +166,7 @@ export async function syncCheckoutsForRequest(
         ],
         definition: {
           title: "Asset Checkout Authorisation",
-          branding: { systemName: "Axivo", companyName: checkout.person.company.name },
+          branding: { systemName: "Axivo", companyName: checkout.person.company.name, companyId: checkout.person.companyId },
           sections: [
             {
               heading: "Employee",

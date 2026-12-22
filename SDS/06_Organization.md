@@ -72,6 +72,7 @@ All company-scoped data belongs to exactly one company.
 - Code
 - Description
 - Active Status
+- Logo (PNG or JPG, up to 2 MB)
 - Default Branding
 - Default Timezone
 - Default Currency
@@ -99,6 +100,7 @@ A company owns:
 ### Business Rules
 
 - Company Code must be unique.
+- Request forms and generated documents carry the logo of the company of the person they are for. A company without a logo shows its name, never another company's logo.
 - Companies cannot be deleted while referenced.
 - Companies may be disabled.
 - Disabled companies cannot receive new records.

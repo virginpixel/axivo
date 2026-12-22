@@ -335,6 +335,8 @@ model Company {
   timezone    String    @default("UTC") @map("timezone")
   currency    String    @default("USD") @map("currency")
   branding    Json?     @map("branding")
+  /// Shown on the company's request forms and generated documents (PNG or JPG)
+  logoPath    String?   @map("logo_path")
   isActive    Boolean   @default(true) @map("is_active")
   createdAt   DateTime  @default(now()) @map("created_at")
   createdById String?   @map("created_by") @db.Uuid

@@ -5,6 +5,7 @@ import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { NotFoundError, AuthorizationError, BusinessRuleError } from "@/shared/errors";
 import { renderPdf, type PdfDefinition } from "@/shared/pdf/pdf";
+import { headerLogos } from "@/modules/organization/logo";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import type { Document, DocumentKind, DocumentVersion } from "@prisma/client";
 
@@ -132,30 +133,6 @@ export interface CreateGeneratedPdfInput {
  * (Doc 12 Ch6). Regeneration through an approved business process creates a
  * new version; historical versions remain.
  */
-/** Read the configured generated-document logos from storage, if any. */
-async function loadGeneratedLogos(): Promise<{ left?: Buffer; center?: Buffer; right?: Buffer } | null> {
-  try {
-    const { getSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
-    const config = await getSetting<Record<string, { storageKey: string } | null>>(SETTING_KEYS.GENERATED_LOGOS);
-    const positions = ["left", "center", "right"] as const;
-    const result: { left?: Buffer; center?: Buffer; right?: Buffer } = {};
-    let any = false;
-    for (const position of positions) {
-      const key = config[position]?.storageKey;
-      if (!key) continue;
-      try {
-        result[position] = await storage.read(key);
-        any = true;
-      } catch {
-        /* ignore missing file */
-      }
-    }
-    return any ? result : null;
-  } catch {
-    return null;
-  }
-}
-
 /** The configured brand colour, so generated documents match the portal. */
 async function loadBrandPrimaryColor(): Promise<string | null> {
   // The brand color is a fixed product constant (Settings no longer exposes it).
@@ -168,10 +145,12 @@ export async function createGeneratedPdf(
   input: CreateGeneratedPdfInput,
   client: DbClient = db,
 ): Promise<Document> {
-  // Stamp the configured generated-document logos (left/center/right) and the
-  // configured brand colour onto the PDF, so a printed form matches the portal
-  // rather than carrying a hard-coded blue.
-  const [logos, primaryColor] = await Promise.all([loadGeneratedLogos(), loadBrandPrimaryColor()]);
+  // Stamp the company's logo and the brand colour onto the PDF, so a printed
+  // form matches the portal rather than carrying a hard-coded blue.
+  const [logos, primaryColor] = await Promise.all([
+    headerLogos(input.definition.branding.companyId ?? input.companyId),
+    loadBrandPrimaryColor(),
+  ]);
   const definition = {
     ...input.definition,
     branding: {

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Pencil, Plus, Power, Trash2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Pencil, Plus, Power, Trash2, Upload, X } from "lucide-react";
 import {
   createCompanyAction,
   updateCompanyAction,
@@ -29,6 +29,7 @@ import { Button } from "@/shared/ui/button";
 import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+import { COMPANY_LOGO_ACCEPT, COMPANY_LOGO_MAX_BYTES } from "@/shared/company-logo";
 
 // ---------------------------------------------------------------------------
 // Companies
@@ -41,14 +42,43 @@ export function CompanyDialog({
     id: string;
     name: string;
     description: string | null;
+    logoUrl: string | null;
   };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     name: company?.name ?? "",
     description: company?.description ?? "",
   });
+  // The logo is saved with the rest of the form: a file replaces it, null
+  // removes it, and undefined leaves it as it is.
+  const [logo, setLogo] = useState<File | null | undefined>(undefined);
+  const [preview, setPreview] = useState<string | null>(null);
+  useEffect(() => {
+    if (!logo) return setPreview(null);
+    const url = URL.createObjectURL(logo);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [logo]);
+  // A logo picked and then not saved is forgotten when the window closes.
+  function changeOpen(next: boolean) {
+    setOpen(next);
+    if (!next) setLogo(undefined);
+  }
+  const shownLogo = logo === undefined ? (company?.logoUrl ?? null) : preview;
+
+  function pickLogo(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > COMPANY_LOGO_MAX_BYTES) {
+      setFieldErrors({ logo: "The logo must be 2 MB or smaller." });
+      return;
+    }
+    setFieldErrors({});
+    setLogo(file);
+  }
 
   async function submit() {
     // Timezone and currency are global settings (Settings → General), not per company.
@@ -56,17 +86,26 @@ export function CompanyDialog({
       name: form.name,
       description: form.description || undefined,
     };
+    let logoChange: FormData | undefined;
+    if (logo !== undefined) {
+      logoChange = new FormData();
+      if (logo) logoChange.set("logo", logo);
+      else logoChange.set("removeLogo", "1");
+    }
     await run(
-      () => (company ? updateCompanyAction(company.id, payload) : createCompanyAction(payload)),
+      () => (company ? updateCompanyAction(company.id, payload, logoChange) : createCompanyAction(payload, logoChange)),
       {
         successMessage: company ? "Company updated." : "Company created.",
-        onSuccess: () => setOpen(false),
+        onSuccess: () => {
+          changeOpen(false);
+          if (!company) setForm({ name: "", description: "" });
+        },
       },
     );
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         {company ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${company.name}`}>
@@ -89,8 +128,35 @@ export function CompanyDialog({
             <Label htmlFor="company-description">Description</Label>
             <Textarea id="company-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
+          <div>
+            <p className="mb-1.5 text-sm font-medium">Logo</p>
+            <div className="flex items-center gap-3">
+              {/* Always on white, the way it prints. */}
+              <div className="flex h-20 w-40 shrink-0 items-center justify-center rounded-md bg-white ring-1 ring-border/60">
+                {shownLogo ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={shownLogo} alt="Company logo" className="max-h-full max-w-full object-contain p-2" />
+                ) : (
+                  <span className="text-xs text-neutral-500">No logo</span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-card px-3 py-2 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+                  <Upload className="h-4 w-4" aria-hidden /> {shownLogo ? "Replace" : "Upload"}
+                  <input type="file" accept={COMPANY_LOGO_ACCEPT} aria-label="Company logo" className="sr-only" onChange={pickLogo} disabled={loading} />
+                </label>
+                {shownLogo ? (
+                  <Button variant="ghost" size="icon" aria-label="Remove logo" title="Remove logo" onClick={() => setLogo(company?.logoUrl ? null : undefined)}>
+                    <Trash2 className="h-4 w-4 text-danger" />
+                  </Button>
+                ) : null}
+              </div>
+            </div>
+            <FieldError message={fieldErrors.logo} />
+            <HelperText>Shown on this company&apos;s request forms and documents. PNG or JPG, up to 2 MB.</HelperText>
+          </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => changeOpen(false)}>Cancel</Button>
             <Button onClick={submit} loading={loading}>{company ? "Save changes" : "Create company"}</Button>
           </div>
         </div>

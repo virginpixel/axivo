@@ -103,6 +103,7 @@ export function PublicRequestForm({
   fixedApplicationId,
   fixedAssetCategoryId,
   signedIn = null,
+  onCompanyChange,
 }: {
   slug: string;
   requestTypeKind: string;
@@ -126,6 +127,8 @@ export function PublicRequestForm({
   fixedAssetCategoryId: string | null;
   /** The signed-in person's own details, filled in as the requester (still editable). */
   signedIn?: (ParticipantDraft & { companyId: string }) | null;
+  /** Told whose company the request is for, now and whenever that changes. */
+  onCompanyChange?: (companyId: string) => void;
 }) {
   const { toast } = useToast();
   // A company-bound form keeps its company; the person's department only fits
@@ -172,6 +175,8 @@ export function PublicRequestForm({
   // somebody else (segregation of duties), so it keeps both participants and
   // loads the access of the requested-for employee.
   const isSelfService = isCheckout;
+  const subjectCompanyId = isSelfService ? requesterCompanyId : requestedForCompanyId;
+  useEffect(() => onCompanyChange?.(subjectCompanyId), [onCompanyChange, subjectCompanyId]);
   const [myAssets, setMyAssets] = useState<
     {
       id: string;
@@ -409,7 +414,7 @@ export function PublicRequestForm({
         requestedForEmail: effectiveRequestedFor.email.trim(),
         requestedForEmployeeId: effectiveRequestedFor.employeeId.trim(),
         requesterCompanyId,
-        requestedForCompanyId: isSelfService ? requesterCompanyId : requestedForCompanyId,
+        requestedForCompanyId: subjectCompanyId,
         isThirdParty,
         requestedForExternalCompany: isThirdParty ? externalCompany.trim() : undefined,
         requestedForDepartmentId: isThirdParty ? undefined : effectiveRequestedFor.departmentId,

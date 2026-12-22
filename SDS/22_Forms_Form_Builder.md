@@ -84,6 +84,7 @@ Public: Submit only
 - A form serves one company, companies picked by name, or all companies. The person a request is for must be at one of them, and the workflow must belong to one of them.
 - One company's form can be opened to more companies later. It never becomes another company's own form.
 - Changing a shared form takes property access to every company it serves (Document 00 §7).
+- The form shows the logo of the company the request is for, and follows it when that company is changed in the form.
 - Version changes do not affect previous submissions.
 - Every submission generates an audit record.
 

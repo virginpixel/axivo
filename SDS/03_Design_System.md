@@ -668,10 +668,9 @@ Configurable items:
 
 Support:
 - Single logo
-- Multiple logos for generated documents
 - Company-specific branding
 
-Generated documents such as handover forms and access forms may display multiple logos.
+Generated documents and request forms show one logo: that of the company of the person they are for (Document 06 Ch2).
 
 ---
 

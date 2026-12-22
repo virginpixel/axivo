@@ -8,10 +8,6 @@ import {
   updateCatalogItemAction,
   deleteCatalogItemAction,
   uploadBrandingLogoAction,
-  uploadGeneratedLogoAction,
-  removeGeneratedLogoAction,
-  uploadRequestFormLogoAction,
-  removeRequestFormLogoAction,
 } from "@/modules/settings/actions";
 import { Trash2, Pencil } from "lucide-react";
 import { setAssetCategoryActiveAction, deleteAssetCategoryAction } from "@/modules/assets/actions";
@@ -209,7 +205,7 @@ export function LogoUploadForm({ hasLogo }: { hasLogo: boolean }) {
       <CardHeader>
         <CardTitle>Brand logo</CardTitle>
         <CardDescription>
-          Shown on the sign-in screen, the request portal and every email. PNG, JPG, SVG or WEBP up to 2 MB. Documents and forms use their own logos below.
+          Shown on the sign-in screen, the request portal and every email. PNG, JPG, SVG or WEBP up to 2 MB. Request forms and documents use each company&apos;s own logo, set under Organization.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -248,62 +244,6 @@ export function AssetCategoryToggle({ id, isActive, name }: { id: string; isActi
       </Button>
       <DeleteButton action={deleteAssetCategoryAction} id={id} entityLabel={name ?? "asset category"} successMessage="Asset category deleted." />
     </span>
-  );
-}
-
-/** Upload the three logos (left/center/right) stamped on generated PDFs. */
-export function GeneratedLogosForm({ present }: { present: { left: boolean; center: boolean; right: boolean } }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Generated document logos</CardTitle>
-        <CardDescription>Shown in the header of generated PDFs such as asset handover and clearance forms.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-3">
-          {(["left", "center", "right"] as const).map((position) => (
-            <LogoSlot
-              key={position}
-              position={position}
-              hasLogo={present[position]}
-              src={`/api/branding/generated-logo/${position}`}
-              accept="image/png,image/jpeg"
-              onUpload={(data) => uploadGeneratedLogoAction(position, data)}
-              onRemove={() => removeGeneratedLogoAction(position)}
-            />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Upload the three logos shown across the header of every public request form. */
-export function RequestFormLogosForm({ present }: { present: { left: boolean; center: boolean; right: boolean } }) {
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Request form logos</CardTitle>
-        <CardDescription>
-          Shown across the top of every public request form.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-2 gap-3">
-          {(["left", "center", "right"] as const).map((position) => (
-            <LogoSlot
-              key={position}
-              position={position}
-              hasLogo={present[position]}
-              src={`/api/branding/form-logo/${position}`}
-              accept="image/png,image/jpeg,image/webp,image/svg+xml"
-              onUpload={(data) => uploadRequestFormLogoAction(position, data)}
-              onRemove={() => removeRequestFormLogoAction(position)}
-            />
-          ))}
-        </div>
-      </CardContent>
-    </Card>
   );
 }
 
