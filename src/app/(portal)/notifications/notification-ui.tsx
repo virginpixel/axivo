@@ -70,7 +70,7 @@ function renderPreview(template: string, variables: string[]): string {
     // The action button is real HTML, so render a sample so the preview shows
     // the actual pill button rather than a "{{actionButton}}" placeholder.
     const sample =
-      variable === "actionButton" ? emailButton("#", "Review request") : `<mark>${variable}</mark>`;
+      variable === "actionButton" ? emailButton("#", "Review request").html : `<mark>${variable}</mark>`;
     output = output.replaceAll(`{{${variable}}}`, sample);
   }
   return output.replace(/\{\{\s*([\w.]+)\s*\}\}/g, "<mark>$1</mark>");

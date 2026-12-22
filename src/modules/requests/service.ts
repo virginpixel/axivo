@@ -18,6 +18,7 @@ import * as licenses from "@/modules/licenses/service";
 import * as assets from "@/modules/assets/service";
 import * as credentials from "@/modules/credentials/service";
 import { queueNotification } from "@/modules/notifications/service";
+import { html } from "@/shared/email/template";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import type { Person, Prisma, Request } from "@prisma/client";
 import type { PublicSubmissionInput, CorrectionSubmissionInput, ImplementationInput } from "./validators";
@@ -461,7 +462,7 @@ export async function submitPublicRequest(
       requestedForName: input.requestedForName,
     },
     subject: `Request ${requestNumber} received`,
-    body: `Dear ${input.requesterName},<br/><br/>Your request <strong>${requestNumber}</strong> has been received and routed for approval. You will be notified of progress by email.`,
+    body: html`Dear ${input.requesterName},<br/><br/>Your request <strong>${requestNumber}</strong> has been received and routed for approval. You will be notified of progress by email.`,
     recipients: [{ email: input.requesterEmail, name: input.requesterName }],
     entityType: "request",
     entityId: requestId,

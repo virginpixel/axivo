@@ -16,6 +16,20 @@ export default function PortalError({ error, reset }: { error: Error & { digest?
     console.error(error);
   }, [error]);
 
+  if (error.digest === "not-permitted") {
+    return (
+      <div className="mx-auto max-w-lg py-16">
+        <h1 className="font-display text-3xl">You don&apos;t have access to this page</h1>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Your role does not include it. Ask a System Administrator if you need it.
+        </p>
+        <Link href="/dashboard" className="mt-6 inline-block text-sm font-medium text-link hover:underline">
+          Go to the dashboard
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <div className="mx-auto max-w-lg py-16">
       <h1 className="font-display text-3xl">This page did not load</h1>

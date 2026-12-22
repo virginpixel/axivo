@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requirePermission } from "@/shared/auth/guard";
+import { getCurrentUser } from "@/shared/auth/session";
+import { loadRuntimeConfig } from "@/shared/settings/runtime";
 import { buildRequestEvidencePdf } from "@/modules/requests/evidence-pdf";
 
 /**
@@ -8,7 +9,10 @@ import { buildRequestEvidencePdf } from "@/modules/requests/evidence-pdf";
  * uses.
  */
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  const { user } = await requirePermission("requests.view");
+  const user = await getCurrentUser();
+  if (!user) return new NextResponse("Sign in first.", { status: 401 });
+  if (!user.permissions.has("requests.view")) return new NextResponse("Permission denied.", { status: 403 });
+  await loadRuntimeConfig();
   const { id } = await context.params;
 
   const pdf = await buildRequestEvidencePdf(user, id);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/shared/db";
 import { getCurrentUser } from "@/shared/auth/session";
+import { withinRate } from "@/shared/rate-limit";
 
 /**
  * The assets currently assigned to one employee, for the public checkout form
@@ -14,7 +15,12 @@ import { getCurrentUser } from "@/shared/auth/session";
  */
 export async function GET(request: Request): Promise<Response> {
   // The request forms are behind sign-in now (Doc 26), so these are too.
-  if (!(await getCurrentUser())) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  // Enough for filling in forms, not for going through every employee ID.
+  if (!withinRate(`lookup:${user.userId}`, 60, 10 * 60_000)) {
+    return NextResponse.json({ error: "Too many lookups. Wait a few minutes and try again." }, { status: 429 });
+  }
   const url = new URL(request.url);
   const companyId = url.searchParams.get("companyId")?.trim();
   const employeeId = url.searchParams.get("employeeId")?.trim();

@@ -49,7 +49,7 @@ export const ticketCategorySchema = z
 export const ticketSettingsSchema = z
   .object({
     reopenDays: z.coerce
-      .number({ invalid_type_error: "Enter a number of days." })
+      .number({ error: "Enter a number of days." })
       .int("Enter whole days.")
       .min(0, "Enter 0 or more days.")
       .max(90, "Enter 90 days or fewer."),

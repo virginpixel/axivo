@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
+import { assertInCompany, companyWhere } from "@/shared/auth/scope";
+import type { AuthenticatedUser } from "@/shared/auth/session";
 import { requirePermission, requireUser } from "@/shared/auth/guard";
 import { recordAudit } from "@/shared/audit/audit";
 import { ok, toActionError, BusinessRuleError, NotFoundError, type ActionResult } from "@/shared/errors";
@@ -13,9 +15,17 @@ import { resendNotification } from "./service";
 
 /** Notifications administration actions (SDS Doc 14 Ch8). */
 
+/** An email about a property the account covers. One about none is for everyone who covers all. */
+async function requireNotification(user: AuthenticatedUser, id: string) {
+  const notification = await db.notification.findUnique({ where: { id }, select: { companyId: true } }).catch(() => null);
+  if (!notification) throw new NotFoundError("Notification not found.");
+  assertInCompany(user, notification.companyId, "Notification");
+}
+
 export async function resendNotificationAction(notificationId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("notifications.manage");
+    const { audit, user } = await requirePermission("notifications.manage");
+    await requireNotification(user, notificationId);
     const copyId = await resendNotification(audit, notificationId);
     if (!copyId) throw new NotFoundError("Notification not found.");
     revalidatePath("/notifications");
@@ -27,7 +37,8 @@ export async function resendNotificationAction(notificationId: string): Promise<
 
 export async function cancelNotificationAction(notificationId: string): Promise<ActionResult<undefined>> {
   try {
-    const { audit } = await requirePermission("notifications.manage");
+    const { audit, user } = await requirePermission("notifications.manage");
+    await requireNotification(user, notificationId);
     const notification = await db.notification.findUnique({ where: { id: notificationId } });
     if (!notification) throw new NotFoundError("Notification not found.");
     if (notification.status !== "QUEUED") {
@@ -57,9 +68,9 @@ export async function cancelNotificationAction(notificationId: string): Promise<
  */
 export async function archiveFailedNotificationsAction(): Promise<ActionResult<{ count: number }>> {
   try {
-    const { audit } = await requirePermission("notifications.manage");
+    const { audit, user } = await requirePermission("notifications.manage");
     const result = await db.notification.updateMany({
-      where: { status: "FAILED", archivedAt: null },
+      where: { status: "FAILED", archivedAt: null, ...companyWhere(user) },
       data: { archivedAt: new Date() },
     });
     await recordAudit(audit, {

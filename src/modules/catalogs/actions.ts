@@ -1,5 +1,6 @@
 "use server";
 
+import { pictureExtension } from "@/shared/images";
 import { assertInCompany } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -165,7 +166,6 @@ export async function updateVendorAction(id: string, raw: unknown): Promise<Acti
   }
 }
 
-const VENDOR_IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp", "svg"];
 
 export async function uploadVendorLogoAction(vendorId: string, formData: FormData): Promise<ActionResult<undefined>> {
   try {
@@ -174,11 +174,12 @@ export async function uploadVendorLogoAction(vendorId: string, formData: FormDat
     if (!vendor) throw new BusinessRuleError("Vendor not found.");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) throw new BusinessRuleError("Choose a logo (PNG, JPG, SVG or WEBP).");
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!VENDOR_IMAGE_EXTENSIONS.includes(extension)) throw new BusinessRuleError("Logos must be PNG, JPG, SVG or WEBP.");
     if (file.size > 2 * 1024 * 1024) throw new BusinessRuleError("Logo must be 2 MB or smaller.");
+    const content = Buffer.from(await file.arrayBuffer());
+    const extension = pictureExtension(content, { svg: true });
+    if (!extension) throw new BusinessRuleError("Logos must be PNG, JPG, SVG or WEBP.");
     const { storage } = await import("@/shared/storage/storage");
-    const stored = await storage.save(Buffer.from(await file.arrayBuffer()), extension, "vendors");
+    const stored = await storage.save(content, extension, "vendors");
     if (vendor.logoPath) await storage.delete(vendor.logoPath).catch(() => undefined);
     await db.vendor.update({ where: { id: vendorId }, data: { logoPath: stored.storageKey } });
     await recordAudit(audit, { module: "settings", eventType: "vendor.logo_set", action: `Set logo for vendor "${vendor.name}"`, targetType: "vendor", targetId: vendorId, targetLabel: vendor.name });
@@ -231,8 +232,8 @@ export async function setVendorActiveAction(id: string, isActive: boolean): Prom
 const assetModelSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required.").max(200),
-    manufacturerId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
-    fieldSetId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    manufacturerId: z.guid().optional().or(z.literal("").transform(() => undefined)),
+    fieldSetId: z.guid().optional().or(z.literal("").transform(() => undefined)),
     notes: z.string().trim().max(2000).optional().or(z.literal("").transform(() => undefined)),
   })
   .strict();
@@ -306,7 +307,6 @@ export async function setAssetModelActiveAction(id: string, isActive: boolean): 
   }
 }
 
-const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 
 export async function uploadAssetModelImageAction(modelId: string, formData: FormData): Promise<ActionResult<undefined>> {
   try {
@@ -315,11 +315,12 @@ export async function uploadAssetModelImageAction(modelId: string, formData: For
     if (!model) throw new BusinessRuleError("Asset model not found.");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) throw new BusinessRuleError("Choose an image (PNG, JPG or WEBP).");
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!IMAGE_EXTENSIONS.includes(extension)) throw new BusinessRuleError("Images must be PNG, JPG or WEBP.");
     if (file.size > 5 * 1024 * 1024) throw new BusinessRuleError("Image must be 5 MB or smaller.");
+    const content = Buffer.from(await file.arrayBuffer());
+    const extension = pictureExtension(content);
+    if (!extension) throw new BusinessRuleError("Images must be PNG, JPG or WEBP.");
     const { storage } = await import("@/shared/storage/storage");
-    const stored = await storage.save(Buffer.from(await file.arrayBuffer()), extension, "models");
+    const stored = await storage.save(content, extension, "models");
     if (model.imagePath) await storage.delete(model.imagePath).catch(() => undefined);
     await db.assetModel.update({ where: { id: modelId }, data: { imagePath: stored.storageKey } });
     await recordAudit(audit, {
@@ -440,7 +441,7 @@ const fieldSetSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required.").max(120),
     fields: z
-      .array(z.object({ customFieldId: z.string().uuid(), required: z.boolean() }))
+      .array(z.object({ customFieldId: z.guid(), required: z.boolean() }))
       .max(50),
   })
   .strict();

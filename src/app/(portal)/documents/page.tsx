@@ -1,3 +1,4 @@
+import { DocumentKind } from "@prisma/client";
 import { isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -37,8 +38,9 @@ export default async function DocumentsPage({
   const where: Prisma.DocumentWhereInput = {
     ...companyScope,
     deletedAt: showDeleted ? { not: null } : null,
-    ...(params.category ? { categoryId: params.category } : {}),
-    ...(params.kind ? { kind: params.kind as never } : {}),
+    // By name: every company has its own set of the same categories.
+    ...(params.category ? { category: { name: params.category } } : {}),
+    ...(params.kind && params.kind in DocumentKind ? { kind: params.kind as DocumentKind } : {}),
     ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
   };
 
@@ -106,8 +108,8 @@ export default async function DocumentsPage({
         <input type="hidden" name="q" value={q} />
         <Select name="category" defaultValue={params.category ?? ""} className="w-full sm:w-48" aria-label="Filter by category">
           <option value="">All categories</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>{category.name}</option>
+          {[...new Set(categories.map((category) => category.name))].map((name) => (
+            <option key={name} value={name}>{name}</option>
           ))}
         </Select>
         <Select name="kind" defaultValue={params.kind ?? ""} className="w-full sm:w-44" aria-label="Filter by type">

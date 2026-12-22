@@ -166,11 +166,12 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
     assignedByLabel: string | null;
     returnedAt: Date | null;
     acknowledgedAt: Date | null;
-    asset: { id: string; name: string; assetTag: string | null; model: string | null };
+    asset: { id: string; companyId: string; name: string; assetTag: string | null; model: string | null };
     department?: { name: string; company: { name: string } } | null;
   }): PersonAssetRow => ({
     assignmentId: assignment.id,
-    assetId: assignment.asset.id,
+    // They can hold another property's asset, whose page is not open to everyone here.
+    assetId: coversCompany(user, assignment.asset.companyId) ? assignment.asset.id : null,
     name: assignment.asset.name || assignment.asset.assetTag || "Asset",
     reference: [assignment.asset.assetTag, assignment.asset.model].filter(Boolean).join(" · ") || null,
     // Nothing else on the row names a company, and a head may hold equipment

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { companyWhere } from "@/shared/auth/scope";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
@@ -19,7 +20,7 @@ export default async function VendorDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ view?: string }>;
 }) {
-  await requirePermission("settings.view");
+  const { user } = await requirePermission("settings.view");
   const { id } = await params;
   const view = (await searchParams).view === "contracts" ? "contracts" : "assets";
   const vendor = await db.vendor.findFirst({ where: { id, deletedAt: null } });
@@ -27,12 +28,12 @@ export default async function VendorDetailPage({
 
   const [assets, contracts] = await Promise.all([
     db.asset.findMany({
-      where: { deletedAt: null, vendorId: vendor.id },
+      where: { deletedAt: null, vendorId: vendor.id, ...companyWhere(user) },
       orderBy: { name: "asc" },
       include: { category: { select: { name: true } }, location: { select: { name: true } } },
     }),
     db.contract.findMany({
-      where: { deletedAt: null, vendorId: vendor.id },
+      where: { deletedAt: null, vendorId: vendor.id, ...companyWhere(user) },
       orderBy: { createdAt: "desc" },
       include: { company: { select: { name: true } } },
     }),

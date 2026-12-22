@@ -1,6 +1,6 @@
 import { db, type DbClient } from "@/shared/db";
-import { emailButton } from "@/shared/email/template";
-import { formatDateTimeWithZone } from "@/shared/utils";
+import { emailButton, html } from "@/shared/email/template";
+import { formatDate, formatDateTimeWithZone } from "@/shared/utils";
 import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
 import { handoverTerms, HANDOVER_TERMS_VERSION } from "./handover-terms";
@@ -710,7 +710,7 @@ function handoverPdfDefinition(
               a.asset.assetTag ?? "None",
               a.asset.serialNumber ?? "None",
               a.asset.model ?? "None",
-              a.assignedAt.toISOString().slice(0, 10),
+              formatDate(a.assignedAt),
             ]),
           },
         },
@@ -835,7 +835,7 @@ async function generateHandoverDocument(
   return createGeneratedPdf(context, {
     companyId: person.companyId,
     ...(existingDocumentId ? { existingDocumentId, changeSummary: "Acknowledged" } : {}),
-    name: `Asset Handover - ${person.firstName} ${person.lastName} - ${new Date().toISOString().slice(0, 10)}`,
+    name: `Asset Handover - ${person.firstName} ${person.lastName} - ${formatDate(new Date())}`,
     categoryName: "Asset Handover",
     links: [
       { entityType: "handover", entityId: handover.id },
@@ -965,7 +965,7 @@ export async function sendHandover(
   });
   const assetList =
     assetLines.length > 0
-      ? `<br/><br/><strong>Assets assigned</strong><br/>${assetLines.join("<br/>")}<br/>`
+      ? html`<br/><br/><strong>Assets assigned</strong>${assetLines.map((line) => html`<br/>${line}`)}<br/>`
       : "";
   await queueNotification({
     companyId: handover.companyId,
@@ -978,7 +978,7 @@ export async function sendHandover(
       actionButton: emailButton(url, "Review & acknowledge"),
     },
     subject: "Asset handover acknowledgement required",
-    body: `Dear ${person.firstName},<br/><br/>Company assets have been assigned to you. Please review and acknowledge receipt using the button below.${assetList}<br/>${emailButton(url, "Review & acknowledge")}`,
+    body: html`Dear ${person.firstName},<br/><br/>Company assets have been assigned to you. Please review and acknowledge receipt using the button below.${assetList}<br/>${emailButton(url, "Review & acknowledge")}`,
     recipients: [{ email: recipientEmail, name: `${person.firstName} ${person.lastName}`, personId: person.id }],
     entityType: "handover",
     entityId: handover.id,
@@ -1314,7 +1314,7 @@ export async function completeClearance(
   try {
   const document = await createGeneratedPdf(context, {
     companyId: clearance.companyId,
-    name: `Clearance - ${clearance.person.firstName} ${clearance.person.lastName} - ${now.toISOString().slice(0, 10)}`,
+    name: `Clearance - ${clearance.person.firstName} ${clearance.person.lastName} - ${formatDate(now)}`,
     categoryName: "Clearance",
     links: [
       { entityType: "clearance", entityId: clearance.id },

@@ -4,8 +4,9 @@ import { nextCounterValue } from "@/shared/counters";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { publicBaseUrl } from "@/shared/settings/runtime";
-import { emailButton, escapeHtmlText } from "@/shared/email/template";
+import { SafeHtml, emailButton, escapeHtmlText, html } from "@/shared/email/template";
 import { storage } from "@/shared/storage/storage";
+import { sniffImage } from "@/shared/images";
 import { queueNotification, createInAppNotification } from "@/modules/notifications/service";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -155,13 +156,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 };
 
 /** Check the file really is a picture, by its first bytes, not its name. */
-export function sniffImage(bytes: Buffer): string | null {
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
-  if (bytes.length >= 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
-  if (bytes.length >= 6 && (bytes.subarray(0, 6).toString("ascii") === "GIF87a" || bytes.subarray(0, 6).toString("ascii") === "GIF89a")) return "image/gif";
-  if (bytes.length >= 12 && bytes.subarray(0, 4).toString("ascii") === "RIFF" && bytes.subarray(8, 12).toString("ascii") === "WEBP") return "image/webp";
-  return null;
-}
+export { sniffImage };
 
 export async function savePhotos(files: File[]): Promise<SavedPhoto[]> {
   const real = files.filter((file) => file.size > 0);
@@ -221,7 +216,7 @@ async function ticketLink(ticketId: string, forIt: boolean): Promise<string> {
 async function emailRequester(
   ticket: TicketForNotice,
   templateKey: string,
-  variables: Record<string, string>,
+  variables: Record<string, string | SafeHtml>,
   skipPersonId: string | null,
   client: DbClient = db,
 ) {
@@ -238,11 +233,11 @@ async function emailRequester(
         eventType: `ticket.${templateKey.replace(/^ticket_/, "")}`,
         templateKey,
         variables: {
-          recipientName: escapeHtmlText(person.firstName),
+          recipientName: person.firstName,
           ticketNumber: ticket.number,
-          ticketTitle: escapeHtmlText(ticket.title),
-          propertyName: escapeHtmlText(ticket.company.name),
-          assigneeName: ticket.assignee ? escapeHtmlText(fullName(ticket.assignee.person)) : "IT",
+          ticketTitle: ticket.title,
+          propertyName: ticket.company.name,
+          assigneeName: ticket.assignee ? fullName(ticket.assignee.person) : "IT",
           ticketButton: button,
           ...variables,
         },
@@ -260,8 +255,8 @@ async function alertUser(systemUserId: string | null | undefined, skipUserId: st
   await createInAppNotification(systemUserId, title, body, `/tickets/${ticketId}`);
 }
 
-function noteHtml(note: string): string {
-  return escapeHtmlText(note).replace(/\r?\n/g, "<br/>");
+function noteHtml(note: string): SafeHtml {
+  return new SafeHtml(escapeHtmlText(note).replace(/\r?\n/g, "<br/>"));
 }
 
 // ---------------------------------------------------------------------------
@@ -558,7 +553,7 @@ export async function changeStatus(
   if (action === "acknowledge") await emailRequester(full, "ticket_acknowledged", {}, null);
   if (action === "hold") await emailRequester(full, "ticket_on_hold", { note: noteHtml(trimmed!) }, null);
   if (action === "complete") {
-    await emailRequester(full, "ticket_completed", { note: trimmed ? `<br/>${noteHtml(trimmed)}` : "", reopenDays: String(settings.reopenDays) }, null);
+    await emailRequester(full, "ticket_completed", { note: trimmed ? html`<br/>${noteHtml(trimmed)}` : "", reopenDays: String(settings.reopenDays) }, null);
   }
   if (action === "cancel") {
     await emailRequester(full, "ticket_cancelled", { note: noteHtml(trimmed!) }, null);
@@ -792,6 +787,14 @@ export async function cancelOwnTicket(user: TicketUser, context: AuditContext, t
   await telegramTicketEvent({ ticketId: ticket.id, event: "cancelled", actorUserId: user.userId, previousAssigneeUserId: ticket.assigneeUserId });
 }
 
+/** Refuse somebody else's ticket before anything they sent is stored. */
+export async function assertMayComment(user: TicketUser, ticketId: string): Promise<void> {
+  const ticket = await db.ticket.findUnique({ where: { id: ticketId } });
+  if (!ticket || (!isRequesterSide(ticket, user.personId) && !(await canWork(user, ticket.companyId)))) {
+    throw new NotFoundError("Ticket not found.");
+  }
+}
+
 export async function addComment(
   user: TicketUser,
   context: AuditContext,
@@ -867,7 +870,7 @@ export async function addComment(
     await emailRequester(
       full,
       "ticket_comment",
-      { actorName: escapeHtmlText(user.displayName), note: note ? noteHtml(note) : "Added pictures." },
+      { actorName: user.displayName, note: note ? noteHtml(note) : "Added pictures." },
       user.personId,
     );
   }

@@ -1,5 +1,6 @@
 "use server";
 
+import { isUsableAt } from "@/shared/auth/sharing";
 import { assertInCompany, requireInScope, isGlobal } from "@/shared/auth/scope";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { revalidatePath } from "next/cache";
@@ -442,10 +443,10 @@ export async function deleteIntegrationAction(applicationId: string, id: string)
  * one (Doc 05 company scope; shared applications span properties).
  */
 async function requireApplicationUse(user: AuthenticatedUser, applicationId: string, personId: string) {
-  const application = await db.application.findUnique({ where: { id: applicationId }, select: { companyId: true, isShared: true } });
+  const application = await db.application.findUnique({ where: { id: applicationId }, select: { companyId: true, isShared: true, usedAt: { select: { companyId: true } } } });
   if (!application) throw new NotFoundError("Application not found.");
   await requireInScope(user, "person", personId);
-  if (!application.isShared) assertInCompany(user, application.companyId, "Application");
+  if (!isGlobal(user) && !user.companyIds.some((id) => isUsableAt(application, id))) throw new NotFoundError("Application not found.");
 }
 
 async function requireAssignment(user: AuthenticatedUser, assignmentId: string) {

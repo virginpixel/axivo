@@ -144,6 +144,7 @@ export async function addTicketCommentAction(formData: FormData): Promise<Action
       z.object({ ticketId: uuidSchema, note: z.string().max(4000).default(""), internal: z.boolean().default(false) }).strict(),
       payloadFrom(formData),
     );
+    await service.assertMayComment(user, input.ticketId);
     const photos = await service.savePhotos(photosFrom(formData));
     await service.addComment(user, audit, input.ticketId, { note: input.note, internal: input.internal, photos });
     refresh(input.ticketId);

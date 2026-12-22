@@ -1,5 +1,5 @@
 import { db, type DbClient } from "@/shared/db";
-import { emailButton } from "@/shared/email/template";
+import { emailButton, html } from "@/shared/email/template";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
 import { BusinessRuleError, NotFoundError, AuthorizationError } from "@/shared/errors";
@@ -417,7 +417,7 @@ export async function activateStep(
         actionButton: emailButton(implementationUrl, "Open request"),
       },
       subject: `Implementation required: ${ic.requestItem.label} (${ic.request.requestNumber})`,
-      body: `Request <strong>${ic.request.requestNumber}</strong> for <strong>${ic.request.requestedForName}</strong> has completed all approvals.<br/>The item "<strong>${ic.requestItem.label}</strong>" is ready for IT implementation. Sign in to the Axivo portal to complete it.`,
+      body: html`Request <strong>${ic.request.requestNumber}</strong> for <strong>${ic.request.requestedForName}</strong> has completed all approvals.<br/>The item "<strong>${ic.requestItem.label}</strong>" is ready for IT implementation. Sign in to the Axivo portal to complete it.`,
       recipients: approvers.map((approver) => ({
         email: approver.person.email,
         name: `${approver.person.firstName} ${approver.person.lastName}`,
@@ -541,12 +541,10 @@ export async function sendApprovalEmails(
   // Pre-rendered detail block for the {{itemDetails}} template variable: the
   // access role asked for and the answers to the target's request fields, so an
   // approver sees exactly what was requested (which outlets, which cost centre).
-  const itemDetails =
-    (ic.requestItem.roleName ? `<br/>Access role: <strong>${ic.requestItem.roleName}</strong>` : "") +
-    (ic.requestItem.details.length > 0
-      ? `<br/><br/><strong>Details requested</strong><br/>` +
-        ic.requestItem.details.map((detail) => `${detail.label}: ${detail.value}`).join("<br/>")
-      : "");
+  const details = ic.requestItem.details.map((detail) => html`<br/>${detail.label}: ${detail.value}`);
+  const itemDetails = html`${ic.requestItem.roleName ? html`<br/>Access role: <strong>${ic.requestItem.roleName}</strong>` : ""}${
+    details.length > 0 ? html`<br/><br/><strong>Details requested</strong>${details}` : ""
+  }`;
 
   for (const assignment of stepInstance.assignments) {
     if (assignment.actedAt) continue;
@@ -576,26 +574,9 @@ export async function sendApprovalEmails(
         actionButton: emailButton(url, "Review request"),
       },
       subject: `Approval required: ${ic.requestItem.label} for ${ic.request.requestedForName} (${ic.request.requestNumber})`,
-      body: [
-        `Dear ${assignment.person.firstName},`,
-        ``,
-        `Your approval is required for request <strong>${ic.request.requestNumber}</strong>.`,
-        `Item: <strong>${ic.requestItem.label}</strong>`,
-        ...(ic.requestItem.roleName ? [`Access role: <strong>${ic.requestItem.roleName}</strong>`] : []),
-        // What was actually asked for. An approver deciding on "Micros Simphony"
-        // needs to see which outlets, not just the application name.
-        ...(ic.requestItem.details.length > 0
-          ? [``, `<strong>Details requested</strong>`,
-             ...ic.requestItem.details.map((detail) => `${detail.label}: ${detail.value}`)]
-          : []),
-        ``,
-        `Requested for: <strong>${ic.request.requestedForName}</strong>${ic.request.requestedForDetails ? ` (${ic.request.requestedForDetails})` : ""} — ${ic.request.requestedForEmail}`,
-        `Requested by: ${ic.request.requesterName}${ic.request.requesterDetails ? ` (${ic.request.requesterDetails})` : ""} — ${ic.request.requesterEmail}`,
-        ``,
-        emailButton(url, "Review request"),
-        ``,
-        `This secure link is personal to you and expires automatically.`,
-      ].join("<br/>"),
+      // The details are what was actually asked for. An approver deciding on
+      // "Micros Simphony" needs to see which outlets, not just its name.
+      body: html`Dear ${assignment.person.firstName},<br/><br/>Your approval is required for request <strong>${ic.request.requestNumber}</strong>.<br/>Item: <strong>${ic.requestItem.label}</strong>${itemDetails}<br/><br/>Requested for: <strong>${ic.request.requestedForName}</strong>${ic.request.requestedForDetails ? ` (${ic.request.requestedForDetails})` : ""}, ${ic.request.requestedForEmail}<br/>Requested by: ${ic.request.requesterName}${ic.request.requesterDetails ? ` (${ic.request.requesterDetails})` : ""}, ${ic.request.requesterEmail}<br/><br/>${emailButton(url, "Review request")}<br/>This secure link is personal to you and expires automatically.`,
       recipients: [
         {
           email: assignment.person.email,
@@ -845,14 +826,7 @@ async function notifyRequesterOfRejection(ic: InstanceContext, comments: string)
       comments,
     },
     subject: `Request ${ic.request.requestNumber}: "${ic.requestItem.label}" was rejected`,
-    body: [
-      `Dear ${ic.request.requesterName},`,
-      ``,
-      `The item "<strong>${ic.requestItem.label}</strong>" on request <strong>${ic.request.requestNumber}</strong> was rejected.`,
-      `Reason: ${comments}`,
-      ``,
-      `Other items on the same request continue independently.`,
-    ].join("<br/>"),
+    body: html`Dear ${ic.request.requesterName},<br/><br/>The item "<strong>${ic.requestItem.label}</strong>" on request <strong>${ic.request.requestNumber}</strong> was rejected.<br/>Reason: ${comments}<br/><br/>Other items on the same request continue independently.`,
     recipients: [{ email: ic.request.requesterEmail, name: ic.request.requesterName }],
     entityType: "request_item",
     entityId: ic.requestItem.id,
@@ -887,17 +861,7 @@ async function sendCorrectionEmail(ic: InstanceContext, comments: string): Promi
       actionButton: emailButton(url, "Review & correct item"),
     },
     subject: `Correction requested: ${ic.requestItem.label} (${ic.request.requestNumber})`,
-    body: [
-      `Dear ${ic.request.requesterName},`,
-      ``,
-      `An approver has requested a correction for the item "<strong>${ic.requestItem.label}</strong>" on request <strong>${ic.request.requestNumber}</strong>.`,
-      `Comments: ${comments}`,
-      ``,
-      emailButton(url, "Review & correct item"),
-      ``,
-      `Only this item requires correction; other items continue unaffected.`,
-      `This secure link is personal to you, works once and expires automatically.`,
-    ].join("<br/>"),
+    body: html`Dear ${ic.request.requesterName},<br/><br/>An approver has requested a correction for the item "<strong>${ic.requestItem.label}</strong>" on request <strong>${ic.request.requestNumber}</strong>.<br/>Comments: ${comments}<br/><br/>${emailButton(url, "Review & correct item")}<br/>Only this item requires correction; other items continue unaffected.<br/>This secure link is personal to you, works once and expires automatically.`,
     recipients: [{ email: ic.request.requesterEmail, name: ic.request.requesterName }],
     entityType: "request_item",
     entityId: ic.requestItem.id,
@@ -1121,18 +1085,13 @@ export async function rollupRequestStatus(context: AuditContext, requestId: stri
         request.companyId,
       );
       if (notify) {
-        const grantedSummary =
-          `<strong>Granted for ${request.requestedForName}:</strong><ul>` +
-          request.items
-            .filter((item) => item.status === "COMPLETED" || item.status === "IMPLEMENTED")
-            .map((item) => {
-              const target =
-                item.application?.name ?? item.assetCategory?.name ?? item.description ?? "Item";
-              const role = item.applicationRole?.name ? ` (${item.applicationRole.name})` : "";
-              return `<li>${target}${role}</li>`;
-            })
-            .join("") +
-          "</ul>";
+        const granted = request.items
+          .filter((item) => item.status === "COMPLETED" || item.status === "IMPLEMENTED")
+          .map((item) => {
+            const target = item.application?.name ?? item.assetCategory?.name ?? item.description ?? "Item";
+            return html`<li>${target}${item.applicationRole?.name ? ` (${item.applicationRole.name})` : ""}</li>`;
+          });
+        const grantedSummary = html`<strong>Granted for ${request.requestedForName}:</strong><ul>${granted}</ul>`;
         await queueNotification({
           companyId: request.companyId,
           eventType: "REQUEST_COMPLETED",
@@ -1144,23 +1103,7 @@ export async function rollupRequestStatus(context: AuditContext, requestId: stri
             itemSummary: grantedSummary,
           },
           subject: `Request ${request.requestNumber} completed`,
-          body: [
-            `Dear ${request.requesterName},`,
-            "",
-            `Your request <strong>${request.requestNumber}</strong> has been completed.`,
-            "",
-            `<strong>Granted for ${request.requestedForName}:</strong>`,
-            "<ul>",
-            ...request.items
-              .filter((item) => item.status === "COMPLETED" || item.status === "IMPLEMENTED")
-              .map((item) => {
-                const target =
-                  item.application?.name ?? item.assetCategory?.name ?? item.description ?? "Item";
-                const role = item.applicationRole?.name ? ` (${item.applicationRole.name})` : "";
-                return `<li>${target}${role}</li>`;
-              }),
-            "</ul>",
-          ].join("<br/>"),
+          body: html`Dear ${request.requesterName},<br/><br/>Your request <strong>${request.requestNumber}</strong> has been completed.<br/><br/>${grantedSummary}`,
           recipients: [{ email: request.requesterEmail, name: request.requesterName }],
           entityType: "request",
           entityId: request.id,

@@ -215,7 +215,7 @@ const nullableIpv4 = () =>
 export const vlanSchema = z
   .object({
     companyId: uuidSchema,
-    number: z.coerce.number({ invalid_type_error: "Enter the VLAN number." }).int().min(1, "VLANs run from 1 to 4094.").max(4094, "VLANs run from 1 to 4094."),
+    number: z.coerce.number({ error: "Enter the VLAN number." }).int().min(1, "VLANs run from 1 to 4094.").max(4094, "VLANs run from 1 to 4094."),
     name: requiredText("Name", 100),
     purpose: optionalText(300),
     status: z.enum(IP_PLAN_STATUSES).default("ACTIVE"),

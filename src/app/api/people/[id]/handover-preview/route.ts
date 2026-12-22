@@ -1,6 +1,7 @@
 import { requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { NextResponse } from "next/server";
-import { requirePermission } from "@/shared/auth/guard";
+import { getCurrentUser } from "@/shared/auth/session";
+import { loadRuntimeConfig } from "@/shared/settings/runtime";
 import { renderHandoverPreview } from "@/modules/assets/service";
 
 /**
@@ -9,7 +10,10 @@ import { renderHandoverPreview } from "@/modules/assets/service";
  * actually sent, so reviewing one never leaves a stray form behind.
  */
 export async function GET(request: Request, context: { params: Promise<{ id: string }> }) {
-  const { user } = await requirePermission("assets.assignments.manage");
+  const user = await getCurrentUser();
+  if (!user) return new NextResponse("Sign in first.", { status: 401 });
+  if (!user.permissions.has("assets.assignments.manage")) return new NextResponse("Permission denied.", { status: 403 });
+  await loadRuntimeConfig();
   const { id } = await context.params;
   try {
     await requireInScope(user, "person", id);

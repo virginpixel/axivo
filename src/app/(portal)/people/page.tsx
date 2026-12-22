@@ -1,3 +1,4 @@
+import { EmploymentStatus } from "@prisma/client";
 import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -34,7 +35,7 @@ export default async function PeoplePage({
     ...companyScope,
     ...(chosenCompany(user, params.company) ? { companyId: params.company } : {}),
     ...(params.department ? { departmentId: params.department } : {}),
-    ...(params.status ? { employmentStatus: params.status as never } : {}),
+    ...(params.status && params.status in EmploymentStatus ? { employmentStatus: params.status as EmploymentStatus } : {}),
     ...(params.q
       ? {
           OR: [

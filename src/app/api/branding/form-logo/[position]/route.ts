@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { storage } from "@/shared/storage/storage";
+import { pictureResponse } from "@/shared/images";
 
 /**
  * Logo shown in the header of public request forms. Public request forms are
@@ -20,9 +21,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pos
   if (!logo?.storageKey) return NextResponse.json({ error: "No logo." }, { status: 404 });
   try {
     const content = await storage.read(logo.storageKey);
-    return new Response(new Uint8Array(content), {
-      headers: { "Content-Type": logo.mime ?? "image/png", "Cache-Control": "public, max-age=300" },
-    });
+    return pictureResponse(content, logo.storageKey, "public, max-age=300");
   } catch {
     return NextResponse.json({ error: "Logo not available." }, { status: 404 });
   }

@@ -360,6 +360,14 @@ Reject unexpected fields.
 
 ---
 
+### Stored Secrets
+
+The stored mail password is only used with the server, username and encryption it
+was saved for. Changing any of them asks for the password again, so it cannot be
+sent to another server.
+
+---
+
 ### Request Security
 
 Every protected request shall:
@@ -381,7 +389,21 @@ Uploaded files shall be validated for:
 - Filename sanitization
 - Malware scan integration (future)
 
-Executable files are rejected.
+Executable files are rejected. Pictures are checked by their content, not their
+name, and are served with a policy that lets nothing inside them run, because an
+SVG can carry a script.
+
+---
+
+### Text From Users
+
+- In emails, everything typed is escaped. Only markup Axivo writes itself
+  (`SafeHtml`, `html` in `src/shared/email/template.ts`) goes in as markup.
+- In CSV exports, a value a spreadsheet would run as a formula is made plain
+  text (`csvCell`).
+- A sign-in link leads only to a page of this site (`safeNextPath`).
+- A filter in an address that the database would refuse is dropped
+  (`src/shared/query-guard.ts`).
 
 ---
 
@@ -802,7 +824,10 @@ Responsibilities:
 
 Responses shall include:
 
-- Content-Security-Policy
+- Content-Security-Policy: each page gets a random nonce and only scripts
+  carrying it run (`src/middleware.ts`)
+- Strict-Transport-Security
+- Cross-Origin-Opener-Policy
 - X-Frame-Options
 - X-Content-Type-Options
 - Referrer-Policy

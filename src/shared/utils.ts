@@ -28,6 +28,15 @@ export function cleanText(value: unknown): string | undefined {
 }
 
 /**
+ * Today for a date field, by the clock of whoever is filling it in. The UTC
+ * date is still yesterday until five in the morning in the Maldives.
+ */
+export function todayForInput(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/**
  * Dates and times render in the organisation timezone configured in Settings
  * (never UTC), so what is shown matches what people expect locally.
  */

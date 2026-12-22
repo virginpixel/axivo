@@ -10,6 +10,7 @@
 // its own container, so a task it runs cannot kill it mid-flight.
 import http from "node:http";
 import { spawn } from "node:child_process";
+import { createHash, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 
 const SECRET = process.env.AGENT_SECRET || "";
@@ -162,7 +163,11 @@ echo "==> Remote access disabled"
 function readBody(req) {
   return new Promise((resolve) => {
     let body = "";
-    req.on("data", (c) => (body += c));
+    req.on("data", (c) => {
+      body += c;
+      // Nothing it is ever sent comes close to this.
+      if (body.length > 64 * 1024) req.destroy();
+    });
     req.on("end", () => {
       try {
         resolve(JSON.parse(body || "{}"));
@@ -171,6 +176,12 @@ function readBody(req) {
       }
     });
   });
+}
+
+/** Compared in constant time, so the answer's timing gives nothing away. */
+function sameSecret(given) {
+  const digest = (value) => createHash("sha256").update(String(value ?? "")).digest();
+  return timingSafeEqual(digest(given), digest(SECRET));
 }
 
 const HOSTNAME = /^[a-zA-Z0-9.-]{1,253}$/;
@@ -183,7 +194,7 @@ http.createServer(async (req, res) => {
     res.writeHead(code, { "content-type": "application/json" });
     res.end(JSON.stringify(obj));
   };
-  if (!SECRET || req.headers["x-agent-secret"] !== SECRET) {
+  if (!SECRET || !sameSecret(req.headers["x-agent-secret"])) {
     res.writeHead(401);
     return res.end("unauthorized");
   }

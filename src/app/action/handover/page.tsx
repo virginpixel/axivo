@@ -163,7 +163,7 @@ export default async function HandoverActionPage({
           {alreadyAcknowledged ? (
             <p className="rounded-md bg-success/10 px-4 py-3 text-center text-sm text-success">
               This handover was acknowledged on{" "}
-              {handover.acknowledgedAt?.toISOString().slice(0, 10)}. No further action is required.
+              {formatDate(handover.acknowledgedAt)}. No further action is required.
             </p>
           ) : (
             <HandoverAcknowledge token={token} signerName={`${handover.person.firstName} ${handover.person.lastName}`} />

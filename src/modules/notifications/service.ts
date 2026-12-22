@@ -1,5 +1,5 @@
 import { db, type DbClient } from "@/shared/db";
-import { wrapEmail, type EmailChrome } from "@/shared/email/template";
+import { SafeHtml, escapeHtmlText, wrapEmail, type EmailChrome } from "@/shared/email/template";
 import { enqueueEmail } from "@/shared/queue/queue";
 import { sendEmail } from "@/shared/email/mailer";
 import { recordAudit, SYSTEM_ACTOR, type AuditContext } from "@/shared/audit/audit";
@@ -23,11 +23,14 @@ export interface QueueNotificationInput {
   companyId?: string | null;
   eventType: string;
   templateKey?: string;
-  /** Variables substituted into the template ({{variable}} syntax). */
-  variables?: Record<string, string>;
+  /**
+   * Variables substituted into the template ({{variable}} syntax). Plain text
+   * is escaped in the body; only SafeHtml goes in as markup.
+   */
+  variables?: Record<string, string | SafeHtml>;
   /** Direct subject/body when no template is used. */
   subject?: string;
-  body?: string;
+  body?: SafeHtml;
   recipients: NotificationRecipientInput[];
   entityType?: string;
   entityId?: string;
@@ -61,7 +64,7 @@ export async function queueNotification(
 
     // Resolve template.
     let subject = input.subject ?? "";
-    let body = input.body ?? "";
+    let body = input.body?.html ?? "";
     let templateId: string | null = null;
     if (input.templateKey) {
       const template = await client.notificationTemplate.findFirst({
@@ -70,10 +73,20 @@ export async function queueNotification(
       });
       if (template) {
         templateId = template.id;
-        subject = renderTemplateString(template.subject, input.variables ?? {});
-        body = renderTemplateString(template.body, input.variables ?? {});
+        const variables = Object.entries(input.variables ?? {});
+        // A subject is plain text, so markup has no place in it.
+        subject = renderTemplateString(
+          template.subject,
+          Object.fromEntries(variables.map(([name, value]) => [name, value instanceof SafeHtml ? "" : value])),
+        );
+        body = renderTemplateString(
+          template.body,
+          Object.fromEntries(variables.map(([name, value]) => [name, value instanceof SafeHtml ? value.html : escapeHtmlText(value)])),
+        );
       }
     }
+    // One line, whatever was typed into the names in it.
+    subject = subject.replace(/\s+/g, " ").trim().slice(0, 300);
     if (!subject) {
       console.error(`[axivo] Notification for ${input.eventType} has no subject; skipped.`);
       return null;

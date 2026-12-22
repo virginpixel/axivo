@@ -1,3 +1,4 @@
+import { ValidationError } from "@/shared/errors";
 import { db } from "@/shared/db";
 import { encryptSecret, decryptSecret } from "@/shared/crypto/encryption";
 import type { AuditContext } from "@/shared/audit/audit";
@@ -240,6 +241,16 @@ export async function saveSmtpConfig(
 ): Promise<void> {
   const existing = await getSmtpConfig();
   const { password, ...rest } = config;
+  // The stored password may only go back to the server it was given for.
+  // Otherwise pointing Axivo at another server would hand it over.
+  if (
+    !password &&
+    existing?.passwordCiphertext &&
+    config.authMethod === "login" &&
+    (existing.host !== config.host || existing.username !== config.username || existing.encryption !== config.encryption)
+  ) {
+    throw new ValidationError(undefined, { password: "Enter the password again, because the server, username or encryption changed." });
+  }
   const stored: SmtpConfig = {
     ...rest,
     // Keep the previous ciphertext when the admin does not re-enter a password.

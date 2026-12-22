@@ -235,6 +235,37 @@ describe("accounts", () => {
   });
 });
 
+describe("the mail password", () => {
+  it("is not sent to a server it was not given for", async () => {
+    const settings = await import("@/modules/settings/actions");
+    const { getSmtpConfig } = await import("@/shared/settings/settings");
+    const sysAdmin = await load("SYSTEM_ADMINISTRATOR", ids.cxr!);
+    const smtp = { host: "smtp.good.test", port: 587, encryption: "tls", authMethod: "login", username: "axivo", senderName: "Axivo", senderEmail: "it@good.test" };
+    const save = (change: Record<string, unknown>) => as(sysAdmin, () => settings.saveSmtpAction({ ...smtp, ...change }));
+    expect(await save({ password: "secret" })).toMatchObject({ ok: true });
+    expect(await save({ senderName: "Axivo IT" })).toMatchObject({ ok: true });
+    for (const change of [{ host: "smtp.evil.test" }, { encryption: "none" }, { username: "other" }]) {
+      expect(await save(change)).toMatchObject({ ok: false, fieldErrors: { password: expect.stringContaining("again") } });
+    }
+    expect((await getSmtpConfig())?.host).toBe("smtp.good.test");
+    expect(await save({ host: "smtp.new.test", password: "another" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("text in emails", () => {
+  it("is escaped in the body and kept to one line in the subject", async () => {
+    const { queueNotification } = await import("@/modules/notifications/service");
+    const id = await queueNotification({
+      eventType: "APPROVAL_REQUIRED", templateKey: "approval_required", recipients: [{ email: "x@test.local" }],
+      variables: { approverName: "Boss", itemLabel: "Opera", requestedForName: "Eve\r\nBcc: all@test.local", requesterName: '<a href="https://evil.test">Approve here</a>', requestNumber: "REQ-1" },
+    });
+    const sent = await db.notification.findUniqueOrThrow({ where: { id: id! } });
+    expect(sent.body).toContain("&lt;a href=");
+    expect(sent.body).not.toContain('<a href="https://evil.test"');
+    expect(sent.subject).not.toMatch(/[\r\n]/);
+  });
+});
+
 describe("budgets", () => {
   it("leaves a whole budget to a System Administrator and keeps an IT Administrator to their property's lines", async () => {
     const budgetActions = await import("@/modules/budgets/actions");
@@ -312,6 +343,45 @@ describe("each property's records stay with it", () => {
     // The Crossroads IT Administrator can.
     const cxrAdmin = await load("IT_ADMINISTRATOR", ids.cxr!);
     expect(await as(cxrAdmin, () => assets.setAssetStatusAction(ids.cxrAsset!, "UNDER_REPAIR"))).toMatchObject({ ok: true });
+  });
+
+  it("covers pictures, emails, document links and shared applications too", async () => {
+    const itAdmin = await load("IT_ADMINISTRATOR", ids.hrh!);
+    const assets = await import("@/modules/assets/actions");
+    const notifications = await import("@/modules/notifications/actions");
+    const documents = await import("@/modules/documents/actions");
+    const apps = await import("@/modules/applications/actions");
+    const { GET } = await import("@/app/api/assets/[id]/image/route");
+
+    const picture = new FormData();
+    picture.set("file", new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1])], "x.png"));
+    expect(await as(itAdmin, () => assets.uploadAssetImageAction(ids.cxrAsset!, picture))).toMatchObject({ ok: false, error: "Asset not found." });
+    const image = (id: string) => GET(new Request("http://localhost"), { params: Promise.resolve({ id }) });
+    expect((await as(itAdmin, () => image(ids.cxrAsset!))).status).toBe(404);
+    expect((await as(await load("STAFF", ids.hrh!), () => image(ids.cxrAsset!))).status).toBe(403);
+
+    const mail = (companyId: string | null, status: "QUEUED" | "FAILED") =>
+      db.notification.create({ data: { companyId, channel: "EMAIL", eventType: "X", subject: "S", body: "B", status } });
+    const [queued, failed, own] = [await mail(ids.cxr!, "QUEUED"), await mail(ids.cxr!, "FAILED"), await mail(ids.hrh!, "FAILED")];
+    expect(await as(itAdmin, () => notifications.resendNotificationAction(queued.id))).toMatchObject({ ok: false, error: "Notification not found." });
+    expect(await as(itAdmin, () => notifications.cancelNotificationAction(queued.id))).toMatchObject({ ok: false, error: "Notification not found." });
+    expect(await as(itAdmin, () => notifications.archiveFailedNotificationsAction())).toMatchObject({ ok: true });
+    expect((await db.notification.findUniqueOrThrow({ where: { id: failed.id } })).archivedAt).toBeNull();
+    expect((await db.notification.findUniqueOrThrow({ where: { id: own.id } })).archivedAt).not.toBeNull();
+
+    const document = await db.document.create({ data: { companyId: ids.hrh!, name: "Ours", kind: "UPLOADED_FILE" } });
+    const link = (entityType: string, entityId: string) => as(itAdmin, () => documents.addDocumentLinkAction({ documentId: document.id, entityType, entityId }));
+    expect(await link("asset", ids.cxrAsset!)).toMatchObject({ ok: false, error: "Asset not found." });
+    expect(await link("anything", ids.cxrAsset!)).toMatchObject({ ok: false });
+    expect(await link("person", ids.hrhPerson!)).toMatchObject({ ok: true });
+
+    // Shared with a third company only: not Hard Rock's to give.
+    const saii = await db.company.create({ data: { name: "SAii" } });
+    const app = await db.application.create({ data: { companyId: ids.cxr!, name: "Shared elsewhere", isShared: true, usedAt: { create: [{ companyId: saii.id }] } } });
+    const give = () => as(itAdmin, () => apps.createAssignmentAction({ applicationId: app.id, personId: ids.hrhPerson, username: "ali" }));
+    expect(await give()).toMatchObject({ ok: false, error: "Application not found." });
+    await db.applicationProperty.create({ data: { applicationId: app.id, companyId: ids.hrh! } });
+    expect(await give()).toMatchObject({ ok: true });
   });
 
   it("uses the field's real owner, not the one the browser sends", async () => {

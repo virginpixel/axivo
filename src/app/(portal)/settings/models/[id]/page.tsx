@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { companyWhere } from "@/shared/auth/scope";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { CUSTOM_FIELD_FORMAT_LABELS, type CustomFieldFormat } from "@/modules/catalogs/format";
@@ -24,7 +25,7 @@ export default async function AssetModelDetailPage({ params }: { params: Promise
   if (!model) notFound();
 
   const assets = await db.asset.findMany({
-    where: { deletedAt: null, model: model.name },
+    where: { deletedAt: null, model: model.name, ...companyWhere(user) },
     orderBy: { name: "asc" },
     include: { category: { select: { name: true } }, location: { select: { name: true } } },
   });

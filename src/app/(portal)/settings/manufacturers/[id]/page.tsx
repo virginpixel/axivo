@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { companyWhere } from "@/shared/auth/scope";
 import { PageHeader } from "@/shared/ui/page";
 import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 /** Manufacturer detail: its models and all assets of that manufacturer. */
 export default async function ManufacturerDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  await requirePermission("settings.view");
+  const { user } = await requirePermission("settings.view");
   const { id } = await params;
   const manufacturer = await db.manufacturer.findFirst({
     where: { id, deletedAt: null },
@@ -19,7 +20,7 @@ export default async function ManufacturerDetailPage({ params }: { params: Promi
   if (!manufacturer) notFound();
 
   const assets = await db.asset.findMany({
-    where: { deletedAt: null, manufacturer: manufacturer.name },
+    where: { deletedAt: null, manufacturer: manufacturer.name, ...companyWhere(user) },
     orderBy: { name: "asc" },
     include: { category: { select: { name: true } }, location: { select: { name: true } } },
   });

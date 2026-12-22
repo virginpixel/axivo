@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { storage } from "@/shared/storage/storage";
+import { pictureResponse } from "@/shared/images";
 
 /**
  * Public branding logo (shown on the login page and public request forms).
@@ -17,12 +18,7 @@ export async function GET(): Promise<Response> {
   }
   try {
     const content = await storage.read(branding.logoStorageKey);
-    return new Response(new Uint8Array(content), {
-      headers: {
-        "Content-Type": branding.logoMimeType ?? "image/png",
-        "Cache-Control": "public, max-age=300",
-      },
-    });
+    return pictureResponse(content, branding.logoStorageKey, "public, max-age=300");
   } catch {
     return NextResponse.json({ error: "Logo not available." }, { status: 404 });
   }

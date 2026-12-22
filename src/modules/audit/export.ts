@@ -1,5 +1,6 @@
 import ExcelJS from "exceljs";
 import type { AuditEvent } from "@prisma/client";
+import { csvCell } from "@/shared/csv";
 
 /**
  * Audit export builders (SDS Doc 16 Ch6): CSV and XLSX with export metadata
@@ -34,17 +35,13 @@ function rowFor(event: AuditEvent): (string | null)[] {
 }
 
 export function buildAuditCsv(events: AuditEvent[], meta: AuditExportMeta): string {
-  const escape = (value: string | null) => {
-    const text = value ?? "";
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
   const lines = [
     `# Axivo audit export`,
     `# Exported by: ${meta.exportedBy}`,
     `# Exported at: ${meta.exportedAt.toISOString()}`,
     `# Filters: ${JSON.stringify(meta.filters)}`,
     HEADERS.join(","),
-    ...events.map((event) => rowFor(event).map(escape).join(",")),
+    ...events.map((event) => rowFor(event).map(csvCell).join(",")),
   ];
   return lines.join("\r\n");
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { pictureExtension } from "@/shared/images";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
@@ -230,7 +231,7 @@ const catalogItemSchema = z
     kind: z.enum(CATALOG_KINDS),
     name: z.string().trim().min(1, "Name is required.").max(200),
     /** ASSET_MODEL items belong to a manufacturer. */
-    parentId: z.string().uuid().optional().or(z.literal("").transform(() => undefined)),
+    parentId: z.guid().optional().or(z.literal("").transform(() => undefined)),
   })
   .strict();
 
@@ -375,15 +376,14 @@ export async function uploadBrandingLogoAction(formData: FormData): Promise<Acti
     if (!(file instanceof File) || file.size === 0) {
       throw new BusinessRuleError("Choose a logo image (PNG, JPG or SVG).");
     }
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!["png", "jpg", "jpeg", "svg", "webp"].includes(extension)) {
-      throw new BusinessRuleError("Logos must be PNG, JPG, SVG or WEBP images.");
-    }
     if (file.size > 2 * 1024 * 1024) {
       throw new BusinessRuleError("Logo must be 2 MB or smaller.");
     }
+    const content = Buffer.from(await file.arrayBuffer());
+    const extension = pictureExtension(content, { svg: true });
+    if (!extension) throw new BusinessRuleError("Logos must be PNG, JPG, SVG or WEBP images.");
     const { storage } = await import("@/shared/storage/storage");
-    const stored = await storage.save(Buffer.from(await file.arrayBuffer()), extension, "branding");
+    const stored = await storage.save(content, extension, "branding");
     const branding = await getSetting<Record<string, unknown>>(SETTING_KEYS.BRANDING);
     await setSetting(audit, {
       key: SETTING_KEYS.BRANDING,
@@ -391,7 +391,7 @@ export async function uploadBrandingLogoAction(formData: FormData): Promise<Acti
         ...branding,
         logoStorageKey: stored.storageKey,
         logoMimeType:
-          extension === "svg" ? "image/svg+xml" : extension === "webp" ? "image/webp" : `image/${extension === "jpg" ? "jpeg" : extension}`,
+          extension === "svg" ? "image/svg+xml" : `image/${extension === "jpg" ? "jpeg" : extension}`,
       } as never,
       category: "branding",
       description: "Global branding",

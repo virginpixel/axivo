@@ -1,9 +1,11 @@
 "use server";
 
+import { pictureExtension } from "@/shared/images";
+import { recordAudit } from "@/shared/audit/audit";
 import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
-import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
+import { ok, toActionError, BusinessRuleError, NotFoundError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
 import { z } from "zod";
 import { uuidSchema } from "@/shared/validation/common";
@@ -108,23 +110,28 @@ export async function setAssetStatusAction(id: string, status: unknown): Promise
   }
 }
 
-const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "webp"];
 
 export async function uploadAssetImageAction(assetId: string, formData: FormData): Promise<ActionResult<undefined>> {
   try {
     const { audit, user } = await requirePermission("assets.manage");
     const { db } = await import("@/shared/db");
     const asset = await db.asset.findFirst({ where: { id: assetId, deletedAt: null } });
-    if (!asset) throw new BusinessRuleError("Asset not found.");
+    if (!asset) throw new NotFoundError("Asset not found.");
+    assertInCompany(user, asset.companyId, "Asset");
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) throw new BusinessRuleError("Choose an image (PNG, JPG or WEBP).");
-    const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
-    if (!IMAGE_EXTENSIONS.includes(extension)) throw new BusinessRuleError("Images must be PNG, JPG or WEBP.");
     if (file.size > 5 * 1024 * 1024) throw new BusinessRuleError("Image must be 5 MB or smaller.");
+    const content = Buffer.from(await file.arrayBuffer());
+    const extension = pictureExtension(content);
+    if (!extension) throw new BusinessRuleError("Images must be PNG, JPG or WEBP.");
     const { storage } = await import("@/shared/storage/storage");
-    const stored = await storage.save(Buffer.from(await file.arrayBuffer()), extension, "assets");
+    const stored = await storage.save(content, extension, "assets");
     if (asset.imagePath) await storage.delete(asset.imagePath).catch(() => undefined);
     await db.asset.update({ where: { id: assetId }, data: { imagePath: stored.storageKey } });
+    await recordAudit(
+      { ...audit, companyId: asset.companyId },
+      { module: "assets", eventType: "asset.image_set", action: `Set picture of asset "${asset.name}"`, targetType: "asset", targetId: assetId, targetLabel: asset.name },
+    );
     revalidatePath("/assets", "layout");
     return ok(undefined);
   } catch (error) {

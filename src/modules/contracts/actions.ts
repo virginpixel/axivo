@@ -1,5 +1,6 @@
 "use server";
 
+import { formatDate } from "@/shared/utils";
 import { assertInCompany, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -99,7 +100,7 @@ export async function attachContractPdfAction(
     }
     const document = await createUploadedDocument(audit, {
       companyId: contract.companyId,
-      name: `Contract - ${contract.name}${contract.contractNumber ? ` (${contract.contractNumber})` : ""} - ${new Date().toISOString().slice(0, 10)}`,
+      name: `Contract - ${contract.name}${contract.contractNumber ? ` (${contract.contractNumber})` : ""} - ${formatDate(new Date())}`,
       categoryName: "Contract",
       fileName: file.name,
       content: Buffer.from(await file.arrayBuffer()),

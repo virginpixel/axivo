@@ -1,5 +1,6 @@
 "use client";
 
+import { todayForInput } from "@/shared/utils";
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, ShoppingCart, UserPlus, Trash2 } from "lucide-react";
@@ -328,7 +329,7 @@ export function PurchaseDialog({
   const [form, setForm] = useState({
     purchaseType: purchase?.purchaseType ?? "NEW_PURCHASE",
     quantity: String(purchase?.quantity ?? 1),
-    purchaseDate: purchase?.purchaseDate ?? new Date().toISOString().slice(0, 10),
+    purchaseDate: purchase?.purchaseDate ?? todayForInput(),
     startDate: purchase?.startDate ?? "",
     expiryDate: purchase?.expiryDate ?? "",
     price: purchase?.price != null ? String(purchase.price) : "",

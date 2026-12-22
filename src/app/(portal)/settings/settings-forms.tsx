@@ -165,7 +165,8 @@ export function SmtpSettingsForm({
               placeholder={current?.hasPassword ? "•••••••• (unchanged)" : ""}
               autoComplete="new-password"
             />
-            <HelperText>Leave blank to keep the stored password.</HelperText>
+            <HelperText>Leave blank to keep the stored password. Enter it again when you change the server, username or encryption.</HelperText>
+            <FieldError message={fieldErrors.password} />
           </div>
           <div>
             <Label htmlFor="smtp-sender-name" required>Sender name</Label>

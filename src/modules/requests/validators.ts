@@ -11,7 +11,7 @@ export const requestItemInputSchema = z
     assetCategoryId: uuidSchema.optional(),
     description: optionalText(1000),
     /** Answers to the request fields defined on the chosen application or category. */
-    fieldValues: z.record(z.unknown()).default({}),
+    fieldValues: z.record(z.string(), z.unknown()).default({}),
   })
   .strict()
   .superRefine((item, ctx) => {
@@ -74,7 +74,7 @@ export const publicSubmissionSchema = z
     requestedForDepartmentId: uuidSchema.optional().or(z.literal("").transform(() => undefined)),
     requestedForPositionTitle: requiredText("Requested for position", 150),
     items: z.array(requestItemInputSchema).min(1, "Select at least one item.").max(20),
-    fieldValues: z.record(z.unknown()).default({}),
+    fieldValues: z.record(z.string(), z.unknown()).default({}),
     /** Honeypot field - must remain empty (Doc 05 Ch7 bot protection). */
     website: z.string().max(0, "Invalid submission.").optional().or(z.literal("")),
   })
@@ -120,13 +120,13 @@ const correctionParticipantSchema = z
 export const correctionSubmissionSchema = z
   .object({
     /** Answers to the form's own questions. */
-    fieldValues: z.record(z.unknown()).default({}),
+    fieldValues: z.record(z.string(), z.unknown()).default({}),
     /**
      * Answers to the request fields of the thing being asked for (which
      * outlets, which cost centre). An approver who sends an item back is
      * usually objecting to exactly these, so they have to be correctable.
      */
-    itemFieldValues: z.record(z.unknown()).default({}),
+    itemFieldValues: z.record(z.string(), z.unknown()).default({}),
     itemDescription: optionalText(1000),
     comments: optionalText(2000),
     /** Corrected requester / requested-for details (whole-form edit). */

@@ -1,6 +1,6 @@
 "use server";
 
-import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission, publicAuditContext } from "@/shared/auth/guard";
 import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
@@ -162,6 +162,7 @@ export async function completeImplementationAction(raw: unknown): Promise<Action
   try {
     const context = await requirePermission("requests.implement");
     const input = parse(implementationSchema, raw);
+    await requireAllInScope(context.user, "asset", input.assetIds);
     await service.completeImplementation(context.audit, context.user, input);
     revalidatePath("/requests");
     return ok(undefined);

@@ -1,5 +1,6 @@
 "use client";
 
+import { todayForInput } from "@/shared/utils";
 import { useState } from "react";
 import { discardAssetsAction } from "@/modules/assets/actions";
 import { uploadDocumentAction } from "@/modules/documents/actions";
@@ -44,7 +45,7 @@ export function AssetDiscardDialog({
   const [form, setForm] = useState({
     method: "",
     reason: "",
-    disposalDate: new Date().toISOString().slice(0, 10),
+    disposalDate: todayForInput(),
     disposalValue: "",
     currency: "",
   });

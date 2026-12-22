@@ -1,5 +1,5 @@
 import { db, type DbClient } from "@/shared/db";
-import { emailButton } from "@/shared/email/template";
+import { emailButton, html } from "@/shared/email/template";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError } from "@/shared/errors";
 import { encryptSecret, decryptSecret } from "@/shared/crypto/encryption";
@@ -136,16 +136,7 @@ export async function sendDeliveryEmail(
       actionButton: emailButton(url, "View credentials"),
     },
     subject: `Your access to ${delivery.application.name} is ready`,
-    body: [
-      `Dear ${delivery.person.firstName},`,
-      ``,
-      `Your access to <strong>${delivery.application.name}</strong> has been set up.`,
-      `For security, your credentials are not included in this email.`,
-      ``,
-      emailButton(url, "View credentials"),
-      ``,
-      `The temporary password can be viewed once and expires automatically. If the link expires, contact IT to resend it.`,
-    ].join("<br/>"),
+    body: html`Dear ${delivery.person.firstName},<br/><br/>Your access to <strong>${delivery.application.name}</strong> has been set up.<br/>For security, your credentials are not included in this email.<br/><br/>${emailButton(url, "View credentials")}<br/>The temporary password can be viewed once and expires automatically. If the link expires, contact IT to resend it.`,
     recipients: [
       {
         email: recipientEmail,
@@ -211,8 +202,9 @@ export async function acknowledgeAndReveal(
   }
 
   await db.$transaction(async (tx) => {
-    await tx.credentialDelivery.update({
-      where: { id: deliveryId },
+    // Two opens at the same moment: only the first one gets the password.
+    const claimed = await tx.credentialDelivery.updateMany({
+      where: { id: deliveryId, viewedAt: delivery.viewedAt, status: { not: "REVOKED" } },
       data: {
         status: "ACKNOWLEDGED",
         acknowledgedAt: delivery.acknowledgedAt ?? now,
@@ -221,6 +213,7 @@ export async function acknowledgeAndReveal(
         secretCiphertext: secretAvailable ? null : delivery.secretCiphertext,
       },
     });
+    if (claimed.count !== 1) throw new BusinessRuleError("These credentials have just been opened. Contact IT if that was not you.");
     await recordAudit(
       { ...context, companyId: delivery.person.companyId },
       {

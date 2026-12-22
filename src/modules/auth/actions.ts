@@ -4,7 +4,7 @@ import { z } from "zod";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/shared/db";
-import { verifyPassword, hashPassword, validatePasswordAgainstPolicy, type PasswordPolicy } from "@/shared/crypto/password";
+import { verifyPassword, verifyNothing, hashPassword, validatePasswordAgainstPolicy, type PasswordPolicy } from "@/shared/crypto/password";
 import { createSession, destroyCurrentSession, getClientIp, getCurrentUser } from "@/shared/auth/session";
 import { checkLoginThrottle, recordLoginFailure, resetLoginThrottle } from "@/shared/auth/throttle";
 import { recordAudit } from "@/shared/audit/audit";
@@ -64,7 +64,7 @@ export async function loginAction(raw: unknown): Promise<ActionResult<{ redirect
     const passwordValid =
       user?.passwordHash && user.systemRole.key !== SYSTEM_ROLE_KEYS.STAFF
         ? await verifyPassword(user.passwordHash, input.password)
-        : false;
+        : await verifyNothing(input.password);
     const accountUsable =
       !!user && user.isEnabled && user.person.isActive && !user.person.deletedAt && user.systemRole.isActive;
 
@@ -247,7 +247,13 @@ export async function changeOwnPasswordAction(raw: unknown): Promise<ActionResul
     if (!record?.passwordHash) {
       throw new ValidationError("Your account signs in with an email code, so it has no password.");
     }
+    // Somebody at an unlocked computer must not get to guess the password here.
+    const guesses = `change-password:${user.userId}`;
+    if ((await checkLoginThrottle(null, guesses)).blocked) {
+      throw new RateLimitedError("Too many wrong passwords. Wait a few minutes and try again.");
+    }
     if (!(await verifyPassword(record.passwordHash, input.currentPassword))) {
+      await recordLoginFailure(null, guesses);
       throw new ValidationError(undefined, { currentPassword: "Current password is incorrect." });
     }
     const policy = await getSetting<PasswordPolicy>(SETTING_KEYS.PASSWORD_POLICY);
@@ -255,6 +261,7 @@ export async function changeOwnPasswordAction(raw: unknown): Promise<ActionResul
     if (problems.length > 0) {
       throw new ValidationError(undefined, { newPassword: problems.join(" ") });
     }
+    await resetLoginThrottle(null, guesses);
     const passwordHash = await hashPassword(input.newPassword);
     await db.$transaction(async (tx) => {
       await tx.systemUser.update({

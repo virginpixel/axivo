@@ -1,5 +1,6 @@
 "use client";
 
+import { todayForInput } from "@/shared/utils";
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, RefreshCw, Ban, Paperclip, Eye } from "lucide-react";
@@ -323,7 +324,7 @@ export function ContractRowActions({
   const { run, loading } = useAction();
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewForm, setRenewForm] = useState({
-    renewalDate: new Date().toISOString().slice(0, 10),
+    renewalDate: todayForInput(),
     newStartDate: "",
     newEndDate: "",
     cost: "",

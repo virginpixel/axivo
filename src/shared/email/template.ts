@@ -24,6 +24,26 @@ export function escapeHtmlText(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+/** Markup Axivo wrote itself, to go into an email body as it is. */
+export class SafeHtml {
+  constructor(readonly html: string) {}
+}
+
+/**
+ * An email body as a template literal. Whatever is filled in is escaped, so a
+ * name or a note typed on a form can never add a link or a picture to an email
+ * that people trust; only SafeHtml goes in as markup.
+ */
+export function html(strings: TemplateStringsArray, ...values: (string | number | SafeHtml | SafeHtml[])[]): SafeHtml {
+  let out = strings[0]!;
+  values.forEach((value, index) => {
+    const parts = Array.isArray(value) ? value : [value];
+    out += parts.map((part) => (part instanceof SafeHtml ? part.html : escapeHtmlText(String(part)))).join("");
+    out += strings[index + 1]!;
+  });
+  return new SafeHtml(out);
+}
+
 function escapeHtmlAttribute(value: string): string {
   return escapeHtmlText(value).replace(/"/g, "&quot;");
 }
@@ -37,12 +57,12 @@ function escapeHtmlAttribute(value: string): string {
  * conditional comment for Outlook, and the styled <a> for every other client.
  * The brand indigo is baked in because it is a fixed product constant.
  */
-export function emailButton(url: string, label: string, color = "#3f53ca"): string {
+export function emailButton(url: string, label: string, color = "#3f53ca"): SafeHtml {
   const href = escapeHtmlAttribute(url);
   const text = escapeHtmlText(label);
   // VML needs an explicit pixel width; approximate from the label length.
   const width = Math.max(160, label.length * 9 + 56);
-  return (
+  return new SafeHtml(
     `<table role="presentation" border="0" cellpadding="0" cellspacing="0" align="center" style="margin:24px auto;"><tr><td align="center">` +
     `<!--[if mso]>` +
     `<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:44px;v-text-anchor:middle;width:${width}px;" arcsize="50%" stroke="f" fillcolor="${color}">` +

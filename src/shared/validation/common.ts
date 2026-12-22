@@ -7,7 +7,11 @@ import { ValidationError } from "@/shared/errors";
  * .strict() object schemas in module validators.
  */
 
-export const uuidSchema = z.string().uuid("Invalid identifier.");
+// Zod tests whether it may build code on the fly. In the browser the page's
+// policy forbids that, so it is told beforehand instead of being refused.
+if (typeof window !== "undefined") z.config({ jitless: true });
+
+export const uuidSchema = z.guid("Pick one from the list.");
 
 export const emailSchema = z
   .string()
@@ -20,7 +24,7 @@ export const emailSchema = z
 /** An optional email address that clears the column when the field is emptied. */
 export const nullableEmail = () =>
   z
-    .union([z.literal(""), z.null(), z.undefined(), emailSchema])
+    .union([z.literal(""), z.null(), emailSchema]).optional()
     .transform((value) => (value === "" || value == null ? null : value));
 
 /** Comma, semicolon or line break - however somebody pastes a list of addresses. */
@@ -37,7 +41,7 @@ const SEPARATORS = /[,;\r\n]+/;
  */
 export const emailListSchema = (max = 20) =>
   z
-    .union([z.string(), z.array(z.string()), z.null(), z.undefined()])
+    .union([z.string(), z.array(z.string()), z.null()]).optional()
     .transform((value) => {
       const raw = value == null ? [] : Array.isArray(value) ? value : value.split(SEPARATORS);
       const seen = new Set<string>();
@@ -72,7 +76,7 @@ export const emailListSchema = (max = 20) =>
 
 export const requiredText = (label: string, max = 200) =>
   z
-    .string({ required_error: `${label} is required.` })
+    .string({ error: `${label} is required.` })
     .trim()
     .min(1, `${label} is required.`)
     .max(max, `${label} must be at most ${max} characters.`);
@@ -95,7 +99,7 @@ export const optionalText = (max = 2000) =>
     .nullish()
     .transform((value) => (value == null || value === "" ? null : value));
 
-export const dateSchema = z.coerce.date({ invalid_type_error: "Please enter a valid date." });
+export const dateSchema = z.coerce.date({ error: "Please enter a valid date." });
 
 /**
  * An optional reference to another record - a location, an owner, a parent -
@@ -111,8 +115,8 @@ export const nullableUuid = () =>
       const trimmed = value?.trim();
       return trimmed ? trimmed : null;
     })
-    .refine((value) => value === null || z.string().uuid().safeParse(value).success, {
-      message: "Invalid identifier.",
+    .refine((value) => value === null || z.guid().safeParse(value).success, {
+      message: "Pick one from the list.",
     });
 
 /**
@@ -123,24 +127,24 @@ export const nullableUuid = () =>
  */
 export const nullableDate = () =>
   z
-    .union([z.literal(""), z.null(), z.undefined(), dateSchema])
+    .union([z.literal(""), z.null(), dateSchema]).optional()
     .transform((value) => (value === "" || value == null ? null : value));
 
 export const positiveInt = (label: string) =>
   z.coerce
-    .number({ invalid_type_error: `${label} must be a number.` })
+    .number({ error: `${label} must be a number.` })
     .int(`${label} must be a whole number.`)
     .positive(`${label} must be greater than zero.`);
 
 export const nonNegativeDecimal = (label: string) =>
   z.coerce
-    .number({ invalid_type_error: `${label} must be a number.` })
+    .number({ error: `${label} must be a number.` })
     .nonnegative(`${label} cannot be negative.`);
 
 /** An optional amount that clears the column when emptied. See {@link nullableDate}. */
 export const nullableDecimal = (label: string) =>
   z
-    .union([z.literal(""), z.null(), z.undefined(), nonNegativeDecimal(label)])
+    .union([z.literal(""), z.null(), nonNegativeDecimal(label)]).optional()
     .transform((value) => (value === "" || value == null ? null : value));
 
 export const paginationSchema = z.object({

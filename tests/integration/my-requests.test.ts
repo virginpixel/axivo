@@ -283,9 +283,9 @@ describe("my requests", () => {
     const { GET } = await import("@/app/api/requests/[id]/pdf/route");
     const id = await send("raiser");
     expect(await as(await load("raiser"), () => cancelRequestAction(id, "changed my mind"))).toMatchObject({ ok: false });
-    await expect(
-      as(await load("raiser"), () => GET(new Request(`http://localhost/api/requests/${id}/pdf`), { params: Promise.resolve({ id }) })),
-    ).rejects.toThrow();
+    const pdf = () => GET(new Request(`http://localhost/api/requests/${id}/pdf`), { params: Promise.resolve({ id }) });
+    expect((await as(await load("raiser"), pdf)).status).toBe(403);
+    expect((await pdf()).status).toBe(401);
     expect((await db.request.findUniqueOrThrow({ where: { id } })).status).toBe("PENDING_APPROVAL");
   });
 

@@ -127,6 +127,11 @@ STORAGE_PATH=/var/lib/axivo/storage
 AGENT_SECRET=${AGENT_SECRET}
 AXIVO_INSTALL_DIR=${INSTALL_DIR}
 EOF
+# Remote access is set up from inside Axivo, which writes these here. Keep them,
+# or running the installer again would quietly turn it off.
+for key in TUNNEL_ENABLED AXIVO_DOMAIN ACME_EMAIL CLOUDFLARE_API_TOKEN CLOUDFLARE_TUNNEL_TOKEN; do
+  [ -n "${!key:-}" ] && printf '%s=%s\n' "$key" "${!key}" >> .env
+done
 
 # --- Pull and start -------------------------------------------------------
 log "Pulling images ..."

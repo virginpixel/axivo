@@ -10,7 +10,8 @@ import { CancelAssignmentButton } from "../../assets/cancel-assignment";
 
 export interface PersonAssetRow {
   assignmentId: string;
-  assetId: string;
+  /** Null when the viewer may not open it. */
+  assetId: string | null;
   name: string;
   reference: string | null;
   /** Set when the holder is a department this person heads, not the person. */
@@ -81,9 +82,13 @@ export function PersonAssets({
           {rows.map((row) => (
             <TR key={row.assignmentId}>
               <TD>
-                <Link href={`/assets/${row.assetId}`} className="font-medium text-foreground hover:underline">
-                  {row.name}
-                </Link>
+                {row.assetId ? (
+                  <Link href={`/assets/${row.assetId}`} className="font-medium text-foreground hover:underline">
+                    {row.name}
+                  </Link>
+                ) : (
+                  <span className="font-medium">{row.name}</span>
+                )}
                 {row.heldBy ? (
                   <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
                     {row.heldBy} · Dept

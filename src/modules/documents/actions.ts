@@ -10,12 +10,15 @@ import * as service from "./service";
 
 /** Documents server actions (SDS Doc 12). */
 
+/** What a document can be filed under. Each kind belongs to a property. */
+const LINKABLE = ["asset", "application", "contract", "license", "person", "request"] as const;
+
 const uploadMetaSchema = z
   .object({
     companyId: uuidSchema,
     name: z.string().trim().min(1, "Document name is required.").max(200),
     categoryName: z.string().trim().max(100).optional(),
-    linkEntityType: z.string().trim().max(50).optional(),
+    linkEntityType: z.enum(LINKABLE).optional(),
     linkEntityId: uuidSchema.optional(),
     // A single form (a signed discard form, for instance) often covers several
     // assets, so an upload may be linked to a whole batch at once.
@@ -42,6 +45,7 @@ export async function uploadDocumentAction(formData: FormData): Promise<ActionRe
     });
     assertInCompany(user, meta.companyId, "Company");
     await requireAllInScope(user, "asset", meta.linkAssetIds);
+    if (meta.linkEntityType && meta.linkEntityId) await requireInScope(user, meta.linkEntityType, meta.linkEntityId);
     const content = Buffer.from(await file.arrayBuffer());
     const document = await service.createUploadedDocument(audit, {
       companyId: meta.companyId,
@@ -89,7 +93,7 @@ export async function uploadNewVersionAction(
 const linkSchema = z
   .object({
     documentId: uuidSchema,
-    entityType: z.string().trim().min(1).max(50),
+    entityType: z.enum(LINKABLE),
     entityId: uuidSchema,
   })
   .strict();
@@ -99,6 +103,7 @@ export async function addDocumentLinkAction(raw: unknown): Promise<ActionResult<
     const { audit, user } = await requirePermission("documents.manage");
     const input = parse(linkSchema, raw);
     await requireInScope(user, "document", input.documentId);
+    await requireInScope(user, input.entityType, input.entityId);
     await service.addDocumentLink(audit, input.documentId, {
       entityType: input.entityType,
       entityId: input.entityId,

@@ -1,5 +1,10 @@
 import type { NextConfig } from "next";
 
+/**
+ * The page policy is set per request in src/middleware.ts, because it names the
+ * scripts of that one page. This one covers everything the middleware skips.
+ */
+
 const securityHeaders = [
   // SAMEORIGIN (not DENY) so first-party previews, such as the generated
   // handover/clearance PDFs, can be embedded; other origins still cannot frame us.
@@ -10,28 +15,21 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=()",
   },
-  {
-    key: "Content-Security-Policy",
-    value: [
-      "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob:",
-      "font-src 'self' data:",
-      "connect-src 'self'",
-      // Same-origin framing enables the in-app PDF preview; cross-origin is still blocked.
-      "frame-ancestors 'self'",
-      "form-action 'self'",
-      "base-uri 'self'",
-    ].join("; "),
-  },
+  // Browsers ignore this over plain HTTP, so a LAN-only install is unaffected.
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {
+  // Pictures are served as they are. The optimizer is a public endpoint that
+  // decodes whatever it is given, and nothing here uses it.
+  images: { unoptimized: true },
   output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["@node-rs/argon2", "pdfkit", "bullmq", "ioredis", "exceljs", "nodemailer"],
   experimental: {
+    // Uploads pass the middleware on their way in; its own limit is lower.
+    middlewareClientMaxBodySize: "30mb",
     serverActions: {
       // Public request forms support file uploads (SDS Doc 22); limit enforced
       // again in application code via configurable setting.

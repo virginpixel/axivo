@@ -12,6 +12,7 @@ import { runArpScan } from "@/modules/infrastructure/arp-runner";
 import { scheduledRunDue } from "@/modules/infrastructure/config-parse";
 import { getBackupSettings } from "@/modules/infrastructure/config-backup";
 import { deliverEmailNotification, queueNotification } from "@/modules/notifications/service";
+import { html } from "@/shared/email/template";
 import { expireOverdueSecrets } from "@/modules/credentials/service";
 import { recordAudit, SYSTEM_ACTOR } from "@/shared/audit/audit";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
@@ -139,7 +140,7 @@ async function contractReminders(): Promise<void> {
         companyId: contract.companyId,
         eventType: "CONTRACT_RENEWAL_REMINDER",
         subject: `Contract "${contract.name}" ${contract.renewalDate ? "renews" : "expires"} in ${daysLeft} day(s)`,
-        body: `Contract <strong>${contract.name}</strong>${contract.contractNumber ? ` (${contract.contractNumber})` : ""} with vendor ${contract.vendor.name} for ${contract.company.name} ${contract.renewalDate ? "is due for renewal" : "expires"} on ${targetDate.toISOString().slice(0, 10)}.`,
+        body: html`Contract <strong>${contract.name}</strong>${contract.contractNumber ? ` (${contract.contractNumber})` : ""} with vendor ${contract.vendor.name} for ${contract.company.name} ${contract.renewalDate ? "is due for renewal" : "expires"} on ${targetDate.toISOString().slice(0, 10)}.`,
         recipients,
         entityType: "contract",
         entityId: contract.id,
@@ -177,7 +178,7 @@ async function licenseReminders(): Promise<void> {
       companyId: purchase.license.companyId,
       eventType: "LICENSE_EXPIRY_REMINDER",
       subject: `License "${purchase.license.name}" expires in ${daysLeft} day(s)`,
-      body: `The subscription license <strong>${purchase.license.name}</strong> for ${purchase.license.company.name} expires on ${purchase.expiryDate!.toISOString().slice(0, 10)}. Renew it to avoid access interruption.`,
+      body: html`The subscription license <strong>${purchase.license.name}</strong> for ${purchase.license.company.name} expires on ${purchase.expiryDate!.toISOString().slice(0, 10)}. Renew it to avoid access interruption.`,
       recipients,
       entityType: "license",
       entityId: purchase.licenseId,

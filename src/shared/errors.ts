@@ -14,6 +14,9 @@ export type ErrorKind =
   | "rate_limited"
   | "system";
 
+/** Marks a page the account may not open, as opposed to one that failed. */
+export const NOT_PERMITTED = "not-permitted";
+
 export class AppError extends Error {
   readonly kind: ErrorKind;
   /** Field-level validation messages, keyed by field name. */
@@ -50,6 +53,8 @@ export class AuthenticationError extends AppError {
 }
 
 export class AuthorizationError extends AppError {
+  /** Reaches the browser when a page is refused, unlike the message (see (portal)/error.tsx). */
+  readonly digest = NOT_PERMITTED;
   constructor(message = "You do not have permission to perform this action.") {
     super("authorization", message);
     this.name = "AuthorizationError";

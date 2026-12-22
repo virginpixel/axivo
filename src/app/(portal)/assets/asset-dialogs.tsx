@@ -40,7 +40,7 @@ import { PersonMultiPicker } from "@/shared/ui/person-multi-picker";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { StatusBadge } from "@/shared/ui/badge";
 import { CUSTOM_FIELD_PLACEHOLDERS, type CustomFieldFormat } from "@/modules/catalogs/format";
-import { cn } from "@/shared/utils";
+import { cn, todayForInput } from "@/shared/utils";
 import { CancelAssignmentDialog } from "./cancel-assignment";
 import type { ActionResult } from "@/shared/errors";
 
@@ -889,7 +889,7 @@ export function AssetRowActions({
                           maintenanceType: maintForm.maintenanceType,
                           description: maintForm.description,
                           serviceProvider: maintForm.serviceProvider || undefined,
-                          startDate: new Date().toISOString().slice(0, 10),
+                          startDate: todayForInput(),
                         });
                         if (created.ok) {
                           return setMaintenanceStatusAction(created.data.id, "IN_PROGRESS");

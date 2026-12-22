@@ -34,6 +34,18 @@ export async function verifyPassword(hashValue: string, plaintext: string): Prom
   }
 }
 
+let decoy: Promise<string> | null = null;
+
+/**
+ * Spend the time a real check takes when there is no password to check, so how
+ * long an answer takes does not tell which usernames exist.
+ */
+export async function verifyNothing(plaintext: string): Promise<false> {
+  decoy ??= hashPassword("no account has this password");
+  await verifyPassword(await decoy, plaintext);
+  return false;
+}
+
 export interface PasswordPolicy {
   minLength: number;
   requireUppercase: boolean;

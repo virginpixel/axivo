@@ -11,12 +11,17 @@ import { useToast } from "@/shared/ui/toast";
 export function CredentialsReveal({
   token,
   applicationName,
+  alreadyOpened,
 }: {
   token: string;
   applicationName: string;
+  /** The link was used before this page was opened. */
+  alreadyOpened: boolean;
 }) {
   const { toast } = useToast();
   const [loading, setLoading] = useState(false);
+  // As it was on arrival: opening the credentials here uses the link up too.
+  const [openedBefore] = useState(alreadyOpened);
   const [revealed, setRevealed] = useState<RevealedCredentials | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +49,20 @@ export function CredentialsReveal({
     } catch {
       toast("error", "Could not copy to clipboard.");
     }
+  }
+
+  if (openedBefore) {
+    return (
+      <Card>
+        <CardContent className="p-8 text-center">
+          <ShieldCheck className="mx-auto h-10 w-10 text-link" aria-hidden />
+          <h2 className="mt-3 text-lg font-semibold">These credentials were already opened</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+            The password is shown only once. If you did not save it, or it was not you who opened it, contact IT.
+          </p>
+        </CardContent>
+      </Card>
+    );
   }
 
   if (!revealed) {

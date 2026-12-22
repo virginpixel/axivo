@@ -44,7 +44,7 @@ export default async function CredentialsActionPage({
         title="Your credentials are ready"
         subtitle={`${delivery.application.name} access for ${delivery.person.firstName} ${delivery.person.lastName}`}
       >
-        <CredentialsReveal token={token} applicationName={delivery.application.name} />
+        <CredentialsReveal token={token} applicationName={delivery.application.name} alreadyOpened={!!spent} />
       </ActionShell>
     </ToastProvider>
   );

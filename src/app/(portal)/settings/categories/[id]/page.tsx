@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { companyWhere } from "@/shared/auth/scope";
 import { PageHeader } from "@/shared/ui/page";
 import { RequestFieldsCard } from "@/shared/ui/request-fields-card";
 import { listRequestFields } from "@/modules/request-fields/service";
@@ -19,7 +20,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
 
   const [assets, requestFields] = await Promise.all([
     db.asset.findMany({
-      where: { deletedAt: null, categoryId: category.id },
+      where: { deletedAt: null, categoryId: category.id, ...companyWhere(user) },
       orderBy: { name: "asc" },
       include: { location: { select: { name: true } } },
     }),
