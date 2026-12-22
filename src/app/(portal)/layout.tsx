@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/shared/auth/session";
 import { db } from "@/shared/db";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ToastProvider } from "@/shared/ui/toast";
-import { Sidebar } from "./sidebar";
+import { MobileNav, Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { NavigationPendingProvider, PendingArea } from "./navigation-pending";
 
@@ -42,7 +42,9 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <ToastProvider>
       <NavigationPendingProvider>
-      <div className="flex h-screen overflow-hidden">
+      {/* The visible height (dvh), not the full one: on a phone the browser's own
+          bars would otherwise leave the whole page scrollable, top bar included. */}
+      <div className="flex h-dvh overflow-hidden">
         <Sidebar
           permissions={Array.from(user.permissions)}
           systemName={branding.systemName || "Axivo"}
@@ -50,6 +52,7 @@ export default async function PortalLayout({ children }: { children: React.React
         />
         <div className="flex min-w-0 flex-1 flex-col">
           <Header
+            menu={<MobileNav permissions={Array.from(user.permissions)} systemName={branding.systemName || "Axivo"} />}
             displayName={user.displayName}
             username={user.username}
             roleName={user.systemRoleName}
@@ -64,7 +67,8 @@ export default async function PortalLayout({ children }: { children: React.React
             }))}
             maintenanceEnabled={maintenance.enabled}
           />
-          <main className="flex-1 overflow-y-auto px-5 py-6 md:px-11 md:py-9">
+          {/* scroll-pt matches the padding, so a new page opens at its very top. */}
+          <main className="relative flex-1 scroll-pt-6 overflow-y-auto px-5 py-6 md:scroll-pt-9 md:px-11 md:py-9">
             <PendingArea>{children}</PendingArea>
           </main>
         </div>

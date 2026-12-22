@@ -78,24 +78,15 @@ const NAV_ITEMS: NavItem[] = [
   { href: "/settings", label: "Settings", icon: <Settings className="h-4 w-4" />, permission: "settings.view" },
 ];
 
-export function Sidebar({
-  permissions,
-  systemName,
-  version,
-}: {
-  permissions: string[];
-  systemName: string;
-  version: string;
-}) {
+function NavList({ permissions, onNavigate }: { permissions: string[]; onNavigate?: () => void }) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = useState(false);
   const permitted = new Set(permissions);
   // Only modules the user can access are displayed (Doc 03 Ch7).
   const items = NAV_ITEMS.filter((item) => permitted.has(item.permission));
 
   const sectionFor = new Map(NAV_SECTIONS.map((section) => [section.startsAt, section.label]));
 
-  const nav = (
+  return (
     <nav aria-label="Primary" className="flex-1 space-y-0.5 overflow-y-auto px-3 py-4 scrollbar-thin">
       {items.map((item) => {
         const base = item.match ?? item.href;
@@ -110,7 +101,7 @@ export function Sidebar({
             ) : null}
             <Link
               href={item.href}
-              onClick={() => setMobileOpen(false)}
+              onClick={onNavigate}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-full px-3.5 py-2 text-sm transition-colors",
@@ -133,58 +124,74 @@ export function Sidebar({
       })}
     </nav>
   );
+}
 
+/**
+ * Phone and zoomed-in navigation. Its button is part of the top bar rather
+ * than fixed to the screen, so the two can never come apart. A dialog, so
+ * focus moves into it, stays inside while it is open, Escape closes it, and
+ * focus returns to the menu button.
+ */
+export function MobileNav({ permissions, systemName }: { permissions: string[]; systemName: string }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
   return (
-    <>
-      {/* Phone and zoomed-in navigation. A dialog, so focus moves into it,
-          stays inside while it is open, Escape closes it, and focus returns
-          to the menu button. */}
-      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogPrimitive.Trigger asChild>
-          <button
-            type="button"
-            className="fixed left-3 top-3 z-40 rounded-md border border-input bg-card p-2 shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
-            aria-label="Open navigation"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-        </DialogPrimitive.Trigger>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-rail/70 backdrop-blur-[2px] md:hidden" />
-          <DialogPrimitive.Content
-            aria-describedby={undefined}
-            className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-rail text-rail-foreground focus:outline-none md:hidden"
-          >
-            <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
-            <div className="flex items-center justify-between border-b border-rail-border px-4 py-3.5">
-              <Wordmark systemName={systemName} />
-              <DialogPrimitive.Close
-                className="rounded-md p-1 text-rail-muted transition-colors hover:bg-rail-active hover:text-rail-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-foreground/80"
-                aria-label="Close navigation"
-              >
-                <X className="h-5 w-5" />
-              </DialogPrimitive.Close>
-            </div>
-            {nav}
-          </DialogPrimitive.Content>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-rail-border bg-rail text-rail-foreground md:flex">
-        <div className="flex h-16 items-center px-5">
-          <Link href="/dashboard" className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+    <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+      <DialogPrimitive.Trigger asChild>
+        <button
+          type="button"
+          className="-ml-2 mr-auto rounded-md border border-input bg-card p-2 shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          aria-label="Open navigation"
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </DialogPrimitive.Trigger>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-rail/70 backdrop-blur-[2px] md:hidden" />
+        <DialogPrimitive.Content
+          aria-describedby={undefined}
+          className="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-rail text-rail-foreground focus:outline-none md:hidden"
+        >
+          <DialogPrimitive.Title className="sr-only">Navigation</DialogPrimitive.Title>
+          <div className="flex items-center justify-between border-b border-rail-border px-4 py-3.5">
             <Wordmark systemName={systemName} />
-          </Link>
-        </div>
-        {nav}
-        <div className="px-5 py-3.5">
-          <span className="text-micro uppercase tracking-[0.11em] text-rail-muted">
-            {systemName} {version}
-          </span>
-        </div>
-      </aside>
-    </>
+            <DialogPrimitive.Close
+              className="rounded-md p-1 text-rail-muted transition-colors hover:bg-rail-active hover:text-rail-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rail-foreground/80"
+              aria-label="Close navigation"
+            >
+              <X className="h-5 w-5" />
+            </DialogPrimitive.Close>
+          </div>
+          <NavList permissions={permissions} onNavigate={() => setMobileOpen(false)} />
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  );
+}
+
+/** The desktop sidebar. */
+export function Sidebar({
+  permissions,
+  systemName,
+  version,
+}: {
+  permissions: string[];
+  systemName: string;
+  version: string;
+}) {
+  return (
+    <aside className="hidden w-64 shrink-0 flex-col border-r border-rail-border bg-rail text-rail-foreground md:flex">
+      <div className="flex h-16 items-center px-5">
+        <Link href="/dashboard" className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <Wordmark systemName={systemName} />
+        </Link>
+      </div>
+      <NavList permissions={permissions} />
+      <div className="px-5 py-3.5">
+        <span className="text-micro uppercase tracking-[0.11em] text-rail-muted">
+          {systemName} {version}
+        </span>
+      </div>
+    </aside>
   );
 }
 

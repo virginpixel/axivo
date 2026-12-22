@@ -18,6 +18,7 @@ export interface HeaderNotification {
 }
 
 export function Header({
+  menu,
   displayName,
   username,
   roleName,
@@ -25,6 +26,8 @@ export function Header({
   recentNotifications,
   maintenanceEnabled,
 }: {
+  /** The phone navigation button, at the start of the bar. */
+  menu: React.ReactNode;
   displayName: string;
   username: string;
   roleName: string;
@@ -35,6 +38,7 @@ export function Header({
   const router = useRouter();
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-end gap-2 border-b border-border/60 bg-background/80 px-5 backdrop-blur-md md:px-8">
+      {menu}
       {maintenanceEnabled ? (
         <span className="mr-auto inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-xs font-medium text-warning">
           <Wrench className="h-3.5 w-3.5" /> Maintenance mode active

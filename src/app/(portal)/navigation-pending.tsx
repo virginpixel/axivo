@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -93,6 +93,13 @@ export function PendingArea({ children }: { children: React.ReactNode }) {
   // A quick move goes straight to the next page; the skeleton only comes in
   // once loading has taken long enough to notice, so it never flickers.
   const [show, setShow] = useState(false);
+  // The content area is what scrolls, not the window, so a new page would
+  // otherwise open as far down as the last one was. Filters keep their place.
+  const pathname = usePathname();
+  const area = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!location.hash) area.current?.closest("main")?.scrollTo(0, 0);
+  }, [pathname]);
   useEffect(() => {
     if (!pending) {
       setShow(false);
@@ -105,7 +112,7 @@ export function PendingArea({ children }: { children: React.ReactNode }) {
     <>
       {show ? <PageSkeleton /> : null}
       {/* Kept mounted, so nothing typed on the page is lost if the move is cancelled. */}
-      <div className="w-full" hidden={show}>
+      <div ref={area} className="w-full" hidden={show}>
         {children}
       </div>
     </>
