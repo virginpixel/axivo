@@ -1,5 +1,5 @@
 import { db } from "@/shared/db";
-import { BusinessRuleError, NotFoundError } from "@/shared/errors";
+import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { accessForUser } from "@/shared/auth/access";
 
@@ -46,6 +46,19 @@ export function companyWhere(user: ScopeUser): { companyId?: { in: string[] } } 
 
 export function assertInCompany(user: ScopeUser, companyId: string | null | undefined, what = "Record"): void {
   if (!coversCompany(user, companyId)) throw new NotFoundError(`${what} not found.`);
+}
+
+/** The companies picked to share a record with; refuses any that do not exist. */
+export async function findCompanies(ids: readonly string[], field: string): Promise<{ id: string; name: string }[]> {
+  const wanted = [...new Set(ids)];
+  if (wanted.length === 0) return [];
+  const companies = await db.company.findMany({
+    where: { id: { in: wanted }, deletedAt: null },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  if (companies.length !== wanted.length) throw new ValidationError(undefined, { [field]: "Pick companies from the list." });
+  return companies;
 }
 
 /** The property each kind of record belongs to. */

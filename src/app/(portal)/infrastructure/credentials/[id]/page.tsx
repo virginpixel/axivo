@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -30,11 +31,12 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
     where: {
       id,
       deletedAt: null,
-      ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
+      ...(isGlobalAdmin ? {} : servesAny(user.companyIds)),
     },
     select: {
       id: true, name: true, username: true, notes: true, companyId: true, passwordChangedAt: true, createdAt: true,
       company: { select: { name: true } },
+      companies: { select: { companyId: true, company: { select: { name: true } } } },
       devices: {
         where: { device: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) } },
         orderBy: { device: { name: "asc" } },
@@ -47,8 +49,10 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
     },
   });
   if (!set) notFound();
-  // A shared set is visible to every company but only a System Administrator changes it.
-  const canEdit = canManage && (set.companyId !== null || isGlobalAdmin);
+  // The companies it serves all see it; changing it takes covering every one of them.
+  const canEdit = canManage && mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, set);
+  const servedIds = set.companyId ? [set.companyId] : set.companies.map((row) => row.companyId);
+  const servedLabel = set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name));
 
   const [companies, candidates, history] = await Promise.all([
     db.company.findMany({
@@ -60,8 +64,10 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
       ? db.infraDevice.findMany({
           where: {
             deletedAt: null,
-            ...(set.companyId ? { companyId: set.companyId } : {}),
-            ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }),
+            AND: [
+              servedIds.length > 0 ? { companyId: { in: servedIds } } : {},
+              isGlobalAdmin ? {} : { companyId: { in: user.companyIds } },
+            ],
             credentials: { none: { credentialSetId: set.id } },
           },
           orderBy: { name: "asc" },
@@ -82,7 +88,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
         title={set.name}
         backHref="/infrastructure/credentials"
         backLabel="Credential vault"
-        description={[set.username ? `Username ${set.username}` : "No username", set.company?.name ?? "Shared by every company"].join(" · ")}
+        description={[set.username ? `Username ${set.username}` : "No username", servedLabel].join(" · ")}
         actions={
           canEdit ? (
             <div className="flex items-center gap-2">
@@ -90,7 +96,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                 companies={companies}
                 canShare={isGlobalAdmin}
                 trigger="button"
-                set={{ id: set.id, companyId: set.companyId, name: set.name, username: set.username, notes: set.notes, hasPassword: !!set.passwordChangedAt }}
+                set={{ id: set.id, companyId: set.companyId, companyIds: set.companies.map((row) => row.companyId), name: set.name, username: set.username, notes: set.notes, hasPassword: !!set.passwordChangedAt }}
               />
               <DeleteButton
                 action={deleteCredentialSetAction}
@@ -121,7 +127,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                 }
               />
               <Row label="Password set" value={set.passwordChangedAt ? formatDate(set.passwordChangedAt) : "Never"} />
-              <Row label="Company" value={set.company?.name ?? "Shared"} />
+              <Row label="Company" value={servedLabel} />
               <Row label="Created" value={formatDate(set.createdAt)} />
             </dl>
             {set.notes ? (
@@ -142,7 +148,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                   devices={candidates.map((d) => ({
                     id: d.id,
                     name: d.name,
-                    hint: [d.type.name, d.ipAddress, isGlobalAdmin && !set.companyId ? d.company.name : null].filter(Boolean).join(" · "),
+                    hint: [d.type.name, d.ipAddress, !set.companyId ? d.company.name : null].filter(Boolean).join(" · "),
                   }))}
                 />
               ) : null}

@@ -17,6 +17,7 @@ import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
+import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { quickCreateVendorIdAction } from "@/modules/catalogs/actions";
 import { useToast } from "@/shared/ui/toast";
@@ -35,13 +36,19 @@ function useCreateHandler() {
   };
 }
 
+/** Who can hold a seat: the owning company alone, chosen companies too, or everyone. */
+type Availability = "OWN" | "SELECTED" | "ALL";
+
 export function LicenseDialog({
   companies,
+  properties,
   applications,
   contracts,
   license,
 }: {
   companies: { id: string; name: string }[];
+  /** Every company, for sharing a license with some of them. */
+  properties: { id: string; name: string }[];
   applications: { id: string; name: string; companyId: string }[];
   contracts: { id: string; contractNumber: string | null; name: string; companyId: string }[];
   license?: {
@@ -51,6 +58,8 @@ export function LicenseDialog({
     name: string;
     licenseType: string;
     isShared: boolean;
+    /** The other companies it is shared with; none means every company. */
+    usedAtCompanyIds: string[];
     licenseKey: string | null;
     contractId: string | null;
     alertEmails: string[];
@@ -64,7 +73,8 @@ export function LicenseDialog({
     applicationId: license?.applicationId ?? "",
     name: license?.name ?? "",
     licenseType: license?.licenseType ?? "SUBSCRIPTION",
-    isShared: license?.isShared ?? false,
+    availability: (!license?.isShared ? "OWN" : license.usedAtCompanyIds.length > 0 ? "SELECTED" : "ALL") as Availability,
+    usedAtCompanyIds: license?.usedAtCompanyIds ?? [],
     licenseKey: license?.licenseKey ?? "",
     contractId: license?.contractId ?? "",
     alertEmails: (license?.alertEmails ?? []).join(", "),
@@ -72,6 +82,7 @@ export function LicenseDialog({
   });
 
   const companyApplications = applications.filter((application) => application.companyId === form.companyId);
+  const ownerName = properties.find((company) => company.id === form.companyId)?.name ?? "The owning company";
   const companyContracts = contracts.filter((contract) => contract.companyId === form.companyId);
 
   async function submit() {
@@ -80,7 +91,8 @@ export function LicenseDialog({
       applicationId: form.applicationId || undefined,
       name: form.name,
       licenseType: form.licenseType,
-      isShared: form.isShared,
+      isShared: form.availability !== "OWN",
+      usedAtCompanyIds: form.availability === "SELECTED" ? form.usedAtCompanyIds : null,
       licenseKey: form.licenseKey || undefined,
       contractId: form.contractId || undefined,
       alertEmails: form.alertEmails,
@@ -113,7 +125,15 @@ export function LicenseDialog({
               <Combobox
                 id="lic-company" value={form.companyId} disabled={!!license}
                 options={companies.map((company) => ({ value: company.id, label: company.name }))}
-                onChange={(value) => setForm({ ...form, companyId: value, applicationId: "", contractId: "" })}
+                onChange={(value) =>
+                  setForm({
+                    ...form,
+                    companyId: value,
+                    applicationId: "",
+                    contractId: "",
+                    usedAtCompanyIds: form.usedAtCompanyIds.filter((id) => id !== value),
+                  })
+                }
               />
             </div>
             <div>
@@ -141,21 +161,34 @@ export function LicenseDialog({
               </Select>
             </div>
             <div>
-              <Label htmlFor="lic-shared">Availability</Label>
-              <label htmlFor="lic-shared" className="flex h-9 items-center gap-2 text-sm">
-                <input
-                  id="lic-shared"
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-input"
-                  checked={form.isShared}
-                  onChange={(e) => setForm({ ...form, isShared: e.target.checked })}
-                />
-                Available to all companies
-              </label>
+              <Label htmlFor="lic-availability">Available to</Label>
+              <Select
+                id="lic-availability"
+                value={form.availability}
+                onChange={(e) => setForm({ ...form, availability: e.target.value as Availability })}
+              >
+                <option value="OWN">{ownerName} only</option>
+                {properties.length > 1 ? <option value="SELECTED">Selected companies</option> : null}
+                <option value="ALL">All companies</option>
+              </Select>
+              {form.availability === "SELECTED" ? null : <FieldError message={fieldErrors.usedAtCompanyIds} />}
             </div>
           </div>
-          {form.isShared ? (
-            <HelperText>Seats can be assigned to employees of any company.</HelperText>
+          {form.availability === "SELECTED" ? (
+            <div>
+              <Label htmlFor="lic-used-at" required>Also available to</Label>
+              <MultiSelect
+                id="lic-used-at"
+                values={form.usedAtCompanyIds}
+                placeholder="Add a company"
+                options={properties
+                  .filter((company) => company.id !== form.companyId)
+                  .map((company) => ({ value: company.id, label: company.name }))}
+                onChange={(values) => setForm({ ...form, usedAtCompanyIds: values })}
+              />
+              <FieldError message={fieldErrors.usedAtCompanyIds} />
+              <HelperText>{ownerName} always has it. Seats can also go to employees of the companies you add.</HelperText>
+            </div>
           ) : null}
           <div className="grid grid-cols-2 gap-3">
             <div>

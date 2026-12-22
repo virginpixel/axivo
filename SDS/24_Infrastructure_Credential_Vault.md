@@ -51,8 +51,10 @@ primary's address). The device page points it out rather than blocking it.
 
 ## Credential vault
 A credential set holds a username and an encrypted password. It belongs
-to one company or is shared by all companies, and can be linked to any
-number of devices with a purpose label (SSH, Web UI, Enable, iLO...).
+to one company, or is shared by companies picked by name or by all of
+them, and can be linked to any number of their devices with a purpose
+label (SSH, Web UI, Enable, iLO...). A company cannot be taken off while
+one of its devices uses the set.
 
 - Passwords are encrypted with AES-256-GCM (Document 05 Ch10).
 - Lists, the device page and exports never include passwords.

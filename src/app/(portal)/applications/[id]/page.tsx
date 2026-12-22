@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
+import { isUsableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -81,9 +82,10 @@ export default async function ApplicationDetailPage({
     },
   });
   if (!application) notFound();
-  if (!application.isShared && !user.companyIds.includes(application.companyId) && !isGlobalAdmin) notFound();
-  // Only the owning company (or a System Administrator) changes it.
-  const canManage = user.permissions.has("applications.manage") && (isGlobalAdmin || user.companyIds.includes(application.companyId));
+  if (!isGlobalAdmin && !user.companyIds.some((companyId) => isUsableAt(application, companyId))) notFound();
+  // Only the owning company (or someone who covers every property) changes it.
+  const ownsIt = coversCompany(user, application.companyId);
+  const canManage = ownsIt && user.permissions.has("applications.manage");
 
   const contractLinks = await db.contractLink.findMany({ where: { entityType: "application", entityId: application.id } });
   const [integrations, integrationTypes, integrationTargets] = await Promise.all([
@@ -108,7 +110,12 @@ export default async function ApplicationDetailPage({
     await Promise.all([
       db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
       db.applicationAssignment.findMany({
-        where: { deletedAt: null, applicationId: application.id },
+        // The owning company sees everyone who has it; others, their own people.
+        where: {
+          deletedAt: null,
+          applicationId: application.id,
+          ...(ownsIt ? {} : { person: { companyId: { in: user.companyIds } } }),
+        },
         orderBy: { assignedAt: "desc" },
         include: { person: true, applicationRole: { select: { name: true } } },
       }),
@@ -185,7 +192,7 @@ export default async function ApplicationDetailPage({
       <PageHeader
         title={application.name}
         breadcrumbs={[{ label: "Applications", href: "/applications" }, { label: application.name }]}
-        description={application.description ?? (application.isShared ? "Shared across all companies" : application.company.name)}
+        description={application.description ?? (application.isShared ? `Shared: ${usedAt}` : application.company.name)}
         actions={
           <div className="flex items-center gap-2">
             {application.isShared ? <Badge variant="info">Shared</Badge> : null}

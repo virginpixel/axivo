@@ -3,6 +3,7 @@ import { db } from "@/shared/db";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { ChevronRight, ArrowLeft, Building2 } from "lucide-react";
 import { staffPageUser } from "@/app/me/staff-page";
+import { servesCompany } from "@/shared/auth/sharing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Submit a request" };
@@ -28,7 +29,7 @@ export default async function RequestFormsPage({
       select: { id: true, name: true },
     }),
     db.form.findMany({
-      // Include all-company forms (companyId null) alongside company-bound ones.
+      // Include shared forms (companyId null) alongside company-bound ones.
       where: {
         status: "PUBLISHED",
         isActive: true,
@@ -38,20 +39,18 @@ export default async function RequestFormsPage({
       orderBy: { name: "asc" },
       include: {
         company: { select: { id: true, name: true } },
+        companies: { select: { companyId: true } },
         requestType: { select: { name: true, kind: true } },
       },
     }),
     getSetting<{ systemName?: string; logoStorageKey?: string }>(SETTING_KEYS.BRANDING),
   ]);
 
-  // An all-company form belongs under every company, so a requester finds it
-  // whichever property they pick. Each group is that company's own forms plus
-  // the shared ones, sorted together by name.
-  const allCompanyForms = forms.filter((form) => form.company === null);
+  // A shared form belongs under every company it serves, so a requester finds
+  // it whichever of them they pick. Forms arrive sorted by name.
   const groups: Group[] = [];
   for (const company of companies) {
-    const own = forms.filter((form) => form.company?.id === company.id);
-    const groupForms = [...own, ...allCompanyForms].sort((a, b) => a.name.localeCompare(b.name));
+    const groupForms = forms.filter((form) => servesCompany(form, company.id));
     if (groupForms.length > 0) groups.push({ id: company.id, name: company.name, forms: groupForms });
   }
 

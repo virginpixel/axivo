@@ -1,6 +1,7 @@
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { isUsableAt } from "@/shared/auth/sharing";
 import type {
   ApplicationInput,
   ApplicationRoleInput,
@@ -470,7 +471,10 @@ export async function createAssignment(
 ) {
   const [person, application] = await Promise.all([
     client.person.findFirst({ where: { id: input.personId, deletedAt: null } }),
-    client.application.findFirst({ where: { id: input.applicationId, deletedAt: null } }),
+    client.application.findFirst({
+      where: { id: input.applicationId, deletedAt: null },
+      include: { usedAt: { select: { companyId: true } } },
+    }),
   ]);
   if (!person) throw new NotFoundError("Employee not found.");
   if (!person.isActive) throw new BusinessRuleError("Only active employees may receive new assignments.");
@@ -480,10 +484,14 @@ export async function createAssignment(
   if (!application.requestable && !options.requestItemId) {
     throw new BusinessRuleError(`"${application.name}" is kept in the register only. Turn on "Can be requested" to give people access.`);
   }
-  // Shared applications (e.g. a group-wide system) may be assigned to anyone;
-  // company-scoped applications must match the employee's company.
-  if (!application.isShared && person.companyId !== application.companyId) {
-    throw new BusinessRuleError("The employee and application must belong to the same company.");
+  // Its own company's people, and those of the properties a shared one is used
+  // at. A request approved before it was narrowed may still finish.
+  if (!isUsableAt(application, person.companyId) && !(application.isShared && options.requestItemId)) {
+    throw new BusinessRuleError(
+      application.isShared
+        ? `"${application.name}" is not used at the employee's property.`
+        : "The employee and application must belong to the same company.",
+    );
   }
   if (input.applicationRoleId) {
     const role = await client.applicationRole.findFirst({

@@ -1,6 +1,7 @@
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { usableAt } from "@/shared/auth/sharing";
 import { hashPassword, validatePasswordAgainstPolicy, type PasswordPolicy } from "@/shared/crypto/password";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { nextCounterValue } from "@/shared/counters";
@@ -325,14 +326,14 @@ export async function transferCompany(context: AuditContext, input: TransferComp
   }
 
   // Guard: application access the target company cannot offer must be resolved
-  // first. Shared applications (available to all companies) move with the person;
-  // a company-specific application belonging to another company does not.
+  // first. Applications shared with the target company move with the person;
+  // one that is not used there does not.
   const blockingAccess = await db.applicationAssignment.findMany({
     where: {
       personId: person.id,
       status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] },
       deletedAt: null,
-      application: { isShared: false, companyId: { not: input.newCompanyId }, deletedAt: null },
+      application: { deletedAt: null, NOT: usableAt([input.newCompanyId]) },
     },
     include: { application: { select: { name: true } } },
   });

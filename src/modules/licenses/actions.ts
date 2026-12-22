@@ -1,6 +1,7 @@
 "use server";
 
-import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { assertInCompany, companyIdsOf, isGlobal, requireInScope } from "@/shared/auth/scope";
+import { isUsableAt } from "@/shared/auth/sharing";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { db } from "@/shared/db";
 import { NotFoundError } from "@/shared/errors";
@@ -152,14 +153,14 @@ export async function removeLicenseAssignmentAction(id: string, notes?: string):
 }
 
 /**
- * Someone at your property, and a license of your property or a shared one
- * (Doc 05 company scope; shared licenses span properties).
+ * Someone at your property, and a license one of your properties may use: its
+ * own, or one shared with it (Doc 00 §7).
  */
 async function requireLicenseUse(user: AuthenticatedUser, licenseId: string, personId: string) {
-  const license = await db.license.findUnique({ where: { id: licenseId }, select: { companyId: true, isShared: true } });
+  const license = await db.license.findUnique({ where: { id: licenseId }, select: { companyId: true, isShared: true, usedAt: { select: { companyId: true } } } });
   if (!license) throw new NotFoundError("License not found.");
   await requireInScope(user, "person", personId);
-  if (!license.isShared) assertInCompany(user, license.companyId, "License");
+  if (!isGlobal(user) && !companyIdsOf(user).some((id) => isUsableAt(license, id))) throw new NotFoundError("License not found.");
 }
 
 async function requireLicenseAssignment(user: AuthenticatedUser, assignmentId: string) {

@@ -162,6 +162,13 @@ did not change. It replaces the earlier "Ticket properties" setting
   sees and works every property's records, but authority that comes
   from the role stays with the System Administrator role: giving that
   role, restoring a backup, first-run setup and maintenance.
+- Sharing between companies (decided 22 December 2026): a license, an
+  application, a credential set or a request form can be for one company,
+  for chosen companies, or for all. Wherever "all companies" is offered,
+  chosen companies are too. Only the companies picked can see or use it.
+  Shared licenses and applications are changed by the company that owns
+  them. Shared credential sets and forms are changed only by someone whose
+  property access covers every company they serve.
 - Property access is set on the person's account in People, by someone
   with people.accounts.manage. You can only give properties you cover
   yourself, only someone who covers every property can give All

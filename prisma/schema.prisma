@@ -350,6 +350,9 @@ model Company {
   approvalRoleAssignments ApprovalRoleAssignment[]
   applications            Application[]
   applicationProperties   ApplicationProperty[]
+  licenseProperties       LicenseProperty[]
+  formProperties          FormProperty[]
+  credentialSetProperties CredentialSetProperty[]
   licenses                License[]
   assets                  Asset[]
   contracts               Contract[]
@@ -670,8 +673,8 @@ model SystemUser {
   companyAccess   SystemUserCompany[]
   telegramLink    TelegramLink?
   telegramCodes   TelegramLinkCode[]
-  ticketsAssigned Ticket[]                  @relation("TicketAssignee")
-  ticketsLogged   Ticket[]                  @relation("TicketLoggedBy")
+  ticketsAssigned Ticket[]            @relation("TicketAssignee")
+  ticketsLogged   Ticket[]            @relation("TicketLoggedBy")
   ticketEvents    TicketEvent[]
 
   @@index([systemRoleId])
@@ -1052,6 +1055,7 @@ model License {
   company     Company             @relation(fields: [companyId], references: [id])
   application Application?        @relation(fields: [applicationId], references: [id])
   contract    Contract?           @relation(fields: [contractId], references: [id])
+  usedAt      LicenseProperty[]
   purchases   LicensePurchase[]
   assignments LicenseAssignment[]
 
@@ -1059,6 +1063,22 @@ model License {
   @@index([companyId, status])
   @@index([applicationId])
   @@map("licenses")
+}
+
+/// The companies a shared license is available to besides its owner. None
+/// recorded means every company.
+model LicenseProperty {
+  id        String   @id @default(uuid()) @db.Uuid
+  licenseId String   @map("license_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  license License @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([licenseId, companyId])
+  @@index([companyId])
+  @@map("license_properties")
 }
 
 model LicensePurchase {
@@ -1749,7 +1769,8 @@ model RequestType {
 
 model Form {
   id                      String     @id @default(uuid()) @db.Uuid
-  /// Null means the form serves every company: the applications and asset
+  /// Null means the form serves several companies (FormProperty lists them;
+  /// none listed means every company): the applications and asset
   /// categories offered are resolved from the requested-for employee's own
   /// company instead of being fixed when the form is built.
   companyId               String?    @map("company_id") @db.Uuid
@@ -1792,11 +1813,28 @@ model Form {
   assetCategory      AssetCategory? @relation(fields: [assetCategoryId], references: [id])
   currentVersion     FormVersion?   @relation("form_current_version", fields: [currentVersionId], references: [id])
   versions           FormVersion[]  @relation("form_versions")
+  companies          FormProperty[]
   requests           Request[]
 
   @@unique([companyId, name])
   @@index([companyId, status])
   @@map("forms")
+}
+
+/// The companies a shared form serves. None recorded means every company; a
+/// form of one company keeps none.
+model FormProperty {
+  id        String   @id @default(uuid()) @db.Uuid
+  formId    String   @map("form_id") @db.Uuid
+  companyId String   @map("company_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  form    Form    @relation(fields: [formId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@unique([formId, companyId])
+  @@index([companyId])
+  @@map("form_properties")
 }
 
 /// Published form versions are immutable (Doc 22). Submissions reference the
@@ -2627,7 +2665,8 @@ model InfraDeviceApplication {
 }
 
 /// One login (username + encrypted password) that any number of devices can
-/// use. A null company means the set is shared by every company.
+/// use. A null company means the set is shared: by the companies listed in
+/// CredentialSetProperty, or by every company when none are.
 model CredentialSet {
   id                String    @id @default(uuid()) @db.Uuid
   companyId         String?   @map("company_id") @db.Uuid
@@ -2644,11 +2683,28 @@ model CredentialSet {
   deletedAt         DateTime? @map("deleted_at")
   deletedById       String?   @map("deleted_by") @db.Uuid
 
-  company Company?                @relation(fields: [companyId], references: [id], onDelete: Restrict)
-  devices InfraDeviceCredential[]
+  company   Company?                @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  devices   InfraDeviceCredential[]
+  companies CredentialSetProperty[]
 
   @@index([companyId])
   @@map("credential_sets")
+}
+
+/// The companies a shared credential set serves. None recorded means every
+/// company; a set of one company keeps none.
+model CredentialSetProperty {
+  id              String   @id @default(uuid()) @db.Uuid
+  credentialSetId String   @map("credential_set_id") @db.Uuid
+  companyId       String   @map("company_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  credentialSet CredentialSet @relation(fields: [credentialSetId], references: [id], onDelete: Cascade)
+  company       Company       @relation(fields: [companyId], references: [id])
+
+  @@unique([credentialSetId, companyId])
+  @@index([companyId])
+  @@map("credential_set_properties")
 }
 
 model InfraDeviceCredential {

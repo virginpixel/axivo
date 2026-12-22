@@ -10,15 +10,23 @@ export const licenseSchema = z
     applicationId: nullableUuid(),
     name: requiredText("License name"),
     licenseType: z.enum(["SUBSCRIPTION", "PERPETUAL"]),
-    /** Shareable across companies (seats assignable to any company's people). */
+    /** Shared: seats can go to people of other companies too. */
     isShared: z.boolean().default(false),
+    /** The other companies a shared license is for; null means every company. */
+    usedAtCompanyIds: z.array(uuidSchema).max(200).nullish(),
     licenseKey: optionalText(500),
     contractId: nullableUuid(),
     /** Who hears about this licence expiring; empty falls back to Settings. */
     alertEmails: emailListSchema(),
     notes: optionalText(),
   })
-  .strict();
+  .strict()
+  .superRefine((value, ctx) => {
+    // An empty list must never be read as "every company".
+    if (value.isShared && value.usedAtCompanyIds && !value.usedAtCompanyIds.some((id) => id !== value.companyId)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["usedAtCompanyIds"], message: "Pick at least one other company." });
+    }
+  });
 
 export const licensePurchaseSchema = z
   .object({

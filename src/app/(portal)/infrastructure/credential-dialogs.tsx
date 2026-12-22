@@ -16,20 +16,22 @@ import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
+import {
+  audienceCompany, audienceCompanyIds, CompanyAudienceField, ownAudience, savedAudience,
+} from "@/shared/ui/company-audience";
 import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger, ConfirmDialog } from "@/shared/ui/dialog";
 
 export interface CredentialSetRecord {
   id: string;
   companyId: string | null;
+  /** The companies a shared set serves; none means every company. */
+  companyIds: string[];
   name: string;
   username: string | null;
   notes: string | null;
   hasPassword: boolean;
 }
-
-/** Value used by the company picker for "shared with every company". */
-const SHARED = "__shared__";
 
 export function CredentialSetDialog({
   companies,
@@ -38,7 +40,7 @@ export function CredentialSetDialog({
   trigger = "icon",
 }: {
   companies: { id: string; name: string }[];
-  /** Only a System Administrator may create or edit a set shared by all companies. */
+  /** Sharing a set with every company takes covering every company. */
   canShare: boolean;
   set?: CredentialSetRecord;
   trigger?: "icon" | "button";
@@ -46,13 +48,16 @@ export function CredentialSetDialog({
   const { run, loading, fieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const initial = () => ({
-    companyId: set ? (set.companyId ?? SHARED) : companies.length === 1 && !canShare ? companies[0]!.id : "",
+    audience: set
+      ? savedAudience(set.companyId, set.companyIds)
+      : ownAudience(companies.length === 1 && !canShare ? companies[0]!.id : ""),
     name: set?.name ?? "",
     username: set?.username ?? "",
     password: "",
     notes: set?.notes ?? "",
   });
   const [form, setForm] = useState(initial);
+  const [companyMissing, setCompanyMissing] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   function onOpenChange(next: boolean) {
@@ -64,8 +69,14 @@ export function CredentialSetDialog({
   }
 
   async function submit() {
+    // Nothing chosen would otherwise read as "shared with every company".
+    if (!form.audience.choice) {
+      setCompanyMissing(true);
+      return;
+    }
     const payload = {
-      companyId: form.companyId === SHARED ? null : form.companyId || null,
+      companyId: audienceCompany(form.audience),
+      companyIds: audienceCompanyIds(form.audience),
       name: form.name,
       username: form.username,
       notes: form.notes,
@@ -79,11 +90,6 @@ export function CredentialSetDialog({
       },
     });
   }
-
-  const companyOptions = [
-    ...(canShare ? [{ value: SHARED, label: "Shared - every company" }] : []),
-    ...companies.map((c) => ({ value: c.id, label: c.name })),
-  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -103,18 +109,21 @@ export function CredentialSetDialog({
         description="One login that any number of devices can use. The password is stored encrypted."
       >
         <div className="grid gap-3">
-          <div>
-            <Label htmlFor="cs-company" required>Company</Label>
-            <Combobox
-              id="cs-company"
-              value={form.companyId}
-              disabled={!!set && set.companyId === null && !canShare}
-              placeholder="Select company"
-              options={companyOptions}
-              onChange={(value) => setForm({ ...form, companyId: value })}
-            />
-            <FieldError message={fieldErrors.companyId} />
-          </div>
+          <CompanyAudienceField
+            id="cs-company"
+            single={companies}
+            companies={companies}
+            canShareWithAll={canShare}
+            value={form.audience}
+            onChange={(audience) => {
+              setCompanyMissing(false);
+              setForm({ ...form, audience });
+            }}
+            errors={{
+              choice: companyMissing ? "Select who this login is for." : fieldErrors.companyId,
+              companyIds: fieldErrors.companyIds,
+            }}
+          />
           <div>
             <Label htmlFor="cs-name" required>Name</Label>
             <Input id="cs-name" value={form.name} placeholder="e.g. CXR switch admin" onChange={(e) => setForm({ ...form, name: e.target.value })} />

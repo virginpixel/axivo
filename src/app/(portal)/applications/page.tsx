@@ -1,4 +1,5 @@
 import { chosenCompany, isGlobal } from "@/shared/auth/scope";
+import { usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -47,18 +48,10 @@ export default async function ApplicationsPage({
   const companyFilter = picked ? { companyId: picked } : {};
 
   const hosting = HOSTING_TYPES.includes(params.hosting as HostingType) ? (params.hosting as HostingType) : undefined;
-  // Every company sees the shared applications too: they are used at its property.
-  const visible: Prisma.ApplicationWhereInput = isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { isShared: true }] };
+  // A property sees its own applications, and the shared ones used there.
+  const visible: Prisma.ApplicationWhereInput = isGlobalAdmin ? {} : usableAt(user.companyIds);
   // "Used at" a property: its own applications, and shared ones not narrowed to other properties.
-  const usedAtFilter: Prisma.ApplicationWhereInput = picked
-    ? {
-        OR: [
-          { companyId: picked },
-          { isShared: true, usedAt: { none: {} } },
-          { isShared: true, usedAt: { some: { companyId: picked } } },
-        ],
-      }
-    : {};
+  const usedAtFilter: Prisma.ApplicationWhereInput = picked ? usableAt([picked]) : {};
   const applicationWhere: Prisma.ApplicationWhereInput = {
     deletedAt: null,
     AND: [
@@ -156,15 +149,6 @@ export default async function ApplicationsPage({
     contractLinks
       .filter((link) => link.entityId === applicationId && !link.contract.deletedAt)
       .map((link) => ({ name: link.contract.name, cost: link.contract.cost !== null ? Number(link.contract.cost) : null, currency: link.contract.currency }));
-
-  const peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]> = {};
-  for (const person of people) {
-    (peopleByCompany[person.companyId] ??= []).push({
-      id: person.id,
-      name: fullName(person),
-      hint: person.employeeId,
-    });
-  }
 
   return (
     <div>
@@ -338,11 +322,11 @@ export default async function ApplicationsPage({
                 name: application.name,
                 companyId: application.companyId,
                 isShared: application.isShared,
+                usedAt: application.usedAt.map((row) => ({ companyId: row.companyId })),
                 workflowId: application.workflowId,
                 roles: application.roles.filter((role) => role.isActive).map((role) => ({ id: role.id, name: role.name })),
               }))}
-              peopleByCompany={peopleByCompany}
-              allPeople={people.map((person) => ({ id: person.id, name: fullName(person), hint: person.employeeId }))}
+              people={people.map((person) => ({ id: person.id, name: fullName(person), companyId: person.companyId }))}
             />
           ) : null}
           </div>

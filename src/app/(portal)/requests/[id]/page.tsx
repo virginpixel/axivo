@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { usableAt } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -91,7 +92,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
 
   // Licenses selectable during implementation for applications that need one.
   const activeLicenses = await db.license.findMany({
-    where: { companyId: request.companyId, status: "ACTIVE", deletedAt: null },
+    where: { ...usableAt([request.requestedForCompanyId ?? request.companyId]), status: "ACTIVE", deletedAt: null },
     orderBy: { name: "asc" },
     select: { id: true, name: true, applicationId: true },
   });

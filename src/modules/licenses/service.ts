@@ -3,6 +3,8 @@ import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/s
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import type { LicenseStatus } from "@prisma/client";
 import { hasDatePassed, startOfDayUtc } from "@/shared/utils";
+import { findCompanies } from "@/shared/auth/scope";
+import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
 import type { LicenseInput, LicensePurchaseInput, LicenseAssignmentInput } from "./validators";
 
 /**
@@ -98,6 +100,37 @@ export function getLicenseCoverage(
   return { expiresAt, state: expiresAt <= warnFrom ? "expiring" : "valid" };
 }
 
+/** The other companies picked for a shared license; none for one company's own, or for every company. */
+async function pickedCompanies(input: LicenseInput) {
+  const ids = input.isShared ? (input.usedAtCompanyIds ?? []) : [];
+  return findCompanies(ids.filter((id) => id !== input.companyId), "usedAtCompanyIds");
+}
+
+/** Who a license is for, as the audit log words it. */
+function availableTo(isShared: boolean, others: { name: string }[]): string {
+  if (!isShared) return "Its own company";
+  return others.length === 0 ? "All companies" : `Its own company, ${sharedWithLabel(others.map((c) => c.name))}`;
+}
+
+/** Narrowing a license must not leave people outside it holding a seat. */
+async function assertNoSeatsOutside(licenseId: string, input: LicenseInput, others: { id: string }[]) {
+  if (input.isShared && others.length === 0) return;
+  const outside = await db.licenseAssignment.findMany({
+    where: {
+      licenseId,
+      deletedAt: null,
+      status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] },
+      person: { companyId: { notIn: [input.companyId, ...others.map((c) => c.id)] } },
+    },
+    select: { person: { select: { company: { select: { name: true } } } } },
+  });
+  if (outside.length === 0) return;
+  const names = sharedWithLabel(outside.map((row) => row.person.company.name));
+  throw new ValidationError(undefined, {
+    usedAtCompanyIds: `${outside.length} ${outside.length === 1 ? "seat is" : "seats are"} still assigned at ${names}. Remove ${outside.length === 1 ? "it" : "them"} first.`,
+  });
+}
+
 export async function createLicense(context: AuditContext, input: LicenseInput) {
   if (input.applicationId) {
     const application = await db.application.findFirst({
@@ -125,6 +158,8 @@ export async function createLicense(context: AuditContext, input: LicenseInput) 
     });
     if (!contract) throw new BusinessRuleError("The linked contract must belong to the same company.");
   }
+  const others = await pickedCompanies(input);
+  const { usedAtCompanyIds: _usedAt, ...fields } = input;
   return db.$transaction(async (tx) => {
     // Free the [companyId, name] unique slot from any soft-deleted license with
     // the same name (e.g. one deleted before name-freeing was added), so it can
@@ -139,8 +174,11 @@ export async function createLicense(context: AuditContext, input: LicenseInput) 
       });
     }
     const license = await tx.license.create({
-      data: { ...input, applicationId: input.applicationId ?? null, createdById: context.actorUserId ?? null },
+      data: { ...fields, applicationId: input.applicationId ?? null, createdById: context.actorUserId ?? null },
     });
+    if (others.length > 0) {
+      await tx.licenseProperty.createMany({ data: others.map((c) => ({ licenseId: license.id, companyId: c.id })) });
+    }
     await recordAudit(
       { ...context, companyId: input.companyId },
       {
@@ -190,11 +228,21 @@ export async function updateLicense(context: AuditContext, id: string, input: Li
       throw new BusinessRuleError("The linked application must belong to the same company.");
     }
   }
+  const others = await pickedCompanies(input);
+  await assertNoSeatsOutside(id, input, others);
+  const { usedAtCompanyIds: _usedAt, ...fields } = input;
   return db.$transaction(async (tx) => {
     const license = await tx.license.update({
       where: { id },
-      data: { ...input, applicationId: input.applicationId ?? null, updatedById: context.actorUserId ?? null },
+      data: { ...fields, applicationId: input.applicationId ?? null, updatedById: context.actorUserId ?? null },
     });
+    const before = await tx.licenseProperty.findMany({ where: { licenseId: id }, include: { company: { select: { name: true } } } });
+    await tx.licenseProperty.deleteMany({ where: { licenseId: id } });
+    if (others.length > 0) {
+      await tx.licenseProperty.createMany({ data: others.map((c) => ({ licenseId: id, companyId: c.id })) });
+    }
+    const availableBefore = availableTo(existing.isShared, before.map((row) => row.company));
+    const availableNow = availableTo(license.isShared, others);
     const contractChanged = existing.contractId !== (input.contractId ?? null);
     await recordAudit(
       { ...context, companyId: input.companyId },
@@ -209,11 +257,16 @@ export async function updateLicense(context: AuditContext, id: string, input: Li
         targetType: "license",
         targetId: id,
         targetLabel: license.name,
-        fieldChanges: diffRecords(
-          existing as unknown as Record<string, unknown>,
-          license as unknown as Record<string, unknown>,
-          ["name", "licenseType", "vendor", "contractId", "notes"],
-        ),
+        fieldChanges: [
+          ...diffRecords(
+            existing as unknown as Record<string, unknown>,
+            license as unknown as Record<string, unknown>,
+            ["name", "licenseType", "vendor", "contractId", "notes"],
+          ),
+          ...(availableBefore !== availableNow
+            ? [{ field: "availableTo", previousValue: availableBefore, newValue: availableNow }]
+            : []),
+        ],
       },
       tx,
     );
@@ -522,7 +575,10 @@ export async function assignLicense(
 ) {
   const run = async (tx: DbClient) => {
     const [license, person] = await Promise.all([
-      tx.license.findFirst({ where: { id: input.licenseId, deletedAt: null } }),
+      tx.license.findFirst({
+        where: { id: input.licenseId, deletedAt: null },
+        include: { usedAt: { select: { companyId: true } } },
+      }),
       tx.person.findFirst({ where: { id: input.personId, deletedAt: null } }),
     ]);
     if (!license) throw new NotFoundError("License not found.");
@@ -531,10 +587,13 @@ export async function assignLicense(
     }
     if (!person) throw new NotFoundError("Employee not found.");
     if (!person.isActive) throw new BusinessRuleError("Only active employees may receive licenses.");
-    // A shared license can be assigned to any company's people; a company-scoped
-    // one stays within its owning company.
-    if (!license.isShared && person.companyId !== license.companyId) {
-      throw new BusinessRuleError("The employee and license must belong to the same company.");
+    // Its own company's people, and those of the companies it is shared with.
+    if (!isUsableAt(license, person.companyId)) {
+      throw new BusinessRuleError(
+        license.isShared
+          ? "This license is not available to the employee's company."
+          : "The employee and license must belong to the same company.",
+      );
     }
 
     // Over-allocation prevention (Doc 10 Ch4): checked inside the transaction.

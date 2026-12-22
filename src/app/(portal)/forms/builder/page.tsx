@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { mayManageShared, usableAt } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -49,22 +50,27 @@ export default async function FormBuilderPage({
     }),
     // Offered when a form is dedicated to a single application.
     db.application.findMany({
-      where: { deletedAt: null, isActive: true, requestable: true },
+      where: { deletedAt: null, isActive: true, requestable: true, ...(isGlobalAdmin ? {} : usableAt(user.companyIds)) },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, companyId: true, isShared: true },
+      select: { id: true, name: true, companyId: true, isShared: true, usedAt: { select: { companyId: true } } },
     }),
   ]);
 
   let existing = null;
   if (id) {
     const form = await db.form.findFirst({
-      where: { id, deletedAt: null, ...companyScope },
-      include: { currentVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } } },
+      where: { id, deletedAt: null },
+      include: {
+        currentVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } },
+        companies: { select: { companyId: true } },
+      },
     });
-    if (!form) notFound();
+    // Changing a shared form takes covering every company it serves.
+    if (!form || !mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, form)) notFound();
     existing = {
       id: form.id,
       companyId: form.companyId,
+      companyIds: form.companies.map((row) => row.companyId),
       requestTypeId: form.requestTypeId,
       workflowId: form.workflowId,
       name: form.name,
@@ -104,6 +110,7 @@ export default async function FormBuilderPage({
       />
       <FormBuilder
         companies={companies}
+        canShareWithAll={isGlobalAdmin}
         requestTypes={requestTypes}
         workflows={workflows}
         assetCategories={assetCategories}

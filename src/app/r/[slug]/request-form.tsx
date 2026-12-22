@@ -12,6 +12,7 @@ import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared
 import { Combobox } from "@/shared/ui/combobox";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/ui/card";
 import { useToast } from "@/shared/ui/toast";
+import { isUsableAt, type OwnedRecord } from "@/shared/auth/sharing";
 
 /**
  * Public single-page request form (SDS Doc 22): inline validation, conditional
@@ -30,12 +31,9 @@ export interface PublicField {
   visibilityRules: VisibilityRule | null;
 }
 
-interface PublicApplication {
+interface PublicApplication extends OwnedRecord {
   id: string;
   name: string;
-  /** Null on a shared application, which every company may request. */
-  companyId: string | null;
-  isShared: boolean;
   roles: { id: string; name: string; description?: string | null }[];
 }
 
@@ -99,6 +97,7 @@ export function PublicRequestForm({
   companies,
   allowsThirdParty = false,
   formCompanyId,
+  servedCompanyIds,
   requestFieldsByTarget,
   allowsMixedItems,
   fixedApplicationId,
@@ -116,6 +115,8 @@ export function PublicRequestForm({
   /** Form accepts contractors/tenants who are not employees. */
   allowsThirdParty?: boolean;
   formCompanyId: string | null;
+  /** The companies a shared form serves; null when that is every company. */
+  servedCompanyIds: string[] | null;
   /** Extra questions keyed by application id or asset category id (Doc 08/11). */
   requestFieldsByTarget: Record<string, PublicField[]>;
   /** All-in-one form: each row chooses its own kind. */
@@ -145,16 +146,17 @@ export function PublicRequestForm({
   const [requesterCompanyId, setRequesterCompanyId] = useState(
     formCompanyId ?? (signedIn ? signedIn.companyId : ""),
   );
-  const [requestedForCompanyId, setRequestedForCompanyId] = useState(formCompanyId ?? "");
+  const [requestedForCompanyId, setRequestedForCompanyId] = useState(
+    formCompanyId ?? (servedCompanyIds?.length === 1 ? servedCompanyIds[0]! : ""),
+  );
+  // A form shared with chosen companies is only for their people.
+  const servedCompanies = servedCompanyIds ? companies.filter((company) => servedCompanyIds.includes(company.id)) : companies;
 
-  // An all-company form carries every company's applications; which of them may
-  // be requested depends on who the request is for, so the list narrows as soon
-  // as their company is chosen. Shared applications belong to everyone.
-  const availableApplications = applications.filter(
-    (application) =>
-      application.isShared ||
-      !application.companyId ||
-      application.companyId === requestedForCompanyId,
+  // A shared form carries the applications of every company it serves; which of
+  // them may be requested depends on who the request is for, so the list narrows
+  // as soon as their company is chosen. Until then only those used everywhere show.
+  const availableApplications = applications.filter((application) =>
+    isUsableAt(application, formCompanyId ?? requestedForCompanyId),
   );
 
   // Each participant names their own company, since a form may be shared across
@@ -517,7 +519,7 @@ export function PublicRequestForm({
             <Combobox
               id="requester-company"
               value={requesterCompanyId}
-              options={companies.map((company) => ({ value: company.id, label: company.name }))}
+              options={(isSelfService ? servedCompanies : companies).map((company) => ({ value: company.id, label: company.name }))}
               onChange={(value) => {
                 setRequesterCompanyId(value);
                 // Department and position belong to the company; reset them.
@@ -546,7 +548,7 @@ export function PublicRequestForm({
               <Combobox
               id="requestedFor-company"
               value={requestedForCompanyId}
-              options={companies.map((company) => ({ value: company.id, label: company.name }))}
+              options={servedCompanies.map((company) => ({ value: company.id, label: company.name }))}
               onChange={(value) => {
                 setRequestedForCompanyId(value);
                 // Department and position belong to the company; reset them.

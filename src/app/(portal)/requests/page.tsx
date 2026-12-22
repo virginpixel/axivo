@@ -1,4 +1,5 @@
 import { chosenCompany, isGlobal } from "@/shared/auth/scope";
+import { servesAny } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -82,12 +83,11 @@ export default async function RequestsPage({
     }),
     db.request.count({ where }),
     db.company.findMany({ where: { deletedAt: null, ...(isGlobalAdmin ? {} : { id: { in: user.companyIds } }) }, orderBy: { name: "asc" } }),
-    // Forms to filter by: an all-company form (companyId null) is offered to
-    // everyone; otherwise a non-admin sees only their own company's forms.
+    // Forms to filter by: those that serve a company the user covers.
     db.form.findMany({
       where: {
         deletedAt: null,
-        ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] }),
+        ...(isGlobalAdmin ? {} : servesAny(user.companyIds)),
       },
       orderBy: { name: "asc" },
       select: { id: true, name: true },

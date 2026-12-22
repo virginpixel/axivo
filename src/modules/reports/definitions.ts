@@ -1,4 +1,5 @@
 import { coversCompany, isGlobal } from "@/shared/auth/scope";
+import { isUsableAt, servesAny, usableAt } from "@/shared/auth/sharing";
 import { db } from "@/shared/db";
 import { fullName, formatDate, formatDateTime } from "@/shared/utils";
 import type { AuthenticatedUser } from "@/shared/auth/session";
@@ -826,8 +827,8 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
           where: {
             deletedAt: null,
             isActive: true,
-            // A property sees its own applications and the shared ones.
-            ...(isGlobalAdmin ? {} : { OR: [{ companyId: { in: user.companyIds } }, { isShared: true }] }),
+            // A property sees its own applications, and the shared ones used there.
+            ...(isGlobalAdmin ? {} : usableAt(user.companyIds)),
           },
           orderBy: { name: "asc" },
           include: {
@@ -848,12 +849,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
       const rows: string[][] = [];
       for (const company of companies) {
         for (const app of applications) {
-          // Used at (Doc 08): its own company; a shared one at the properties
-          // listed, or at every property when none are listed.
-          const usedHere =
-            app.companyId === company.id ||
-            (app.isShared && (app.usedAt.length === 0 || app.usedAt.some((use) => use.companyId === company.id)));
-          if (!usedHere) continue;
+          if (!isUsableAt(app, company.id)) continue;
 
           const hosting = app.hostingType ? HOSTING_LABELS[app.hostingType] : "Not set";
           const servers = app.hostingType && ON_OUR_SERVERS.includes(app.hostingType)
@@ -932,7 +928,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
       const [companies, forms] = await Promise.all([
         companyFilterOptions(user),
         db.form.findMany({
-          where: { deletedAt: null, ...companyScope(user) },
+          where: { deletedAt: null, ...(isGlobal(user) ? {} : servesAny(user.companyIds)) },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
         }),

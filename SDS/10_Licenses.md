@@ -128,6 +128,18 @@ End of Chapter 2.
 
 ---
 
+### Availability
+
+A license belongs to one company and is available to:
+
+- That company only
+- That company and other companies picked by name
+- All companies
+
+Seats go only to people of the companies it is available to, whether assigned by hand or by a request. The owning company manages the license and sees every seat; a company it is shared with sees and assigns its own people's. A company cannot be taken off while its people still hold seats.
+
+---
+
 ## Chapter 3 - License Purchases
 
 ### Purpose

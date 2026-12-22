@@ -32,6 +32,7 @@ import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
 import { PropertyAccessDialog, TicketAccessSwitch } from "./ticket-access";
 import { coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
 import { accessFor } from "@/shared/auth/access";
+import { usableAt } from "@/shared/auth/sharing";
 
 export const dynamic = "force-dynamic";
 
@@ -277,7 +278,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
   }
 
   // Catalogues for the quick-add dialogs on this page. Scoped to the person's
-  // own company (plus shared applications), so nothing from another company can
+  // own company (plus what is shared with it), so nothing from another company can
   // be granted by accident.
   const [assignableApplications, availableAssets, companyLicenses] = await Promise.all([
     canManageAppAssignments
@@ -286,7 +287,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             deletedAt: null,
             isActive: true,
             requestable: true,
-            OR: [{ companyId: person.companyId }, { isShared: true }],
+            ...usableAt([person.companyId]),
           },
           orderBy: { name: "asc" },
           select: {
@@ -311,8 +312,8 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       : Promise.resolve([]),
     canManageLicenseAssignments
       ? db.license.findMany({
-          // Include shared licenses (available to all companies), not just this company's.
-          where: { deletedAt: null, status: "ACTIVE", OR: [{ companyId: person.companyId }, { isShared: true }] },
+          // This company's own licenses, and those shared with it.
+          where: { deletedAt: null, status: "ACTIVE", ...usableAt([person.companyId]) },
           orderBy: { name: "asc" },
           select: { id: true, name: true },
         })

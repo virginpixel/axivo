@@ -105,8 +105,10 @@ export const deviceTypeSchema = z
 
 export const credentialSetSchema = z
   .object({
-    /** Null shares the set with every company. */
+    /** Null shares the set with the companies in companyIds. */
     companyId: nullableUuid(),
+    /** The companies a shared set serves; null means every company. */
+    companyIds: z.array(uuidSchema).max(200).nullish(),
     name: requiredText("Name"),
     username: optionalText(255),
     /**
@@ -116,7 +118,13 @@ export const credentialSetSchema = z
     password: z.string().max(1000, "Password is too long.").optional(),
     notes: optionalText(),
   })
-  .strict();
+  .strict()
+  .superRefine((set, ctx) => {
+    // An empty list must never be read as "every company".
+    if (!set.companyId && set.companyIds && set.companyIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["companyIds"], message: "Pick at least one company." });
+    }
+  });
 
 export const credentialLinkSchema = z
   .object({

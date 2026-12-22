@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { servesAny } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -77,7 +78,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
       : [],
     canManageLogins
       ? db.credentialSet.findMany({
-          where: { deletedAt: null, OR: [{ companyId: device.companyId }, { companyId: null }] },
+          where: { deletedAt: null, ...servesAny([device.companyId]) },
           orderBy: { name: "asc" },
           select: { id: true, name: true, username: true, companyId: true },
         })

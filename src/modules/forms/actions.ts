@@ -1,15 +1,16 @@
 "use server";
 
-import { assertInCompany, requireInScope } from "@/shared/auth/scope";
+import { assertInCompany, coversCompany, isGlobal, requireInScope } from "@/shared/auth/scope";
+import { mayManageShared, servesCompany } from "@/shared/auth/sharing";
 import type { AuthenticatedUser } from "@/shared/auth/session";
 import { db } from "@/shared/db";
-import { NotFoundError } from "@/shared/errors";
+import { BusinessRuleError, NotFoundError } from "@/shared/errors";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
 import * as service from "./service";
-import { formSchema, requestTypeSchema } from "./validators";
+import { formSchema, requestTypeSchema, type FormInput } from "./validators";
 
 /** Forms server actions (SDS Doc 22). */
 
@@ -42,7 +43,7 @@ export async function createFormAction(raw: unknown): Promise<ActionResult<{ id:
   try {
     const { audit, user } = await requirePermission("forms.manage");
     const input = parse(formSchema, raw);
-    if (input.companyId) assertInCompany(user, input.companyId, "Company");
+    assertMayServe(user, input);
     const form = await service.createForm(audit, input);
     revalidatePath("/forms");
     return ok({ id: form.id });
@@ -56,7 +57,7 @@ export async function updateFormAction(id: string, raw: unknown): Promise<Action
     const { audit, user } = await requirePermission("forms.manage");
     await requireForm(user, id);
     const input = parse(formSchema, raw);
-    if (input.companyId) assertInCompany(user, input.companyId, "Company");
+    assertMayServe(user, input);
     const result = await service.updateForm(audit, id, input);
     revalidatePath("/forms");
     return ok({ id: result.formId });
@@ -113,9 +114,23 @@ export async function duplicateFormAction(id: string): Promise<ActionResult<{ id
   }
 }
 
-/** A form with no company is used by every property; one with a company must be yours. */
+/** Only somebody who covers every company a form serves may change it (Doc 00 §7). */
 async function requireForm(user: AuthenticatedUser, id: string) {
-  const form = await db.form.findUnique({ where: { id }, select: { companyId: true } });
+  const form = await db.form.findUnique({ where: { id }, select: { companyId: true, companies: { select: { companyId: true } } } });
   if (!form) throw new NotFoundError("Form not found.");
-  if (form.companyId) assertInCompany(user, form.companyId, "Form");
+  if (mayManageShared({ all: isGlobal(user), companyIds: user.companyIds }, form)) return;
+  if (!user.companyIds.some((companyId) => servesCompany(form, companyId))) throw new NotFoundError("Form not found.");
+  throw new BusinessRuleError("This form also serves companies you do not cover, so only someone who covers them can change it.");
+}
+
+/** The companies picked for a form must all be ones the user covers. */
+function assertMayServe(user: AuthenticatedUser, input: FormInput) {
+  if (input.companyId) return assertInCompany(user, input.companyId, "Company");
+  if (!input.companyIds) {
+    if (!isGlobal(user)) throw new BusinessRuleError("Only someone who covers every company can offer a form to all of them.");
+    return;
+  }
+  for (const companyId of input.companyIds) {
+    if (!coversCompany(user, companyId)) throw new BusinessRuleError("You can only offer a form to companies you cover.");
+  }
 }

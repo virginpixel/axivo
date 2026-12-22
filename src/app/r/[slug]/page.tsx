@@ -7,6 +7,7 @@ import { PublicRequestForm, type PublicField as PublicRequestField } from "./req
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { ToastProvider } from "@/shared/ui/toast";
 import { staffPageUser } from "@/app/me/staff-page";
+import { sharedWithLabel, usableAt } from "@/shared/auth/sharing";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,12 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
   if (!form || !form.currentVersion) notFound();
 
   const kind = form.requestType.kind;
+  // The companies the form serves; null when that is every company.
+  const servedIds = form.companyId
+    ? [form.companyId]
+    : form.companies.length > 0
+      ? form.companies.map((row) => row.companyId)
+      : null;
   const allowedCategoryIds = (form.allowedAssetCategoryIds as string[] | null) ?? null;
   const [applications, assetCategories, departments, positions] = await Promise.all([
     kind === "APPLICATION_ACCESS" || kind === "ROLE_CHANGE" || form.allowsMixedItems
@@ -33,15 +40,14 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
             requestable: true,
             deletedAt: null,
             ...(form.applicationId ? { id: form.applicationId } : {}),
-            // A company-bound form filters here. An all-company form carries
-            // every company's applications and the browser narrows them once
-            // the requested-for employee's company is chosen.
-            ...(form.companyId
-              ? { OR: [{ companyId: form.companyId }, { isShared: true }] }
-              : {}),
+            // What the form's companies use. A shared form carries all of
+            // theirs, and the browser narrows them once the requested-for
+            // employee's company is chosen.
+            ...(servedIds ? usableAt(servedIds) : {}),
           },
           orderBy: { name: "asc" },
           include: {
+            usedAt: { select: { companyId: true } },
             roles: { where: { isActive: true, deletedAt: null }, orderBy: { name: "asc" } },
           },
         })
@@ -160,7 +166,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
               </div>
             ) : null}
             <p className="label-caps text-accent-foreground">
-              {form.company?.name ?? "All companies"}
+              {form.company?.name ?? sharedWithLabel(form.companies.map((row) => row.company.name))}
             </p>
             <h1 className="mt-1.5 text-3xl font-semibold">{form.name}</h1>
             {form.description ? (
@@ -186,6 +192,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
               name: application.name,
               companyId: application.companyId,
               isShared: application.isShared,
+              usedAt: application.usedAt,
               roles: application.roles.map((role) => ({ id: role.id, name: role.name, description: role.description })),
             }))}
             assetCategories={assetCategories.map((category) => ({
@@ -196,6 +203,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ slu
             positions={positions}
             companies={companies}
             formCompanyId={form.companyId}
+            servedCompanyIds={form.companyId ? null : servedIds}
             requestFieldsByTarget={requestFieldsByTarget}
             allowsMixedItems={form.allowsMixedItems}
             allowsThirdParty={form.allowsThirdParty}

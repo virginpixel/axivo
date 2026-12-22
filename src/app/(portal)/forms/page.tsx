@@ -1,4 +1,5 @@
 import { chosenCompany, isGlobal } from "@/shared/auth/scope";
+import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -34,15 +35,15 @@ export default async function FormsPage({
   const { user } = await requirePermission("forms.view");
   const isGlobalAdmin = isGlobal(user);
   const canManage = user.permissions.has("forms.manage");
-  const companyScope = isGlobalAdmin ? {} : { companyId: { in: user.companyIds } };
-  // A specific company also surfaces all-company forms (companyId null), which serve everyone.
-  const companyFilter =
-    chosenCompany(user, params.company) ? { OR: [{ companyId: params.company }, { companyId: null }] } : {};
+  // The forms that serve a company the user covers: its own, and shared ones.
+  const companyScope = isGlobalAdmin ? {} : servesAny(user.companyIds);
+  const picked = chosenCompany(user, params.company);
+  const companyFilter = picked ? servesAny([picked]) : {};
   const kindFilter =
     params.kind && FORM_REQUEST_KINDS.some((entry) => entry.value === params.kind)
       ? { requestType: { kind: params.kind as never } }
       : {};
-  const formWhere = { deletedAt: null, ...companyScope, ...companyFilter, ...kindFilter };
+  const formWhere = { deletedAt: null, AND: [companyScope, companyFilter], ...kindFilter };
 
   const [forms, formTotal, companies] = await Promise.all([
     db.form.findMany({
@@ -52,6 +53,7 @@ export default async function FormsPage({
       orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
       include: {
         company: { select: { name: true } },
+        companies: { select: { companyId: true, company: { select: { name: true } } } },
         requestType: { select: { name: true, kind: true } },
         workflow: { select: { name: true } },
         currentVersion: { select: { versionNumber: true, publishedAt: true } },
@@ -133,7 +135,9 @@ export default async function FormsPage({
                   {form.company ? (
                     form.company.name
                   ) : (
-                    <Badge variant="info">All companies</Badge>
+                    form.companies.length === 0
+                      ? <Badge variant="info">All companies</Badge>
+                      : sharedWithLabel(form.companies.map((row) => row.company.name))
                   )}
                 </TD>
                 <TD>{form.requestType.name}</TD>
@@ -142,7 +146,7 @@ export default async function FormsPage({
                 <TD>{form._count.requests}</TD>
                 <TD><StatusBadge status={form.status} /></TD>
                 <TD className="text-right">
-                  {canManage ? (
+                  {canManage && mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, form) ? (
                     <FormRowActions
                       formId={form.id}
                       status={form.status}

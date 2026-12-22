@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -29,11 +30,13 @@ export default async function CredentialVaultPage({
   const canManage = user.permissions.has("infrastructure.credentials.manage");
   const canReveal = user.permissions.has("infrastructure.credentials.reveal");
 
-  const visible: Prisma.CredentialSetWhereInput = isGlobalAdmin
-    ? {}
-    : { OR: [{ companyId: { in: user.companyIds } }, { companyId: null }] };
+  const visible: Prisma.CredentialSetWhereInput = isGlobalAdmin ? {} : servesAny(user.companyIds);
   const companyFilter: Prisma.CredentialSetWhereInput =
-    params.company === "shared" ? { companyId: null } : params.company ? { companyId: params.company } : {};
+    params.company === "shared"
+      ? { companyId: null }
+      : params.company
+        ? { OR: [{ companyId: params.company }, { companies: { some: { companyId: params.company } } }] }
+        : {};
   const where: Prisma.CredentialSetWhereInput = {
     deletedAt: null,
     AND: [
@@ -59,6 +62,7 @@ export default async function CredentialVaultPage({
       select: {
         id: true, name: true, username: true, notes: true, companyId: true, passwordChangedAt: true,
         company: { select: { name: true } },
+        companies: { select: { companyId: true, company: { select: { name: true } } } },
         _count: { select: { devices: { where: { device: { deletedAt: null } } } } },
       },
     }),
@@ -125,7 +129,10 @@ export default async function CredentialVaultPage({
                 node: <Link href={`/infrastructure/credentials/${set.id}`} className="font-medium text-foreground hover:underline">{set.name}</Link>,
               },
               username: { sortValue: set.username, node: set.username ?? "None", className: "font-mono text-xs" },
-              company: { sortValue: set.company?.name ?? "Shared", node: set.company?.name ?? "Shared" },
+              company: {
+                sortValue: set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name)),
+                node: set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name)),
+              },
               devices: { sortValue: set._count.devices, node: set._count.devices, className: "tabular-nums" },
               passwordSet: {
                 sortValue: set.passwordChangedAt?.getTime() ?? null,
@@ -135,11 +142,11 @@ export default async function CredentialVaultPage({
               password: { node: canReveal && set.passwordChangedAt ? <RevealPassword id={set.id} compact /> : null },
               edit: {
                 node:
-                  canManage && !(set.companyId === null && !isGlobalAdmin) ? (
+                  canManage && mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, set) ? (
                     <CredentialSetDialog
                       companies={companies}
                       canShare={isGlobalAdmin}
-                      set={{ id: set.id, companyId: set.companyId, name: set.name, username: set.username, notes: set.notes, hasPassword: !!set.passwordChangedAt }}
+                      set={{ id: set.id, companyId: set.companyId, companyIds: set.companies.map((row) => row.companyId), name: set.name, username: set.username, notes: set.notes, hasPassword: !!set.passwordChangedAt }}
                     />
                   ) : null,
               },

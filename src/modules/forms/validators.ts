@@ -84,8 +84,10 @@ export const formFieldSchema = z
 
 export const formSchema = z
   .object({
-    /** Omitted for an all-company form: its catalogue follows the requester. */
+    /** Omitted for a shared form: its catalogue follows the requester. */
     companyId: uuidSchema.optional(),
+    /** The companies a shared form serves; null means every company. */
+    companyIds: z.array(uuidSchema).max(200).nullish(),
     requestTypeId: uuidSchema,
     workflowId: uuidSchema,
     name: requiredText("Form name"),
@@ -112,6 +114,10 @@ export const formSchema = z
   })
   .strict()
   .superRefine((form, ctx) => {
+    // An empty list must never be read as "every company".
+    if (!form.companyId && form.companyIds && form.companyIds.length === 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["companyIds"], message: "Pick at least one company." });
+    }
     if (form.applicationId && form.assetCategoryId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

@@ -1,7 +1,9 @@
 import { db } from "@/shared/db";
 import { recordAudit, diffRecords } from "@/shared/audit/audit";
 import { encryptSecret, decryptSecret } from "@/shared/crypto/encryption";
-import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { findCompanies } from "@/shared/auth/scope";
+import { mayManageShared, servesAny, servesCompany, sharedWithLabel, type UnownedRecord } from "@/shared/auth/sharing";
 import { assertCompanyAccess, type Scope } from "./service";
 import type { CredentialLinkInput, CredentialSetInput } from "./validators";
 
@@ -16,13 +18,28 @@ import type { CredentialLinkInput, CredentialSetInput } from "./validators";
 
 const MODULE = "infrastructure";
 
-/** Sets a user may see: their company's plus the shared ones. */
-export function visibleSetsFilter(scope: Scope) {
-  return scope.isGlobalAdmin ? {} : { OR: [{ companyId: { in: scope.companyIds } }, { companyId: null }] };
+/** Sets a user may see: their companies' own, plus those shared with them. */
+export function visibleSetsFilter(scope: Pick<Scope, "isGlobalAdmin" | "companyIds">) {
+  return scope.isGlobalAdmin ? {} : servesAny(scope.companyIds);
+}
+
+/** Changing a shared set takes covering every company it serves. */
+function assertMayManage(scope: Scope, set: UnownedRecord) {
+  if (!mayManageShared({ all: scope.isGlobalAdmin, companyIds: scope.companyIds }, set)) throw new AuthorizationError();
+}
+
+/** The companies a set is saved for: its own one, those picked, or none for every company. */
+async function pickedCompanies(scope: Scope, input: CredentialSetInput) {
+  const companies = await findCompanies(input.companyId ? [] : (input.companyIds ?? []), "companyIds");
+  assertMayManage(scope, { companyId: input.companyId, companies: companies.map((c) => ({ companyId: c.id })) });
+  return companies;
 }
 
 async function loadSet(scope: Scope, id: string) {
-  const set = await db.credentialSet.findFirst({ where: { id, deletedAt: null, ...visibleSetsFilter(scope) } });
+  const set = await db.credentialSet.findFirst({
+    where: { id, deletedAt: null, ...visibleSetsFilter(scope) },
+    include: { company: { select: { name: true } }, companies: { include: { company: { select: { name: true } } } } },
+  });
   if (!set) throw new NotFoundError("Credential set not found.");
   return set;
 }
@@ -45,7 +62,7 @@ function auditContext(scope: Scope, companyId: string | null) {
 }
 
 export async function createCredentialSet(scope: Scope, input: CredentialSetInput) {
-  assertCompanyAccess(scope, input.companyId);
+  const companies = await pickedCompanies(scope, input);
   if (input.companyId) {
     const company = await db.company.findFirst({ where: { id: input.companyId, deletedAt: null } });
     if (!company) throw new BusinessRuleError("Company not found.");
@@ -62,6 +79,7 @@ export async function createCredentialSet(scope: Scope, input: CredentialSetInpu
         secretCiphertext: password ? encryptSecret(password) : null,
         passwordChangedAt: password ? new Date() : null,
         createdById: scope.audit.actorUserId ?? null,
+        companies: { create: companies.map((company) => ({ companyId: company.id })) },
       },
       select: { id: true, name: true },
     });
@@ -83,20 +101,20 @@ export async function createCredentialSet(scope: Scope, input: CredentialSetInpu
 
 export async function updateCredentialSet(scope: Scope, id: string, input: CredentialSetInput) {
   const existing = await loadSet(scope, id);
-  assertCompanyAccess(scope, existing.companyId);
-  assertCompanyAccess(scope, input.companyId);
-  if (input.companyId !== existing.companyId) {
-    // Narrowing a shared set to one company would cut it off from devices of
-    // the others. Allow it only when no such device is linked.
-    if (input.companyId) {
-      const outside = await db.infraDeviceCredential.count({
-        where: { credentialSetId: id, device: { companyId: { not: input.companyId }, deletedAt: null } },
+  assertMayManage(scope, existing);
+  const companies = await pickedCompanies(scope, input);
+  // Narrowing a set would cut it off from devices of the companies it no
+  // longer serves. Allow it only when no such device is linked.
+  const serves = input.companyId ? [input.companyId] : companies.map((company) => company.id);
+  if (serves.length > 0) {
+    const outside = await db.infraDeviceCredential.count({
+      where: { credentialSetId: id, device: { companyId: { notIn: serves }, deletedAt: null } },
+    });
+    if (outside > 0) {
+      throw new ValidationError(undefined, {
+        [input.companyId ? "companyId" : "companyIds"]:
+          `${outside} device${outside === 1 ? "" : "s"} of another company use this set. Unlink ${outside === 1 ? "it" : "them"} first.`,
       });
-      if (outside > 0) {
-        throw new ValidationError(undefined, {
-          companyId: `${outside} device${outside === 1 ? "" : "s"} of another company use this set. Unlink ${outside === 1 ? "it" : "them"} first.`,
-        });
-      }
     }
   }
   await assertNameFree(input.companyId, input.name, id);
@@ -110,11 +128,17 @@ export async function updateCredentialSet(scope: Scope, id: string, input: Crede
         username: input.username,
         notes: input.notes,
         updatedById: scope.audit.actorUserId ?? null,
+        companies: { deleteMany: {}, create: companies.map((company) => ({ companyId: company.id })) },
         ...(newPassword ? { secretCiphertext: encryptSecret(newPassword), passwordChangedAt: new Date() } : {}),
       },
       select: { id: true, name: true, username: true, notes: true, companyId: true },
     });
     const fieldChanges = diffRecords(existing, set, ["name", "username", "notes", "companyId"]);
+    const servedBefore = sharedWithLabel(existing.companies.map((row) => row.company.name));
+    const servedNow = sharedWithLabel(companies.map((company) => company.name));
+    if (!existing.companyId && !set.companyId && servedBefore !== servedNow) {
+      fieldChanges.push({ field: "companies", previousValue: servedBefore, newValue: servedNow });
+    }
     // The value never enters the log - only the fact that it changed.
     if (newPassword) fieldChanges.push({ field: "password", previousValue: "[redacted]", newValue: "[redacted]" });
     if (fieldChanges.length > 0) {
@@ -138,7 +162,7 @@ export async function updateCredentialSet(scope: Scope, id: string, input: Crede
 
 export async function deleteCredentialSet(scope: Scope, id: string) {
   const existing = await loadSet(scope, id);
-  assertCompanyAccess(scope, existing.companyId);
+  assertMayManage(scope, existing);
   await db.$transaction(async (tx) => {
     const unlinked = await tx.infraDeviceCredential.deleteMany({ where: { credentialSetId: id } });
     // The ciphertext goes with the record: a deleted login should not stay
@@ -193,8 +217,8 @@ export async function linkCredential(scope: Scope, input: CredentialLinkInput) {
   if (!device) throw new NotFoundError("Device not found.");
   assertCompanyAccess(scope, device.companyId);
   const set = await loadSet(scope, input.credentialSetId);
-  if (set.companyId && set.companyId !== device.companyId) {
-    throw new ValidationError(undefined, { credentialSetId: "That credential set belongs to another company." });
+  if (!servesCompany(set, device.companyId)) {
+    throw new ValidationError(undefined, { credentialSetId: "That credential set is not for this device's company." });
   }
   const existing = await db.infraDeviceCredential.findUnique({
     where: { deviceId_credentialSetId: { deviceId: device.id, credentialSetId: set.id } },
@@ -262,10 +286,10 @@ export async function linkCredentialToDevices(scope: Scope, credentialSetId: str
     select: { id: true, name: true, companyId: true },
   });
   if (devices.length !== new Set(deviceIds).size) throw new NotFoundError("One of the devices was not found.");
-  const foreign = devices.filter((device) => set.companyId && device.companyId !== set.companyId);
+  const foreign = devices.filter((device) => !servesCompany(set, device.companyId));
   if (foreign.length > 0) {
     throw new ValidationError(undefined, {
-      deviceIds: `"${set.name}" belongs to one company, so it cannot be linked to ${foreign.map((d) => d.name).join(", ")}.`,
+      deviceIds: `"${set.name}" is for ${set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name))}, so it cannot be linked to ${foreign.map((d) => d.name).join(", ")}.`,
     });
   }
   const already = await db.infraDeviceCredential.findMany({

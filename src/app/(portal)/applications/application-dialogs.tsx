@@ -23,6 +23,7 @@ import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
 import { MultiSelect } from "@/shared/ui/multi-select";
+import { isUsableAt, type OwnedRecord } from "@/shared/auth/sharing";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
 export function ApplicationDialog({
@@ -511,12 +512,10 @@ export function CredentialFieldToggle({ id, isActive }: { id: string; isActive: 
 
 export function AssignmentDialog({
   applications,
-  peopleByCompany,
-  allPeople,
+  people: allPeople,
 }: {
-  applications: { id: string; name: string; companyId: string; isShared: boolean; roles: { id: string; name: string }[] }[];
-  peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]>;
-  allPeople: { id: string; name: string; hint?: string }[];
+  applications: (OwnedRecord & { id: string; name: string; roles: { id: string; name: string }[] })[];
+  people: { id: string; name: string; companyId: string }[];
 }) {
   const { run, loading, fieldErrors } = useAction();
   const [open, setOpen] = useState(false);
@@ -526,12 +525,8 @@ export function AssignmentDialog({
   const [username, setUsername] = useState("");
 
   const selectedApplication = applications.find((application) => application.id === applicationId);
-  // Shared applications can be assigned to anyone; company apps to their company.
-  const people = selectedApplication
-    ? selectedApplication.isShared
-      ? allPeople
-      : (peopleByCompany[selectedApplication.companyId] ?? [])
-    : [];
+  // Only people of the properties the application is used at.
+  const people = selectedApplication ? allPeople.filter((person) => isUsableAt(selectedApplication, person.companyId)) : [];
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

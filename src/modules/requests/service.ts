@@ -1,4 +1,5 @@
 import { isGlobal } from "@/shared/auth/scope";
+import { servesCompany, sharedWithLabel, usableAt } from "@/shared/auth/sharing";
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
@@ -150,7 +151,15 @@ export async function submitPublicRequest(
     );
   }
 
-  // An all-company form has no catalogue of its own: what may be requested is
+  // A form shared with chosen companies takes requests for their people only.
+  if (!servesCompany(form, requestedForCompany.id) && !form.companyId) {
+    throw new ValidationError(undefined, {
+      [form.requestType.kind === "ASSET_CHECKOUT" ? "requesterCompanyId" : "requestedForCompanyId"]:
+        `This form is for ${sharedWithLabel(form.companies.map((row) => row.company.name))} only.`,
+    });
+  }
+
+  // A shared form has no catalogue of its own: what may be requested is
   // decided by the company of the person it is for, so one form serves every
   // company without listing another company's applications.
   const catalogueCompanyId = form.companyId ?? requestedForCompany.id;
@@ -183,7 +192,7 @@ export async function submitPublicRequest(
           isActive: true,
           requestable: true,
           deletedAt: null,
-          OR: [{ companyId: catalogueCompanyId }, { isShared: true }],
+          ...usableAt([catalogueCompanyId]),
         },
       });
       if (!application) throw new BusinessRuleError("A selected application is not available.");
@@ -659,7 +668,7 @@ async function assertUserMayImplement(user: AuthenticatedUser, requestItemId: st
  * Pick the license a seat is taken from when implementing an application item
  * (Doc 10 Ch7). The application's own linked licenses are the only candidates,
  * so unrelated licenses can never be consumed by mistake. Only an application
- * with several linked licenses in the employee's company needs a choice.
+ * with several linked licenses the employee's company can use needs a choice.
  */
 async function resolveLicenseForApplication(
   tx: DbClient,
@@ -672,7 +681,7 @@ async function resolveLicenseForApplication(
   const candidates = await tx.license.findMany({
     where: {
       applicationId,
-      companyId: person.companyId,
+      ...usableAt([person.companyId]),
       status: "ACTIVE",
       isActive: true,
       deletedAt: null,
@@ -683,7 +692,7 @@ async function resolveLicenseForApplication(
 
   if (candidates.length === 0) {
     throw new BusinessRuleError(
-      "This application requires a license but has none linked in the employee's company. Link a license to the application first.",
+      "This application requires a license but has none linked that the employee's company can use. Link a license to the application first.",
     );
   }
   if (chosenLicenseId) {

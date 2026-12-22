@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { createFormAction, updateFormAction } from "@/modules/forms/actions";
@@ -10,6 +10,10 @@ import { Button } from "@/shared/ui/button";
 import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Combobox } from "@/shared/ui/combobox";
+import {
+  audienceCompany, audienceCompanyIds, CompanyAudienceField, ownAudience, savedAudience, type Audience,
+} from "@/shared/ui/company-audience";
+import { isUsableAt, type OwnedRecord } from "@/shared/auth/sharing";
 
 /** Client-side form builder (SDS Doc 22): fields, properties, conditional visibility. */
 
@@ -47,6 +51,8 @@ interface FieldDraft {
 export interface ExistingForm {
   id: string;
   companyId: string | null;
+  /** The companies a shared form serves; none means every company. */
+  companyIds: string[];
   requestTypeId: string;
   workflowId: string;
   name: string;
@@ -64,6 +70,7 @@ export interface ExistingForm {
 
 export function FormBuilder({
   companies,
+  canShareWithAll,
   requestTypes,
   workflows,
   assetCategories,
@@ -71,20 +78,25 @@ export function FormBuilder({
   existing,
 }: {
   companies: { id: string; name: string }[];
+  /** Offering a form to every company takes covering every company. */
+  canShareWithAll: boolean;
   requestTypes: { id: string; name: string; kind: string; companyId: string }[];
   workflows: { id: string; name: string; companyId: string }[];
   assetCategories: { id: string; name: string }[];
-  applications: { id: string; name: string; companyId: string; isShared: boolean }[];
+  applications: (OwnedRecord & { id: string; name: string })[];
   existing: ExistingForm | null;
 }) {
   const router = useRouter();
   const { run, loading, fieldErrors } = useAction();
-  // "" means the form serves every company: what it offers is resolved from the
-  // requested-for employee rather than fixed here.
-  const [companyId, setCompanyId] = useState(
-    existing ? existing.companyId ?? "" : companies[0]?.id ?? "",
+  // A shared form resolves what it offers from the requested-for employee
+  // rather than fixing it here.
+  const [audience, setAudience] = useState<Audience>(
+    existing ? savedAudience(existing.companyId, existing.companyIds) : ownAudience(companies[0]?.id ?? ""),
   );
-  const allCompanies = companyId === "";
+  const companyId = audienceCompany(audience);
+  // The companies the form serves; null when that is every company.
+  const servedIds = companyId ? [companyId] : audienceCompanyIds(audience);
+  const serves = (id: string) => !servedIds || servedIds.includes(id);
   const [requestTypeId, setRequestTypeId] = useState(existing?.requestTypeId ?? "");
   const [workflowId, setWorkflowId] = useState(existing?.workflowId ?? "");
   const [name, setName] = useState(existing?.name ?? "");
@@ -100,18 +112,43 @@ export function FormBuilder({
   );
   const [fields, setFields] = useState<FieldDraft[]>(existing?.fields ?? []);
 
-  const companyRequestTypes = useMemo(() => {
-    if (!allCompanies) return requestTypes.filter((entry) => entry.companyId === companyId);
-    // Request types are provisioned per company, so an all-company form would
-    // otherwise list one duplicate per company. Only the kind matters here, so
-    // collapse to one option per kind.
-    const seen = new Set<string>();
-    return requestTypes.filter((entry) => (seen.has(entry.kind) ? false : (seen.add(entry.kind), true)));
-  }, [requestTypes, companyId, allCompanies]);
-  const companyWorkflows = useMemo(
-    () => (allCompanies ? workflows : workflows.filter((entry) => entry.companyId === companyId)),
-    [workflows, companyId, allCompanies],
-  );
+  const servedRequestTypes = requestTypes.filter((entry) => serves(entry.companyId));
+  // Request types are provisioned per company, so a shared form would otherwise
+  // list one duplicate per company. Only the kind matters there, so collapse to
+  // one option per kind, keeping the one already chosen.
+  const companyRequestTypes = companyId
+    ? servedRequestTypes
+    : servedRequestTypes.filter(
+        (entry, index) =>
+          entry.id === requestTypeId ||
+          (!servedRequestTypes.some((other) => other.id === requestTypeId && other.kind === entry.kind) &&
+            servedRequestTypes.findIndex((other) => other.kind === entry.kind) === index),
+      );
+  const companyWorkflows = workflows.filter((entry) => serves(entry.companyId));
+
+  /** Keep what still fits the companies chosen, and clear what does not. */
+  function changeAudience(next: Audience) {
+    const nextCompany = audienceCompany(next);
+    const nextIds = nextCompany ? [nextCompany] : audienceCompanyIds(next);
+    // Nothing picked yet: wait for a company before clearing anything.
+    if (nextIds?.length === 0) return setAudience(next);
+    const fits = (id: string) => !nextIds || nextIds.includes(id);
+    const current = requestTypes.find((entry) => entry.id === requestTypeId);
+    if (current && !fits(current.companyId)) {
+      setRequestTypeId(requestTypes.find((entry) => entry.kind === current.kind && fits(entry.companyId))?.id ?? "");
+    }
+    const keepWorkflow = (id: string) => {
+      const workflow = workflows.find((entry) => entry.id === id);
+      return workflow && fits(workflow.companyId) ? id : "";
+    };
+    setWorkflowId(keepWorkflow);
+    setThirdPartyWorkflowId(keepWorkflow);
+    setApplicationId((id) => {
+      const application = applications.find((entry) => entry.id === id);
+      return application && (!nextIds || nextIds.some((companyId) => isUsableAt(application, companyId))) ? id : "";
+    });
+    setAudience(next);
+  }
   const selectedKind = companyRequestTypes.find((requestType) => requestType.id === requestTypeId)?.kind;
 
   function updateField(index: number, patch: Partial<FieldDraft>) {
@@ -156,7 +193,8 @@ export function FormBuilder({
 
   async function save() {
     const payload = {
-      companyId: companyId || undefined,
+      companyId: companyId ?? undefined,
+      companyIds: audienceCompanyIds(audience),
       requestTypeId,
       workflowId,
       name,
@@ -199,23 +237,22 @@ export function FormBuilder({
         <CardHeader><CardTitle>Form settings</CardTitle></CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="fb-company" required>Company</Label>
-            <Select
+            {/* A saved form can be opened to more companies, but it never
+                becomes another company's own form. */}
+            <CompanyAudienceField
               id="fb-company"
-              value={companyId}
-              disabled={!!existing}
-              onChange={(e) => { setCompanyId(e.target.value); setRequestTypeId(""); setWorkflowId(""); }}
-            >
-              <option value="">All companies</option>
-              {companies.map((company) => (
-                <option key={company.id} value={company.id}>{company.name}</option>
-              ))}
-            </Select>
-            <HelperText>
-              {allCompanies
-                ? "One form for every company. The applications and asset categories on offer follow the employee the request is for."
-                : "Only this company's applications and asset categories can be requested."}
-            </HelperText>
+              single={existing ? companies.filter((company) => company.id === existing.companyId) : companies}
+              companies={companies}
+              canShareWithAll={canShareWithAll}
+              value={audience}
+              onChange={changeAudience}
+              errors={{ choice: fieldErrors.companyId, companyIds: fieldErrors.companyIds }}
+              helper={
+                companyId
+                  ? "Only this company's applications and asset categories can be requested."
+                  : "One form for all of them. The applications on offer follow the employee the request is for."
+              }
+            />
           </div>
           <div>
             <Label htmlFor="fb-name" required>Form name</Label>
@@ -324,7 +361,7 @@ export function FormBuilder({
               >
                 <option value="">Any application the requester chooses</option>
                 {applications
-                  .filter((application) => allCompanies || application.companyId === companyId || application.isShared)
+                  .filter((application) => !servedIds || servedIds.some((id) => isUsableAt(application, id)))
                   .map((application) => (
                     <option key={application.id} value={application.id}>{application.name}</option>
                   ))}

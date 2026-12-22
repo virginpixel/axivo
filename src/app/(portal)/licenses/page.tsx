@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
+import { isUsableAt, sharedWithLabel, usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -29,10 +30,11 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
 
   const licenseWhere = {
     deletedAt: null,
-    ...companyScope,
+    // Its own, and those shared with a company the user covers.
+    ...(isGlobalAdmin ? {} : usableAt(user.companyIds)),
     ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
   };
-  const [licenses, licenseTotal, companies, applications, people, contracts, vendorItems] = await Promise.all([
+  const [licenses, licenseTotal, companies, applications, people, contracts, vendorItems, properties] = await Promise.all([
     db.license.findMany({
       where: licenseWhere,
       skip: (page - 1) * pageSize,
@@ -40,6 +42,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
       orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
       include: {
         company: { select: { name: true } },
+        usedAt: { include: { company: { select: { name: true } } } },
         application: { select: { name: true } },
         contract: { select: { contractNumber: true, name: true } },
         purchases: {
@@ -72,6 +75,8 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
       where: { deletedAt: null },
       orderBy: { name: "asc" }, select: { id: true, name: true, isActive: true },
     }),
+    // Every company, so a license can be shared with some of them.
+    db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
   const vendors = vendorItems.filter((item) => item.isActive).map(({ id, name }) => ({ id, name }));
 
@@ -92,16 +97,11 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
     license.purchases.some((purchase) => purchase.expiryDate && purchase.expiryDate <= soon && purchase.expiryDate >= new Date()),
   ).length;
 
-  const peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]> = {};
-  for (const person of people) {
-    (peopleByCompany[person.companyId] ??= []).push({
-      id: person.id,
-      name: fullName(person),
-      hint: person.employeeId,
-    });
-  }
-  // Shared licenses can be assigned to anyone, so they draw from the full list.
-  const allPeople = people.map((person) => ({ id: person.id, name: fullName(person), hint: person.employeeId }));
+  // The people a seat can go to: those of the companies the license is for.
+  const peopleFor = (license: (typeof licenses)[number]) =>
+    people
+      .filter((person) => isUsableAt(license, person.companyId))
+      .map((person) => ({ id: person.id, name: fullName(person), hint: person.employeeId }));
 
   return (
     <div>
@@ -110,7 +110,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
         description="Software licenses, renewals and free seats."
         actions={
           canManage ? (
-            <LicenseDialog companies={companies} applications={applications} contracts={contracts} />
+            <LicenseDialog companies={companies} properties={properties} applications={applications} contracts={contracts} />
           ) : undefined
         }
       />
@@ -154,7 +154,12 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
                     </Link>
                     <p className="text-xs text-muted-foreground">
                       {license.application ? `${license.application.name} · ` : ""}
-                      {license.isShared ? "All companies" : license.company.name} · {enumLabel(license.licenseType)}
+                      {!license.isShared
+                        ? license.company.name
+                        : license.usedAt.length === 0
+                          ? "All companies"
+                          : sharedWithLabel([license.company.name, ...license.usedAt.map((row) => row.company.name)])}{" "}
+                      · {enumLabel(license.licenseType)}
                       {license.contract
                         ? ` · contract ${license.contract.contractNumber ?? license.contract.name}`
                         : ""}
@@ -184,15 +189,16 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
                         {canAssign ? (
                           <LicenseAssignDialog
                             licenseId={license.id}
-                            people={license.isShared ? allPeople : peopleByCompany[license.companyId] ?? []}
+                            people={peopleFor(license)}
                             available={stats.available}
                           />
                         ) : null}
-                        {canManage ? (
+                        {canManage && coversCompany(user, license.companyId) ? (
                           <>
                             <PurchaseDialog licenseId={license.id} licenseType={license.licenseType} vendors={vendors} />
                             <LicenseDialog
                               companies={companies}
+                              properties={properties}
                               applications={applications}
                               contracts={contracts}
                               license={{
@@ -202,6 +208,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
                                 name: license.name,
                                 licenseType: license.licenseType,
                                 isShared: license.isShared,
+                                usedAtCompanyIds: license.usedAt.map((row) => row.companyId),
                                 licenseKey: license.licenseKey,
                                 alertEmails: (license.alertEmails as string[] | null) ?? [],
                                 contractId: license.contractId,

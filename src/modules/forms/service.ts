@@ -2,6 +2,8 @@ import { db } from "@/shared/db";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import { slugify } from "@/shared/utils";
+import { findCompanies } from "@/shared/auth/scope";
+import { sharedWithLabel } from "@/shared/auth/sharing";
 import { randomToken } from "@/shared/crypto/encryption";
 import type { FormInput, RequestTypeInput } from "./validators";
 
@@ -67,9 +69,14 @@ export async function setRequestTypeActive(context: AuditContext, id: string, is
 
 async function validateFormReferences(input: FormInput): Promise<void> {
   // An all-company form has no company to match against, so its request type
-  // and fallback workflow may come from any company. A company-bound form must
-  // still keep everything inside its own company.
-  const companyScope = input.companyId ? { companyId: input.companyId } : {};
+  // and fallback workflow may come from any company. Any other form keeps to
+  // the companies it serves.
+  const companyScope = input.companyId
+    ? { companyId: input.companyId }
+    : input.companyIds
+      ? { companyId: { in: input.companyIds } }
+      : {};
+  const owner = input.companyId ? "belong to the same company" : "belong to one of the form's companies";
   const [requestType, workflow] = await Promise.all([
     db.requestType.findFirst({
       where: { id: input.requestTypeId, ...companyScope, deletedAt: null, isActive: true },
@@ -78,8 +85,13 @@ async function validateFormReferences(input: FormInput): Promise<void> {
       where: { id: input.workflowId, ...companyScope, deletedAt: null, isActive: true },
     }),
   ]);
-  if (!requestType) throw new BusinessRuleError("The request type must be active and belong to the same company.");
-  if (!workflow) throw new BusinessRuleError("The workflow must be active and belong to the same company.");
+  if (!requestType) throw new BusinessRuleError(`The request type must be active and ${owner}.`);
+  if (!workflow) throw new BusinessRuleError(`The workflow must be active and ${owner}.`);
+}
+
+/** The companies picked for a shared form; none for one company's own, or for every company. */
+function pickedCompanies(input: FormInput) {
+  return findCompanies(input.companyId ? [] : (input.companyIds ?? []), "companyIds");
 }
 
 export async function createForm(context: AuditContext, input: FormInput) {
@@ -90,8 +102,9 @@ export async function createForm(context: AuditContext, input: FormInput) {
     if (!company) throw new BusinessRuleError("Company not found or disabled.");
   }
   await validateFormReferences(input);
+  const companies = await pickedCompanies(input);
   // Postgres treats NULLs as distinct, so the database unique index cannot keep
-  // all-company form names unique on its own; that case is checked here.
+  // shared form names unique on its own; that case is checked here.
   const duplicate = await db.form.findFirst({
     where: {
       companyId: input.companyId ?? null,
@@ -103,7 +116,7 @@ export async function createForm(context: AuditContext, input: FormInput) {
     throw new ValidationError(undefined, {
       name: input.companyId
         ? "A form with this name already exists in this company."
-        : "An all-company form with this name already exists.",
+        : "A shared form with this name already exists.",
     });
   }
   // Unguessable public slug: readable prefix + random suffix.
@@ -127,6 +140,7 @@ export async function createForm(context: AuditContext, input: FormInput) {
         slug,
         status: "DRAFT",
         createdById: context.actorUserId ?? null,
+        companies: { create: companies.map((company) => ({ companyId: company.id })) },
       },
     });
     const version = await tx.formVersion.create({
@@ -175,34 +189,47 @@ export async function createForm(context: AuditContext, input: FormInput) {
 export async function updateForm(context: AuditContext, id: string, input: FormInput) {
   const existing = await db.form.findFirst({
     where: { id, deletedAt: null },
-    include: { currentVersion: true },
+    include: {
+      currentVersion: true,
+      company: { select: { name: true } },
+      companies: { include: { company: { select: { name: true } } } },
+    },
   });
   if (!existing) throw new NotFoundError("Form not found.");
-  // Normalise null/undefined so an all-company form (companyId null) is not
-  // mistaken for a company move on an ordinary edit like a rename.
-  if ((existing.companyId ?? null) !== (input.companyId ?? null)) {
+  // One company's form may be opened to more, and a shared one may change who
+  // it serves; it never becomes another company's own form.
+  if (input.companyId && input.companyId !== existing.companyId) {
     throw new BusinessRuleError("Forms cannot be moved between companies.");
   }
   if (existing.status === "ARCHIVED") {
     throw new BusinessRuleError("Archived forms cannot be edited.");
   }
   await validateFormReferences(input);
+  const companies = await pickedCompanies(input);
   const duplicate = await db.form.findFirst({
     where: {
-      companyId: input.companyId,
+      companyId: input.companyId ?? null,
       name: { equals: input.name, mode: "insensitive" },
       deletedAt: null,
       id: { not: id },
     },
   });
   if (duplicate) {
-    throw new ValidationError(undefined, { name: "A form with this name already exists in this company." });
+    throw new ValidationError(undefined, {
+      name: input.companyId
+        ? "A form with this name already exists in this company."
+        : "A shared form with this name already exists.",
+    });
   }
+  const servedBefore = existing.company?.name ?? sharedWithLabel(existing.companies.map((row) => row.company.name));
+  const servedNow = input.companyId ? servedBefore : sharedWithLabel(companies.map((company) => company.name));
 
   return db.$transaction(async (tx) => {
     await tx.form.update({
       where: { id },
       data: {
+        companyId: input.companyId ?? null,
+        companies: { deleteMany: {}, create: companies.map((company) => ({ companyId: company.id })) },
         name: input.name,
         description: input.description,
         requestTypeId: input.requestTypeId,
@@ -283,6 +310,9 @@ export async function updateForm(context: AuditContext, id: string, input: FormI
         targetType: "form",
         targetId: id,
         targetLabel: input.name,
+        ...(servedBefore !== servedNow
+          ? { fieldChanges: [{ field: "companies", previousValue: servedBefore, newValue: servedNow }] }
+          : {}),
       },
       tx,
     );
@@ -385,7 +415,10 @@ export async function deleteForm(context: AuditContext, id: string) {
 export async function duplicateForm(context: AuditContext, id: string) {
   const form = await db.form.findFirst({
     where: { id, deletedAt: null },
-    include: { currentVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } } },
+    include: {
+      currentVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } },
+      companies: { select: { companyId: true } },
+    },
   });
   if (!form || !form.currentVersion) throw new NotFoundError("Form not found.");
   const copyName = `${form.name} (Copy)`;
@@ -402,6 +435,7 @@ export async function duplicateForm(context: AuditContext, id: string) {
         slug,
         status: "DRAFT",
         createdById: context.actorUserId ?? null,
+        companies: { create: form.companies.map(({ companyId }) => ({ companyId })) },
       },
     });
     const version = await tx.formVersion.create({
@@ -445,8 +479,8 @@ export async function duplicateForm(context: AuditContext, id: string) {
 /** Load the live published form for the public request page. */
 export async function getPublicForm(slug: string) {
   const form = await db.form.findFirst({
-    // An all-company form has no company (companyId null); a company-bound one
-    // must belong to an active company.
+    // A shared form has no company (companyId null); a company-bound one must
+    // belong to an active company.
     where: {
       slug,
       status: "PUBLISHED",
@@ -456,6 +490,7 @@ export async function getPublicForm(slug: string) {
     },
     include: {
       company: { select: { id: true, name: true } },
+      companies: { select: { companyId: true, company: { select: { name: true } } } },
       requestType: true,
       currentVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } },
       // Editing a published form makes a new draft the current version. Serving

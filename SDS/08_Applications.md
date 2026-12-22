@@ -827,7 +827,7 @@ Record, for every application the properties use, what it is for, where it is us
 
 ### Register Fields
 
-- Used at: an application of one company is used at that company. A shared application lists the properties that use it, picked under "Shared" in the application's own form; none listed means every property.
+- Used at: an application of one company is used at that company. A shared application lists the properties that use it, picked under "Shared" in the application's own form; none listed means every property. Only people of its own company and of the properties listed can be given it or request it, and only they see it.
 - Hosting: Cloud / SaaS, Hosted by the vendor, On our servers, or Hybrid.
 - Servers it runs on: for On our servers and Hybrid only. These are the same links as a server's "Applications on this server" (Document 24), so each side shows the other. A company application runs on that company's servers; a shared one on any.
 - Link: the address people open (http:// or https://).

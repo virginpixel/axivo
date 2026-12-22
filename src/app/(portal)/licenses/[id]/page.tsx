@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
+import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -40,6 +41,7 @@ export default async function LicenseDetailPage({
     where: { id, deletedAt: null },
     include: {
       company: true,
+      usedAt: { include: { company: { select: { name: true } } } },
       application: true,
       contract: true,
       purchases: {
@@ -55,7 +57,11 @@ export default async function LicenseDetailPage({
     },
   });
   if (!license) notFound();
-  if (!license.isShared && !user.companyIds.includes(license.companyId) && !isGlobal(user)) notFound();
+  if (!isGlobal(user) && !user.companyIds.some((companyId) => isUsableAt(license, companyId))) notFound();
+  // The owning company looks after the license, so it sees every seat. Others
+  // see only their own people's.
+  const ownsIt = coversCompany(user, license.companyId);
+  const seats = ownsIt ? license.assignments : license.assignments.filter((row) => coversCompany(user, row.person.companyId));
 
   const availability = await getLicenseAvailability(license.id);
   const coverage = getLicenseCoverage(license.purchases);
@@ -64,6 +70,7 @@ export default async function LicenseDetailPage({
     licenseId: license.id,
     deletedAt: null,
     status: { notIn: [...ACTIVE_ASSIGNMENT_STATUSES] },
+    ...(ownsIt ? {} : { person: { companyId: { in: user.companyIds } } }),
   };
   const [history, historyTotal] = await Promise.all([
     db.licenseAssignment.findMany({
@@ -75,13 +82,24 @@ export default async function LicenseDetailPage({
     }),
     db.licenseAssignment.count({ where: historyWhere }),
   ]);
-  const canManage = user.permissions.has("licenses.manage");
+  const canManage = ownsIt && user.permissions.has("licenses.manage");
   const canAssign = user.permissions.has("licenses.assignments.manage");
 
   const people = canAssign
     ? await db.person.findMany({
-        // Shared licenses can be assigned to anyone; company-scoped ones stay put.
-        where: { ...(license.isShared ? {} : { companyId: license.companyId }), deletedAt: null, isActive: true },
+        // People the user looks after, at the companies the license is for.
+        where: {
+          deletedAt: null,
+          isActive: true,
+          AND: [
+            isGlobal(user) ? {} : { companyId: { in: user.companyIds } },
+            !license.isShared
+              ? { companyId: license.companyId }
+              : license.usedAt.length > 0
+                ? { companyId: { in: [license.companyId, ...license.usedAt.map((row) => row.companyId)] } }
+                : {},
+          ],
+        },
         orderBy: { lastName: "asc" },
         select: { id: true, firstName: true, lastName: true, employeeId: true },
       })
@@ -104,7 +122,11 @@ export default async function LicenseDetailPage({
         breadcrumbs={[{ label: "Licenses", href: "/licenses" }, { label: license.name }]}
         description={[
           license.application?.name ?? undefined,
-          license.isShared ? "All companies" : license.company.name,
+          !license.isShared
+            ? license.company.name
+            : license.usedAt.length === 0
+              ? "All companies"
+              : sharedWithLabel([license.company.name, ...license.usedAt.map((row) => row.company.name)]),
           enumLabel(license.licenseType),
           license.purchases[0]?.vendor?.name ?? undefined,
         ]
@@ -168,7 +190,7 @@ export default async function LicenseDetailPage({
       <div className="space-y-8">
         <Section title="Current assignments">
           <UtilizationBar used={availability.assigned} total={availability.purchased} className="mb-4 w-full" />
-            <Table empty={license.assignments.length === 0 ? "No one holds a seat on this license." : null}>
+            <Table empty={seats.length === 0 ? "No one holds a seat on this license." : null}>
               <THead>
                 <TR>
                   <TH>Employee</TH><TH>Assigned</TH><TH>Status</TH>
@@ -176,14 +198,16 @@ export default async function LicenseDetailPage({
                 </TR>
               </THead>
               <TBody>
-                {license.assignments.map((assignment) => (
+                {seats.map((assignment) => (
                   <TR key={assignment.id}>
                     <TD className="font-medium">{fullName(assignment.person)}</TD>
                     <TD>{formatDate(assignment.assignedAt)}</TD>
                     <TD><StatusBadge status={assignment.status} /></TD>
                     {canAssign ? (
                       <TD className="text-right">
-                        <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
+                        {coversCompany(user, assignment.person.companyId) ? (
+                          <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
+                        ) : null}
                       </TD>
                     ) : null}
                   </TR>
