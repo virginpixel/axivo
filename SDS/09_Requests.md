@@ -409,6 +409,33 @@ Audit events:
 - Correction requested
 - Correction submitted
 
+### Correction Links
+
+The requester can correct an item from the emailed link without signing in. The
+link is held to the same rules as an approver's:
+
+- Signed, and good for that one item and nothing else.
+- Works once, and expires after the hours set for secure links.
+- Stops working when the item is corrected another way, sent back again or
+  cancelled, when the request is deleted, and when the requester leaves.
+- Attempts with an invalid link are recorded in the audit log.
+
+### Correcting the People on a Request
+
+- A corrected employee ID or email is matched to People again, so approvals,
+  access and handover follow the new person.
+- The department is picked from that company's list. A changed one asks that
+  department's head, and the earlier approver is no longer asked.
+- The rules for a new request apply again: nobody asks for themselves, and
+  nobody on the request approves it.
+- A request cannot move to another person or department while another of its
+  items is going ahead, and an asset checkout stays with whoever holds the asset.
+
+### Who May Not Approve
+
+The requester, the person the request is for, and whoever's account sent it,
+even when the form names someone else as the requester.
+
 End of Chapter 6.
 
 ---
@@ -619,8 +646,8 @@ them by email. They never see addresses, the audit trail, IT's notes or
 credentials.
 
 Whoever raised a request can open the correction page for an item from here. It
-is the page the emailed link opens, with the same rules. Only IT cancels a
-request.
+is the page the emailed link opens, with the same rules. What is waiting for
+them is listed first. Only IT cancels a request.
 
 End of Chapter 9.
 

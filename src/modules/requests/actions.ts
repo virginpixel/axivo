@@ -57,9 +57,13 @@ export async function submitCorrectionAction(
       });
       throw new BusinessRuleError("This correction link is no longer valid. Contact IT for assistance.");
     }
-    const context = await publicAuditContext(validation.record.email);
-    await service.submitCorrection(context, validation.record.targetId, input);
-    await consumeToken(validation.record.id);
+    // As with an approver's link: it stops working when they leave.
+    const { personId, email } = validation.record;
+    if (personId && !(await db.person.findFirst({ where: { id: personId, deletedAt: null, isActive: true } }))) {
+      throw new BusinessRuleError("This correction link is no longer valid. Contact IT for assistance.");
+    }
+    const context = await publicAuditContext(email);
+    await service.submitCorrection(context, validation.record.targetId, input, validation.record.id);
     return ok(undefined);
   } catch (error) {
     return toActionError(error);

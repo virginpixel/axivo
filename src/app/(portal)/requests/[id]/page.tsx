@@ -106,6 +106,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   // Resolve approvers live for every active approval step, so someone added to
   // the role after the step went active is shown and can act. Keyed by step id.
   const liveApprovers = new Map<string, string[]>();
+  const partyIds = await requestPartyIds(db, request);
   // Steps the signed-in user may act on right now, in the portal: they resolve
   // as a current approver and have not already recorded a decision. The engine
   // enforces the same rule; this only governs whether the buttons are shown.
@@ -119,7 +120,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
           approvalRoleId: step.approvalRoleId,
           requestedForDepartmentId: request.requestedForDepartmentId,
           allowDelegation: true,
-          excludePersonIds: requestPartyIds(request),
+          excludePersonIds: partyIds,
         });
         liveApprovers.set(
           step.id,

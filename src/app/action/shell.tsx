@@ -44,6 +44,8 @@ export function InvalidTokenNotice({ reason, flow }: { reason: string; flow: str
         <p className="mt-3 text-sm text-muted-foreground">
           {flow === "credentials"
             ? "Contact your IT department to resend your credentials."
+            : flow === "correction"
+              ? "If it still needs a correction, sign in to Axivo and open it under My requests, or contact your IT department."
             : "If you still need to act on this, contact your IT department and ask them to resend the notification."}
         </p>
       </div>

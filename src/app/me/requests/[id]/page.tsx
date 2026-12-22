@@ -129,6 +129,7 @@ const VERBS: Record<string, string> = {
   APPROVED: "Approved by",
   REJECTED: "Rejected by",
   CORRECTION_REQUESTED: "Sent back by",
+  CORRECTED: "Corrected and sent again",
 };
 
 function StepRow({ step }: { step: Step }) {
@@ -152,9 +153,9 @@ function StepRow({ step }: { step: Step }) {
       </span>
       <div className="min-w-0 flex-1 text-sm">
         <p className="break-words font-medium">{step.name}</p>
-        {step.actions.map((action) => (
-          <p key={action.id} className="mt-0.5 break-words text-muted-foreground">
-            {VERBS[action.action] ?? action.action} {action.name}, {formatDateTime(action.at)}
+        {step.history.map((event) => (
+          <p key={event.id} className="mt-0.5 break-words text-muted-foreground">
+            {[VERBS[event.action] ?? event.action, event.name].filter(Boolean).join(" ")}, {formatDateTime(event.at)}
           </p>
         ))}
         {step.status === "ACTIVE" ? <p className="mt-0.5 break-words text-muted-foreground">{waiting}</p> : null}

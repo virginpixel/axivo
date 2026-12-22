@@ -41,6 +41,8 @@ export function CorrectionForm({
   participant: initialParticipant,
   showRequestedFor,
   followHref,
+  requesterDepartments,
+  requestedForDepartments,
 }: {
   token: string;
   itemDescription: string | null;
@@ -56,6 +58,9 @@ export function CorrectionForm({
   showRequestedFor: boolean;
   /** Their list of requests, when they are signed in. */
   followHref: string | null;
+  requesterDepartments: string[];
+  /** Null for a third party, who has no department here. */
+  requestedForDepartments: string[] | null;
 }) {
   const { toast } = useToast();
   const [values, setValues] = useState<Record<string, string | string[]>>(currentValues);
@@ -149,7 +154,7 @@ export function CorrectionForm({
           <CardDescription>Correct any details that were entered wrong, such as a misspelled name.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <ParticipantInputs prefix="requester" participant={participant} setField={setField} errors={errors} />
+          <ParticipantInputs prefix="requester" departments={requesterDepartments} participant={participant} setField={setField} errors={errors} />
         </CardContent>
       </Card>
 
@@ -159,7 +164,7 @@ export function CorrectionForm({
             <CardTitle>Requested for</CardTitle>
           </CardHeader>
           <CardContent className="grid gap-4 sm:grid-cols-2">
-            <ParticipantInputs prefix="requestedFor" participant={participant} setField={setField} errors={errors} />
+            <ParticipantInputs prefix="requestedFor" departments={requestedForDepartments} participant={participant} setField={setField} errors={errors} />
           </CardContent>
         </Card>
       ) : null}
@@ -231,16 +236,22 @@ export function CorrectionForm({
 /** The five editable text fields for one participant (requester / requested-for). */
 function ParticipantInputs({
   prefix,
+  departments,
   participant,
   setField,
   errors,
 }: {
   prefix: "requester" | "requestedFor";
+  departments: string[] | null;
   participant: CorrectionParticipant;
   setField: (key: keyof CorrectionParticipant) => (value: string) => void;
   errors: Record<string, string>;
 }) {
   const key = (suffix: string) => `${prefix}${suffix}` as keyof CorrectionParticipant;
+  const department = participant[key("Department")];
+  // One that has since been renamed or closed stays until another is picked.
+  const [initial] = useState(department);
+  const options = initial && departments && !departments.includes(initial) ? [initial, ...departments] : departments;
   return (
     <>
       <div>
@@ -269,15 +280,26 @@ function ParticipantInputs({
           value={participant[key("EmployeeId")]}
           onChange={(event) => setField(key("EmployeeId"))(event.target.value)}
         />
+        <FieldError message={errors[`${prefix}EmployeeId`]} />
       </div>
-      <div>
-        <Label htmlFor={`${prefix}-department`}>Department</Label>
-        <Input
-          id={`${prefix}-department`}
-          value={participant[key("Department")]}
-          onChange={(event) => setField(key("Department"))(event.target.value)}
-        />
-      </div>
+      {options ? (
+        <div>
+          <Label htmlFor={`${prefix}-department`}>Department</Label>
+          <Select
+            id={`${prefix}-department`}
+            value={department}
+            onChange={(event) => setField(key("Department"))(event.target.value)}
+          >
+            {department ? null : <option value="">Select…</option>}
+            {options.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </Select>
+          <FieldError message={errors[`${prefix}Department`]} />
+        </div>
+      ) : null}
       <div>
         <Label htmlFor={`${prefix}-position`}>Position</Label>
         <Input

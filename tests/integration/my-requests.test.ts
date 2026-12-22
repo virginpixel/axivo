@@ -95,7 +95,7 @@ beforeAll(async () => {
   const department = await db.department.create({ data: { companyId: company.id, name: "Front Office" } });
   ids.company = company.id;
   ids.department = department.id;
-  for (const name of ["raiser", "employee", "boss", "stranger", "named"]) {
+  for (const name of ["raiser", "employee", "boss", "stranger", "named", "leaver", "spaboss"]) {
     const person = await db.person.create({
       data: { companyId: company.id, departmentId: department.id, firstName: name, lastName: "Person", email: `${name}@test.local`, employeeId: name },
     });
@@ -109,6 +109,9 @@ beforeAll(async () => {
     where: { key: "IT_IMPLEMENTATION" }, update: {}, create: { name: "IT Implementation", key: "IT_IMPLEMENTATION", isSystem: true },
   });
   await org.assignDepartmentHead(actor, { departmentId: department.id, personId: ids.boss! });
+  const spa = await db.department.create({ data: { companyId: company.id, name: "Spa" } });
+  ids.spa = spa.id;
+  await org.assignDepartmentHead(actor, { departmentId: spa.id, personId: ids.spaboss! });
   const workflow = await workflows.createWorkflow(actor, {
     companyId: company.id, name: "Access", description: null, isDefault: true,
     steps: [
@@ -133,7 +136,7 @@ afterAll(async () => {
 });
 
 /** Send a request through the real action, signed in as `from`. */
-async function send(from: string, requester = from): Promise<string> {
+async function send(from: string, requester = from, items = 1): Promise<string> {
   const { submitPublicRequestAction } = await import("@/modules/requests/actions");
   const result = await as(await load(from), () =>
     submitPublicRequestAction({
@@ -141,7 +144,7 @@ async function send(from: string, requester = from): Promise<string> {
       requesterCompanyId: ids.company, requesterDepartmentId: ids.department, requesterPositionTitle: "Agent",
       requestedForName: "employee Person", requestedForEmail: "employee@test.local", requestedForEmployeeId: "employee",
       requestedForCompanyId: ids.company, requestedForDepartmentId: ids.department, requestedForPositionTitle: "Agent",
-      fieldValues: { why_needed: "New hire" }, items: [{ itemType: "APPLICATION", applicationId: ids.app, fieldValues: {} }], website: "",
+      fieldValues: { why_needed: "New hire" }, items: Array.from({ length: items }, () => ({ itemType: "APPLICATION", applicationId: ids.app, fieldValues: {} })), website: "",
     }),
   );
   if (!result.ok) throw new Error(`${result.error} ${JSON.stringify(result.fieldErrors)}`);
@@ -150,11 +153,40 @@ async function send(from: string, requester = from): Promise<string> {
 
 async function decide(requestId: string, action: "APPROVED" | "REJECTED" | "CORRECTION_REQUESTED", comments?: string) {
   const engine = await import("@/modules/workflow/engine");
-  const step = await db.workflowStepInstance.findFirstOrThrow({
-    where: { status: "ACTIVE", workflowInstance: { requestItem: { requestId } } },
-  });
+  const step = await activeStep(requestId);
   await engine.applyApprovalAction(actor, { stepInstanceId: step.id, actingPersonId: ids.boss!, action, comments, viaSecureToken: true });
 }
+
+const activeStep = (requestId: string) =>
+  db.workflowStepInstance.findFirstOrThrow({
+    where: { status: "ACTIVE", workflowInstance: { requestItem: { requestId } } },
+    include: { assignments: true },
+  });
+
+/** Send it back, and read the link out of the email that goes to the requester. */
+async function sentBack(requestId: string): Promise<string> {
+  await decide(requestId, "CORRECTION_REQUESTED", "Please check the details");
+  const item = await db.requestItem.findFirstOrThrow({ where: { requestId, status: "CORRECTION_REQUESTED" } });
+  const email = await db.notification.findFirstOrThrow({
+    where: { eventType: "CORRECTION_REQUESTED", entityId: item.id }, orderBy: { createdAt: "desc" },
+  });
+  return decodeURIComponent(/token=([^"&\s]+)/.exec(email.body)![1]!);
+}
+
+/** Correct through the link, signed out. */
+async function correct(token: string, changes: Record<string, string> = {}) {
+  const { submitCorrectionAction } = await import("@/modules/requests/actions");
+  expect(currentUser).toBeNull();
+  return submitCorrectionAction(token, {
+    fieldValues: { why_needed: "New hire" },
+    participant: {
+      requesterName: "raiser Person", requesterEmail: "raiser@test.local", requesterEmployeeId: "raiser", requesterDepartment: "Front Office", requesterPosition: "Agent",
+      requestedForName: "employee Person", requestedForEmail: "employee@test.local", requestedForEmployeeId: "employee", requestedForDepartment: "Front Office", requestedForPosition: "Agent",
+      ...changes,
+    },
+  });
+}
+const toNamed = { requestedForName: "named Person", requestedForEmail: "named@test.local", requestedForEmployeeId: "named" };
 
 const see = async (who: string, id: string) => (await import("@/modules/requests/mine")).getMyRequest(await load(who), id);
 const listed = async (who: string, closed = false) =>
@@ -243,6 +275,7 @@ describe("my requests", () => {
     const after = await see("raiser", id);
     expect(after).toMatchObject({ status: "PENDING_APPROVAL", answers: [{ value: "New hire at the spa" }] });
     expect(after?.items[0]?.steps[0]?.waitingOn).toEqual(["boss Person"]);
+    expect(after?.items[0]?.steps[0]?.history.map((event) => event.action)).toEqual(["CORRECTION_REQUESTED", "CORRECTED"]);
   });
 
   it("leaves cancelling and the evidence PDF to IT", async () => {
@@ -261,5 +294,115 @@ describe("my requests", () => {
     await db.request.update({ where: { id }, data: { deletedAt: new Date() } });
     expect(await see("raiser", id)).toBeNull();
     expect(await listed("raiser")).not.toContain(id);
+  });
+});
+
+describe("the emailed correction link", () => {
+  it("corrects without signing in, once", async () => {
+    const id = await send("raiser");
+    const token = await sentBack(id);
+    expect(await correct(`${token}x`)).toMatchObject({ ok: false });
+    // A mistake does not use the link up.
+    expect(await correct(token, { requestedForDepartment: "No such place" })).toMatchObject({ ok: false, fieldErrors: { requestedForDepartment: expect.any(String) } });
+    const [first, second] = await Promise.all([correct(token), correct(token)]);
+    expect([first.ok, second.ok].sort()).toEqual([false, true]);
+    expect(await see("raiser", id)).toMatchObject({ status: "PENDING_APPROVAL" });
+
+    // Sent back again: the old link stays dead, the new one works.
+    const next = await sentBack(id);
+    expect(await correct(token)).toMatchObject({ ok: false });
+    expect(await correct(next)).toMatchObject({ ok: true });
+  });
+
+  it("dies with every other way the item moves on", async () => {
+    const { openMyCorrectionAction } = await import("@/modules/requests/actions");
+    const { cancelRequest } = await import("@/modules/requests/service");
+    const { validateToken } = await import("@/shared/tokens/secure-tokens");
+    const id = await send("raiser");
+    const emailed = await sentBack(id);
+    const item = await db.requestItem.findFirstOrThrow({ where: { requestId: id } });
+    const opened = await as(await load("raiser"), () => openMyCorrectionAction(item.id));
+    if (!opened.ok) throw new Error(opened.error);
+    // Corrected from the login: the emailed link is spent as well.
+    expect(await correct(new URL(opened.data.href, "http://localhost").searchParams.get("token")!)).toMatchObject({ ok: true });
+    expect(await validateToken(emailed, "CORRECTION_EDIT")).toMatchObject({ valid: false, reason: "revoked" });
+
+    const cancelled = await send("raiser");
+    const link = await sentBack(cancelled);
+    await cancelRequest(actor, cancelled, "Not needed");
+    expect(await validateToken(link, "CORRECTION_EDIT")).toMatchObject({ valid: false, reason: "revoked" });
+    // And a correction link is not an approval link.
+    expect(await validateToken(link, "APPROVAL_ACTION")).toMatchObject({ valid: false, reason: "wrong_purpose" });
+  });
+
+  it("stops working when the requester leaves", async () => {
+    const id = await send("raiser", "leaver");
+    const token = await sentBack(id);
+    await db.person.update({ where: { id: ids.leaver! }, data: { isActive: false } });
+    expect(await correct(token)).toMatchObject({ ok: false });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "CORRECTION_REQUESTED" });
+  });
+});
+
+describe("correcting who a request is for", () => {
+  it("moves the linked person, not only the name", async () => {
+    const id = await send("raiser");
+    expect(await correct(await sentBack(id), toNamed)).toMatchObject({ ok: true });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ requestedForPersonId: ids.named, requestedForName: "named Person" });
+    expect(await see("named", id)).toMatchObject({ forMe: true });
+    expect(await see("employee", id)).toBeNull();
+    expect(await db.auditEvent.count({ where: { eventType: "request.correction_submitted", action: { contains: "now for named Person instead of employee Person" } } })).toBe(1);
+  });
+
+  it("keeps the person when only a typo in the email or ID is fixed", async () => {
+    const id = await send("raiser");
+    expect(await correct(await sentBack(id), { requestedForEmail: "employee.new@test.local" })).toMatchObject({ ok: true });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ requestedForPersonId: ids.employee, requestedForEmail: "employee.new@test.local" });
+    // Nobody in People yet: no link is left to the first person.
+    expect(await correct(await sentBack(id), { requestedForName: "New Joiner", requestedForEmail: "joiner@test.local", requestedForEmployeeId: "J-1" })).toMatchObject({ ok: true });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ requestedForPersonId: null });
+  });
+
+  it("asks the new department's head, and no longer the old one", async () => {
+    const engine = await import("@/modules/workflow/engine");
+    const id = await send("raiser");
+    expect(await correct(await sentBack(id), { requestedForDepartment: "Spa" })).toMatchObject({ ok: true });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ requestedForDepartmentId: ids.spa });
+    const step = await activeStep(id);
+    expect(step.assignments.map((row) => row.personId)).toEqual([ids.spaboss]);
+    await expect(decide(id, "APPROVED")).rejects.toThrow("not an assigned approver");
+    await engine.applyApprovalAction(actor, { stepInstanceId: step.id, actingPersonId: ids.spaboss!, action: "APPROVED", viaSecureToken: true });
+    expect(await see("raiser", id)).toMatchObject({ status: "IMPLEMENTATION_PENDING" });
+  });
+
+  it("holds a correction to the rules of a new request", async () => {
+    const id = await send("raiser");
+    const token = await sentBack(id);
+    const approver = { requestedForName: "boss Person", requestedForEmail: "boss@test.local", requestedForEmployeeId: "boss" };
+    expect(await correct(token, approver)).toMatchObject({ ok: false, error: expect.stringContaining("approves this request") });
+    const self = { requestedForName: "raiser Person", requestedForEmail: "raiser@test.local", requestedForEmployeeId: "raiser" };
+    expect(await correct(token, self)).toMatchObject({ ok: false, error: expect.stringContaining("somebody other than") });
+    expect(await db.request.findUniqueOrThrow({ where: { id } })).toMatchObject({ requestedForPersonId: ids.employee, status: "CORRECTION_REQUESTED" });
+  });
+
+  it("does not move a request to someone else while another item is going ahead", async () => {
+    const id = await send("raiser", "raiser", 2);
+    const token = await sentBack(id);
+    expect(await correct(token, toNamed)).toMatchObject({ ok: false, error: expect.stringContaining("already going ahead for employee Person") });
+    expect(await correct(token, { requestedForDepartment: "Spa" })).toMatchObject({ ok: false, error: expect.stringContaining("department can't be changed") });
+    expect(await correct(token)).toMatchObject({ ok: true });
+  });
+});
+
+describe("nobody approves what they sent", () => {
+  it("counts the signed-in sender, whoever the form names", async () => {
+    // The head of the department sends it in a colleague's name.
+    await expect(send("boss", "raiser")).rejects.toThrow("so you can't raise it");
+
+    // One already waiting from before this rule: they can't approve it either.
+    const id = await send("raiser");
+    const boss = await load("boss");
+    await db.request.update({ where: { id }, data: { submittedById: boss.userId } });
+    await expect(decide(id, "APPROVED")).rejects.toThrow("You can't approve a request you made");
   });
 });

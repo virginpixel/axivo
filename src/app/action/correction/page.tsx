@@ -27,8 +27,14 @@ export default async function CorrectionActionPage({
     return <InvalidTokenNotice reason={validation.reason} flow="correction" />;
   }
 
-  const item = await db.requestItem.findUnique({
-    where: { id: validation.valid ? validation.record.targetId : spent!.targetId },
+  // As with an approver's link: it stops working when they leave.
+  const personId = validation.valid ? validation.record.personId : null;
+  if (personId && !(await db.person.findFirst({ where: { id: personId, deletedAt: null, isActive: true } }))) {
+    return <InvalidTokenNotice reason="revoked" flow="correction" />;
+  }
+
+  const item = await db.requestItem.findFirst({
+    where: { id: validation.valid ? validation.record.targetId : spent!.targetId, request: { deletedAt: null } },
     include: {
       request: { include: { formVersion: { include: { fields: { orderBy: { displayOrder: "asc" } } } } } },
       application: true,
@@ -63,6 +69,18 @@ export default async function CorrectionActionPage({
     item.assetCategoryId ? [item.assetCategoryId] : [],
   );
 
+  // The department decides who approves, so it is picked, not typed.
+  const { request } = item;
+  const requesterCompanyId = request.requesterCompanyId ?? request.companyId;
+  const requestedForCompanyId = request.requestedForCompanyId ?? request.companyId;
+  const departments = await db.department.findMany({
+    where: { companyId: { in: [requesterCompanyId, requestedForCompanyId] }, isActive: true, deletedAt: null },
+    orderBy: { name: "asc" },
+    select: { name: true, companyId: true },
+  });
+  const departmentsOf = (companyId: string) =>
+    departments.filter((row) => row.companyId === companyId).map((row) => row.name);
+
   return (
     <ToastProvider>
       <ActionShell
@@ -77,6 +95,8 @@ export default async function CorrectionActionPage({
           token={token}
           followHref={viewer?.permissions.has("tickets.submit") ? "/me/requests" : null}
           itemDescription={item.description}
+          requesterDepartments={departmentsOf(requesterCompanyId)}
+          requestedForDepartments={request.isThirdParty ? null : departmentsOf(requestedForCompanyId)}
           fields={item.request.formVersion.fields.map((field) => ({
             fieldKey: field.fieldKey,
             label: field.label,

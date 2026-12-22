@@ -185,7 +185,7 @@ export async function resendApprovalNotificationsAction(stepInstanceId: string):
         approvalRoleId: step.approvalRoleId,
         requestedForDepartmentId: request.requestedForDepartmentId,
         allowDelegation: true,
-        excludePersonIds: engine.requestPartyIds(request),
+        excludePersonIds: await engine.requestPartyIds(db, request),
       });
       for (const approver of approvers) {
         await db.approvalAssignment.upsert({
@@ -251,6 +251,11 @@ export async function transferStepApproverAction(
     });
     if (!person) {
       throw new BusinessRuleError("The new approver must be an active person of the same company.");
+    }
+    if ((await engine.requestPartyIds(db, request)).includes(person.id)) {
+      throw new BusinessRuleError(
+        `${person.firstName} ${person.lastName} made this request or it is for them, so they can't approve it. Pick someone else.`,
+      );
     }
 
     await db.$transaction(async (tx) => {

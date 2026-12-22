@@ -5,6 +5,7 @@ import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
 import { BusinessRuleError, NotFoundError, RateLimitedError, ValidationError } from "@/shared/errors";
 import { nextRequestNumber } from "@/shared/counters";
+import { consumeToken, revokeTokensForTarget } from "@/shared/tokens/secure-tokens";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { matchPersonByEmail } from "@/modules/people/service";
 import { getPublicForm } from "@/modules/forms/service";
@@ -18,7 +19,7 @@ import * as assets from "@/modules/assets/service";
 import * as credentials from "@/modules/credentials/service";
 import { queueNotification } from "@/modules/notifications/service";
 import type { AuthenticatedUser } from "@/shared/auth/session";
-import type { Prisma } from "@prisma/client";
+import type { Person, Prisma, Request } from "@prisma/client";
 import type { PublicSubmissionInput, CorrectionSubmissionInput, ImplementationInput } from "./validators";
 
 /**
@@ -287,50 +288,30 @@ export async function submitPublicRequest(
 
   // Match participants to People (Doc 00 §6): company + employee ID first,
   // then email as a fallback. This is what implementation later assigns to.
-  const matchByEmployeeId = (companyId: string, employeeId: string) =>
-    db.person.findFirst({
-      where: { companyId, employeeId: { equals: employeeId, mode: "insensitive" }, deletedAt: null },
-    });
-  const [requesterById, requestedForById] = await Promise.all([
-    matchByEmployeeId(requesterCompany.id, input.requesterEmployeeId),
-    matchByEmployeeId(requestedForCompany.id, input.requestedForEmployeeId),
-  ]);
-  const [requesterMatch, requestedForMatchExisting] = await Promise.all([
-    requesterById ?? matchPersonByEmail(requesterCompany.id, input.requesterEmail),
-    requestedForById ?? matchPersonByEmail(requestedForCompany.id, input.requestedForEmail),
+  const [requesterMatch, requestedForMatchExisting, senderId] = await Promise.all([
+    matchParticipant(requesterCompany.id, input.requesterEmployeeId, input.requesterEmail),
+    matchParticipant(requestedForCompany.id, input.requestedForEmployeeId, input.requestedForEmail),
+    engine.senderPersonId(db, context.actorUserId),
   ]);
 
   /*
    * Segregation of duties, the other half: nobody approves a request they made
-   * or that is for them. If either of them is an approver on any item's
-   * workflow, the request is refused here, so it never waits on its own party.
-   * The engine also drops them from approvers later, in case roles change.
+   * or that is for them. Typing a colleague's name as the requester does not
+   * get round it, because whoever is signed in counts too. If any of them is an
+   * approver on any item's workflow, the request is refused here, so it never
+   * waits on its own party. The engine also drops them from approvers later,
+   * in case roles change.
    */
-  {
-    const parties = [
-      { id: requesterMatch?.id, you: true },
-      { id: requestedForMatchExisting?.id, you: false },
-    ].filter((party): party is { id: string; you: boolean } => !!party.id);
-    const checked = new Set<string>();
-    for (const payload of itemPayloads) {
-      if (checked.has(payload.workflowId)) continue;
-      checked.add(payload.workflowId);
-      const conflict = await engine.findPartyApprover(db, {
-        workflowId: payload.workflowId,
-        companyId: catalogueCompanyId,
-        requestedForDepartmentId: requestedForDepartment?.id ?? null,
-        personIds: parties.map((party) => party.id),
-      });
-      if (conflict) {
-        const isRequester = parties.some((party) => party.you && party.id === conflict.personId);
-        throw new BusinessRuleError(
-          isRequester
-            ? `You approve this request at the "${conflict.stepName}" step, so you can't raise it. Ask someone else to raise it, or ask IT to change the approver.`
-            : `${input.requestedForName} approves this request at the "${conflict.stepName}" step, so it can't be raised for them. Ask IT to change the approver.`,
-        );
-      }
-    }
-  }
+  await assertNoPartyApproves({
+    workflowIds: itemPayloads.map((payload) => payload.workflowId),
+    companyId: catalogueCompanyId,
+    requestedForDepartmentId: requestedForDepartment?.id ?? null,
+    senderId,
+    requesterId: requesterMatch?.id ?? null,
+    requesterName: input.requesterName,
+    requestedForId: requestedForMatchExisting?.id ?? null,
+    requestedForName: input.requestedForName,
+  });
 
   /*
    * A third party is created here rather than left as a name on the request, so
@@ -340,30 +321,13 @@ export async function submitPublicRequest(
    */
   let requestedForMatch = requestedForMatchExisting;
   if (isThirdParty && !requestedForMatch) {
-    const [firstName, ...restName] = input.requestedForName.trim().split(/\s+/);
-    requestedForMatch = await db.person.create({
-      data: {
-        companyId: requestedForCompany.id,
-        employeeId: input.requestedForEmployeeId.trim(),
-        firstName: firstName ?? input.requestedForName.trim(),
-        lastName: restName.join(" ") || "-",
-        email: input.requestedForEmail.trim(),
-        isThirdParty: true,
-        externalCompanyName: input.requestedForExternalCompany ?? null,
-        departmentId: null,
-      },
+    requestedForMatch = await createThirdPartyPerson(db, context, {
+      companyId: requestedForCompany.id,
+      name: input.requestedForName,
+      email: input.requestedForEmail,
+      employeeId: input.requestedForEmployeeId,
+      externalCompany: input.requestedForExternalCompany ?? null,
     });
-    await recordAudit(
-      { ...context, companyId: requestedForCompany.id },
-      {
-        module: "people",
-        eventType: "person.created",
-        action: `Created third-party contact "${input.requestedForName}" (${input.requestedForExternalCompany ?? "external"}) from a request submission`,
-        targetType: "person",
-        targetId: requestedForMatch.id,
-        targetLabel: input.requestedForName,
-      },
-    );
   }
 
   // Asset checkout carries built-in answers rather than admin-defined request
@@ -507,17 +471,258 @@ export async function submitPublicRequest(
   return { requestId, requestNumber, confirmationMessage: form.confirmationMessage };
 }
 
+/** A person as named on a form (Doc 00 §6): employee ID first, then email. */
+async function matchParticipant(
+  companyId: string,
+  employeeId: string | null | undefined,
+  email: string,
+): Promise<Person | null> {
+  const byId = employeeId?.trim()
+    ? await db.person.findFirst({
+        where: { companyId, employeeId: { equals: employeeId.trim(), mode: "insensitive" }, deletedAt: null },
+      })
+    : null;
+  return byId ?? (await matchPersonByEmail(companyId, email));
+}
+
+async function createThirdPartyPerson(
+  client: DbClient,
+  context: AuditContext,
+  details: { companyId: string; name: string; email: string; employeeId: string; externalCompany: string | null },
+): Promise<Person> {
+  const [firstName, ...restName] = details.name.trim().split(/\s+/);
+  const person = await client.person.create({
+    data: {
+      companyId: details.companyId,
+      employeeId: details.employeeId.trim(),
+      firstName: firstName ?? details.name.trim(),
+      lastName: restName.join(" ") || "-",
+      email: details.email.trim(),
+      isThirdParty: true,
+      externalCompanyName: details.externalCompany,
+      departmentId: null,
+    },
+  });
+  await recordAudit(
+    { ...context, companyId: details.companyId },
+    {
+      module: "people",
+      eventType: "person.created",
+      action: `Created third-party contact "${details.name}" (${details.externalCompany ?? "external"}) from a request submission`,
+      targetType: "person",
+      targetId: person.id,
+      targetLabel: details.name,
+    },
+    client,
+  );
+  return person;
+}
+
+/** Refuse a request that would wait on somebody who made it or whom it is for. */
+async function assertNoPartyApproves(params: {
+  workflowIds: string[];
+  companyId: string;
+  requestedForDepartmentId: string | null;
+  /** The person whose account sent it, when it was sent signed in. */
+  senderId: string | null;
+  requesterId: string | null;
+  requesterName: string;
+  requestedForId: string | null;
+  requestedForName: string;
+}): Promise<void> {
+  const personIds = [params.senderId, params.requesterId, params.requestedForId].filter((id): id is string => !!id);
+  // Without a signed-in sender, "you" is whoever the form says is asking.
+  const you = params.senderId ?? params.requesterId;
+  for (const workflowId of new Set(params.workflowIds)) {
+    const conflict = await engine.findPartyApprover(db, {
+      workflowId,
+      companyId: params.companyId,
+      requestedForDepartmentId: params.requestedForDepartmentId,
+      personIds,
+    });
+    if (!conflict) continue;
+    if (conflict.personId === you) {
+      throw new BusinessRuleError(
+        `You approve this request at the "${conflict.stepName}" step, so you can't raise it. Ask someone else to raise it, or ask IT to change the approver.`,
+      );
+    }
+    throw new BusinessRuleError(
+      conflict.personId === params.requestedForId
+        ? `${params.requestedForName} approves this request at the "${conflict.stepName}" step, so it can't be raised for them. Ask IT to change the approver.`
+        : `${params.requesterName} approves this request at the "${conflict.stepName}" step, so it can't be raised in their name. Ask IT to change the approver.`,
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Corrections (Doc 09 Ch4/6)
 // ---------------------------------------------------------------------------
+
+const sameText = (a: string | null | undefined, b: string | null | undefined) =>
+  (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+/** A department of that company by name, or a field error. */
+async function pickDepartment(companyId: string, name: string | null | undefined, field: string) {
+  const found = name?.trim()
+    ? await db.department.findFirst({
+        where: { companyId, name: { equals: name.trim(), mode: "insensitive" }, isActive: true, deletedAt: null },
+      })
+    : null;
+  if (!found) throw new ValidationError(undefined, { [field]: "Please select a valid department." });
+  return found;
+}
+
+/**
+ * Whether corrected details still mean the same person. Fixing the ID or the
+ * email leaves the link alone; it moves when they belong to somebody else.
+ */
+async function relink(
+  companyId: string,
+  before: { personId: string | null; employeeId: string | null; email: string },
+  after: { employeeId: string | null | undefined; email: string },
+) {
+  const sameId = sameText(before.employeeId, after.employeeId);
+  const sameEmail = sameText(before.email, after.email);
+  if (sameId && sameEmail) return { personId: before.personId, edited: false, someoneElse: false };
+  const match = await matchParticipant(companyId, after.employeeId, after.email);
+  const someoneElse =
+    match && before.personId ? match.id !== before.personId : !(sameEmail || (sameId && !!before.employeeId));
+  return { personId: match?.id ?? (someoneElse ? null : before.personId), edited: true, someoneElse };
+}
+
+/**
+ * Who a corrected request is really from and for. The details are typed, so
+ * changing them has to move the linked People records, and the department that
+ * picks the approver, as well. Otherwise approvals, access and handover would
+ * still go to the first person. Held to the same rules as a new request.
+ */
+async function resolveCorrectedParties(
+  request: Request,
+  requestItemId: string,
+  participant: NonNullable<CorrectionSubmissionInput["participant"]>,
+) {
+  const requesterCompanyId = request.requesterCompanyId ?? request.companyId;
+  const requestedForCompanyId = request.requestedForCompanyId ?? request.companyId;
+  const [requester, requestedFor] = await Promise.all([
+    relink(
+      requesterCompanyId,
+      { personId: request.requesterPersonId, employeeId: request.requesterEmployeeId, email: request.requesterEmail },
+      { employeeId: participant.requesterEmployeeId, email: participant.requesterEmail },
+    ),
+    relink(
+      requestedForCompanyId,
+      {
+        personId: request.requestedForPersonId,
+        employeeId: request.requestedForEmployeeId,
+        email: request.requestedForEmail,
+      },
+      { employeeId: participant.requestedForEmployeeId, email: participant.requestedForEmail },
+    ),
+  ]);
+
+  const requesterDepartment = sameText(request.requesterDepartment, participant.requesterDepartment)
+    ? null
+    : await pickDepartment(requesterCompanyId, participant.requesterDepartment, "requesterDepartment");
+  // A third party belongs to no department here.
+  const requestedForDepartment =
+    request.isThirdParty || sameText(request.requestedForDepartment, participant.requestedForDepartment)
+      ? null
+      : await pickDepartment(requestedForCompanyId, participant.requestedForDepartment, "requestedForDepartment");
+  const departmentId = requestedForDepartment?.id ?? request.requestedForDepartmentId;
+  const departmentChanged = departmentId !== request.requestedForDepartmentId;
+
+  const items = await db.requestItem.findMany({
+    where: { requestId: request.id },
+    include: {
+      assetCheckouts: { select: { id: true } },
+      workflowInstances: {
+        orderBy: { startedAt: "desc" },
+        take: 1,
+        select: { workflowVersion: { select: { workflowId: true } } },
+      },
+    },
+  });
+
+  // Taking your own equipment on leave is the one thing people ask for
+  // themselves, and it is about what that person holds.
+  const isCheckout = items.some((item) => item.assetCheckouts.length > 0);
+  if (isCheckout && requestedFor.someoneElse) {
+    throw new BusinessRuleError(
+      `This request is for equipment ${request.requestedForName} holds, so it can't be moved to someone else. Raise a new request for them.`,
+    );
+  }
+  if (!isCheckout && (requester.edited || requestedFor.edited)) {
+    const sameEmail = sameText(participant.requesterEmail, participant.requestedForEmail);
+    const sameEmployee =
+      requesterCompanyId === requestedForCompanyId &&
+      !!participant.requesterEmployeeId?.trim() &&
+      sameText(participant.requesterEmployeeId, participant.requestedForEmployeeId);
+    if (sameEmail || sameEmployee || (!!requester.personId && requester.personId === requestedFor.personId)) {
+      throw new ValidationError("A request must be raised by somebody other than the person it is for.", {
+        [sameEmail ? "requestedForEmail" : "requestedForEmployeeId"]: "This is the same person as the requester.",
+      });
+    }
+  }
+
+  // Everything on a request is for one person in one department. Moving it
+  // while another item is going ahead would hand over something the approvers
+  // agreed to for somebody else.
+  if (requestedFor.someoneElse || departmentChanged) {
+    const underWay = items.some(
+      (item) => item.id !== requestItemId && !["CORRECTION_REQUESTED", "REJECTED", "CANCELLED"].includes(item.status),
+    );
+    if (underWay) {
+      const what = requestedFor.someoneElse ? "it can't be moved to someone else" : "the department can't be changed";
+      throw new BusinessRuleError(
+        `Other items on this request are already going ahead for ${request.requestedForName}, so ${what}. Ask IT to cancel it, then raise a new request.`,
+      );
+    }
+  }
+
+  if (requester.edited || requestedFor.edited || departmentChanged) {
+    await assertNoPartyApproves({
+      workflowIds: items
+        .filter((item) => !["COMPLETED", "REJECTED", "CANCELLED"].includes(item.status))
+        .flatMap((item) => item.workflowInstances.map((instance) => instance.workflowVersion.workflowId)),
+      companyId: request.companyId,
+      requestedForDepartmentId: departmentId,
+      senderId: await engine.senderPersonId(db, request.submittedById),
+      requesterId: requester.personId,
+      requesterName: participant.requesterName,
+      requestedForId: requestedFor.personId,
+      requestedForName: participant.requestedForName,
+    });
+  }
+
+  // A third party gets a record of their own, as when first named.
+  const newThirdParty = request.isThirdParty && requestedFor.someoneElse && !requestedFor.personId;
+  if (newThirdParty && !participant.requestedForEmployeeId?.trim()) {
+    throw new ValidationError(undefined, { requestedForEmployeeId: "Enter their ID." });
+  }
+  return {
+    /** Whoever was asked before may not be the right approver any more. */
+    reroute: requester.someoneElse || requestedFor.someoneElse || departmentChanged,
+    movedToSomeoneElse: requestedFor.someoneElse,
+    newThirdParty,
+    data: {
+      requesterPersonId: requester.personId,
+      requesterDepartment: requesterDepartment?.name ?? request.requesterDepartment,
+      requestedForPersonId: requestedFor.personId,
+      requestedForDepartment: requestedForDepartment?.name ?? request.requestedForDepartment,
+      requestedForDepartmentId: departmentId,
+    },
+  };
+}
 
 export async function submitCorrection(
   context: AuditContext,
   requestItemId: string,
   input: CorrectionSubmissionInput,
+  /** The link it came through, spent together with the correction. */
+  tokenId?: string,
 ): Promise<void> {
   const item = await db.requestItem.findFirst({
-    where: { id: requestItemId },
+    where: { id: requestItemId, request: { deletedAt: null } },
     include: { request: { include: { formVersion: { include: { fields: true } } } } },
   });
   if (!item) throw new NotFoundError("Request item not found.");
@@ -572,7 +777,35 @@ export async function submitCorrection(
     }
   }
 
+  const { request } = item;
+  const { participant } = input;
+  const parties = participant ? await resolveCorrectedParties(request, requestItemId, participant) : null;
+
   await db.$transaction(async (tx) => {
+    // Spent first, so sending the same link twice at once corrects it once.
+    if (tokenId) await consumeToken(tokenId, tx);
+    // Any other link to this item has nothing left to correct.
+    await revokeTokensForTarget("request_item", requestItemId, tx);
+    if (parties?.newThirdParty && participant) {
+      const person = await createThirdPartyPerson(tx, context, {
+        companyId: request.requestedForCompanyId ?? request.companyId,
+        name: participant.requestedForName,
+        email: participant.requestedForEmail,
+        employeeId: participant.requestedForEmployeeId ?? "",
+        externalCompany: request.requestedForExternalCompany,
+      });
+      parties.data.requestedForPersonId = person.id;
+    }
+    if (parties?.reroute) {
+      // The approvers are looked up again for every item that was sent back.
+      await tx.approvalAssignment.deleteMany({
+        where: {
+          stepInstance: {
+            workflowInstance: { requestItem: { requestId: item.requestId, status: "CORRECTION_REQUESTED" } },
+          },
+        },
+      });
+    }
     await tx.requestCorrection.update({
       where: { id: correction.id },
       data: {
@@ -606,13 +839,12 @@ export async function submitCorrection(
                 requesterName: input.participant.requesterName,
                 requesterEmail: input.participant.requesterEmail,
                 requesterEmployeeId: input.participant.requesterEmployeeId ?? null,
-                requesterDepartment: input.participant.requesterDepartment ?? null,
                 requesterPosition: input.participant.requesterPosition ?? null,
                 requestedForName: input.participant.requestedForName,
                 requestedForEmail: input.participant.requestedForEmail,
                 requestedForEmployeeId: input.participant.requestedForEmployeeId ?? null,
-                requestedForDepartment: input.participant.requestedForDepartment ?? null,
                 requestedForPosition: input.participant.requestedForPosition ?? null,
+                ...parties?.data,
               }
             : {}),
         },
@@ -623,7 +855,10 @@ export async function submitCorrection(
       {
         module: MODULE,
         eventType: "request.correction_submitted",
-        action: `Correction submitted for item on ${item.request.requestNumber}`,
+        action:
+          parties?.movedToSomeoneElse && participant
+            ? `Correction submitted for item on ${request.requestNumber}, now for ${participant.requestedForName} instead of ${request.requestedForName}`
+            : `Correction submitted for item on ${request.requestNumber}`,
         targetType: "request_item",
         targetId: requestItemId,
         targetLabel: item.request.requestNumber,

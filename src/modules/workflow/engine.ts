@@ -121,12 +121,28 @@ export async function resolveApprovers(
   });
 }
 
-/** The people on a request who may not approve it: who made it and who it is for. */
-export function requestPartyIds(request: {
-  requesterPersonId: string | null;
-  requestedForPersonId: string | null;
-}): string[] {
-  return [request.requesterPersonId, request.requestedForPersonId].filter((id): id is string => !!id);
+/**
+ * The people on a request who may not approve it: who made it, who it is for,
+ * and whoever's account it was sent from. The form lets the sender name
+ * somebody else as the requester, which must not make them a neutral approver.
+ */
+export async function requestPartyIds(
+  client: DbClient,
+  request: {
+    requesterPersonId: string | null;
+    requestedForPersonId: string | null;
+    submittedById: string | null;
+  },
+): Promise<string[]> {
+  const sender = await senderPersonId(client, request.submittedById);
+  return [request.requesterPersonId, request.requestedForPersonId, sender].filter((id): id is string => !!id);
+}
+
+/** The person whose account sent a request. */
+export async function senderPersonId(client: DbClient, submittedById: string | null | undefined): Promise<string | null> {
+  if (!submittedById) return null;
+  const account = await client.systemUser.findUnique({ where: { id: submittedById }, select: { personId: true } });
+  return account?.personId ?? null;
 }
 
 /**
@@ -223,6 +239,7 @@ interface InstanceContext {
     requestedForEmail: string;
     requesterName: string;
     requesterEmail: string;
+    requesterPersonId: string | null;
     requestedForDepartmentId: string | null;
     /** Who made the request and who it is for; neither may approve it. */
     partyPersonIds: string[];
@@ -299,8 +316,9 @@ async function loadInstanceContext(client: DbClient, instanceId: string): Promis
       requestedForEmail: item.request.requestedForEmail,
       requesterName: item.request.requesterName,
       requesterEmail: item.request.requesterEmail,
+      requesterPersonId: item.request.requesterPersonId,
       requestedForDepartmentId: item.request.requestedForDepartmentId,
-      partyPersonIds: requestPartyIds(item.request),
+      partyPersonIds: await requestPartyIds(client, item.request),
       requesterDetails: describe(item.request.requesterEmployeeId, companyName(item.request.requesterCompanyId)),
       requestedForDetails: describe(
         item.request.requestedForEmployeeId,
@@ -624,9 +642,9 @@ export async function applyApprovalAction(
   {
     const parties = await db.request.findFirst({
       where: { items: { some: { workflowInstances: { some: { id: stepInstance.workflowInstanceId } } } } },
-      select: { requesterPersonId: true, requestedForPersonId: true },
+      select: { requesterPersonId: true, requestedForPersonId: true, submittedById: true },
     });
-    if (parties && requestPartyIds(parties).includes(params.actingPersonId)) {
+    if (parties && (await requestPartyIds(db, parties)).includes(params.actingPersonId)) {
       throw new AuthorizationError("You can't approve a request you made or that is for you.");
     }
   }
@@ -841,10 +859,18 @@ async function notifyRequesterOfRejection(ic: InstanceContext, comments: string)
   });
 }
 
+/**
+ * The requester corrects the item from this link without signing in, so it is
+ * held to the approvers' rules: signed, for this item only, expiring, usable
+ * once, and dead as soon as the item is corrected or cancelled any other way.
+ */
 async function sendCorrectionEmail(ic: InstanceContext, comments: string): Promise<void> {
+  // A link from an earlier round must not open this one.
+  await revokeTokensForTarget("request_item", ic.requestItem.id);
   const { token } = await issueToken({
     purpose: "CORRECTION_EDIT",
     email: ic.request.requesterEmail,
+    personId: ic.request.requesterPersonId,
     targetType: "request_item",
     targetId: ic.requestItem.id,
   });
@@ -870,6 +896,7 @@ async function sendCorrectionEmail(ic: InstanceContext, comments: string): Promi
       emailButton(url, "Review & correct item"),
       ``,
       `Only this item requires correction; other items continue unaffected.`,
+      `This secure link is personal to you, works once and expires automatically.`,
     ].join("<br/>"),
     recipients: [{ email: ic.request.requesterEmail, name: ic.request.requesterName }],
     entityType: "request_item",
@@ -991,6 +1018,8 @@ export async function cancelItemWorkflow(
   tx: DbClient,
   requestItemId: string,
 ): Promise<void> {
+  // A correction link still out there has nothing left to correct.
+  await revokeTokensForTarget("request_item", requestItemId, tx);
   const instance = await tx.workflowInstance.findFirst({
     where: {
       requestItemId,

@@ -104,7 +104,7 @@ export async function listMyRequests(viewer: Viewer, closed: boolean) {
       },
     },
   });
-  return rows.map((row) => {
+  const mine = rows.map((row) => {
     const waitingFor = row.items
       .filter((item) => item.status === "PENDING_APPROVAL")
       .flatMap((item) => item.workflowInstances[0]?.stepInstances ?? [])
@@ -123,12 +123,21 @@ export async function listMyRequests(viewer: Viewer, closed: boolean) {
       ...viewerSide(viewer, row),
     };
   });
+  // What is waiting for them comes first, then the newest.
+  const needsThem = (row: (typeof mine)[number]) =>
+    (row.raised && row.status === "CORRECTION_REQUESTED") || (row.forMe && row.status === "PENDING_ACKNOWLEDGEMENT");
+  return [...mine.filter(needsThem), ...mine.filter((row) => !needsThem(row))];
 }
 
 export type MyRequestRow = Awaited<ReturnType<typeof listMyRequests>>[number];
 
-const answerText = (value: unknown): string =>
-  Array.isArray(value) ? value.join(", ") : value === true ? "Yes" : value === false ? "No" : String(value ?? "").trim();
+function answerText(value: unknown): string {
+  if (Array.isArray(value)) return value.join(", ");
+  // Yes/No questions are stored in lower case.
+  if (value === true || value === "yes") return "Yes";
+  if (value === false || value === "no") return "No";
+  return String(value ?? "").trim();
+}
 
 function answers(data: unknown, labels: Record<string, string>): { label: string; value: string }[] {
   return Object.entries((data as Record<string, unknown> | null) ?? {})
@@ -148,7 +157,7 @@ export async function getMyRequest(viewer: Viewer, id: string) {
         orderBy: { createdAt: "asc" },
         include: {
           ...ITEM_NAMES,
-          corrections: { where: { submittedAt: null }, orderBy: { requestedAt: "desc" }, take: 1 },
+          corrections: { orderBy: { requestedAt: "asc" } },
           assetCheckouts: { include: { asset: { select: { assetTag: true, model: true } } } },
           workflowInstances: {
             orderBy: { startedAt: "desc" },
@@ -173,6 +182,7 @@ export async function getMyRequest(viewer: Viewer, id: string) {
   if (!request) return null;
   const side = viewerSide(viewer, request);
 
+  const parties = await requestPartyIds(db, request);
   const items = [];
   for (const item of request.items) {
     const finished = CLOSED.includes(item.status as RequestStatus);
@@ -187,7 +197,6 @@ export async function getMyRequest(viewer: Viewer, id: string) {
         // Whoever was asked and has not answered, which is also right after IT
         // moves the step to somebody else. With nobody asked yet, whoever
         // could approve it now.
-        const parties = requestPartyIds(request);
         const asked = step.assignments
           .filter((row) => !row.actedAt && row.person.isActive && !parties.includes(row.personId))
           .map((row) => row.person);
@@ -216,15 +225,22 @@ export async function getMyRequest(viewer: Viewer, id: string) {
         needsAll: step.approvalRule === "ALL",
         waitingOn,
         completedAt: step.completedAt,
-        actions: step.actions.map((action) => ({
-          id: action.id,
-          name: `${action.person.firstName} ${action.person.lastName}`.trim(),
-          action: action.action,
-          at: action.createdAt,
-        })),
+        history: [
+          ...step.actions.map((action) => ({
+            id: action.id,
+            name: `${action.person.firstName} ${action.person.lastName}`.trim() as string | null,
+            action: action.action as string,
+            at: action.createdAt,
+          })),
+          // Approval starts again from the first step after a correction.
+          ...(step.stepOrder === 1 ? item.corrections : [])
+            .filter((correction) => correction.submittedAt)
+            .map((correction) => ({ id: correction.id, name: null, action: "CORRECTED", at: correction.submittedAt! })),
+        ].sort((a, b) => a.at.getTime() - b.at.getTime()),
       });
     }
     const checkout = item.assetCheckouts[0];
+    const openCorrection = item.corrections.findLast((correction) => !correction.submittedAt);
     items.push({
       id: item.id,
       label: itemLabel(item),
@@ -244,8 +260,8 @@ export async function getMyRequest(viewer: Viewer, id: string) {
       // them by email. The person it is for is only told the outcome.
       rejectionReason: side.raised && item.status === "REJECTED" ? rejection : null,
       correctionNote:
-        side.raised && item.status === "CORRECTION_REQUESTED" ? (item.corrections[0]?.requestComments ?? null) : null,
-      canCorrect: side.raised && item.status === "CORRECTION_REQUESTED" && item.corrections.length > 0,
+        side.raised && item.status === "CORRECTION_REQUESTED" ? (openCorrection?.requestComments ?? null) : null,
+      canCorrect: side.raised && item.status === "CORRECTION_REQUESTED" && !!openCorrection,
     });
   }
 
