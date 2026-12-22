@@ -173,11 +173,16 @@ export const getCurrentUser = cache(async (): Promise<AuthenticatedUser | null> 
   };
 });
 
+/**
+ * The visitor's address. The proxy in front of Axivo (Cloudflare, Caddy or
+ * nginx) adds the address it saw to the end of the list. Anything before that
+ * was sent by the visitor and can be made up, so only the last one counts.
+ */
 export function getClientIp(requestHeaders: Headers): string | null {
   const forwarded = requestHeaders.get("x-forwarded-for");
   if (forwarded) {
-    const first = forwarded.split(",")[0]?.trim();
-    if (first) return first.slice(0, 64);
+    const last = forwarded.split(",").pop()?.trim();
+    if (last) return last.slice(0, 64);
   }
   return requestHeaders.get("x-real-ip")?.slice(0, 64) ?? null;
 }

@@ -134,8 +134,8 @@ export default async function PublicFormPage({
     });
   }
 
-  // Opened from a company's list, that company's logo shows until the request
-  // names one; otherwise the signed-in person's own.
+  // A shared form opened from a company's list shows that company's logo until
+  // the request names one; otherwise the signed-in person's own.
   const serves = (id: string | undefined) => !!id && (!servedIds || servedIds.includes(id)) && companies.some((c) => c.id === id);
   const startCompanyId = [from, me?.companyId].find(serves) ?? null;
   const logos: Record<string, string> = {};

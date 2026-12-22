@@ -443,7 +443,7 @@ Apply rate limiting to:
 
 - Login
 - Password verification
-- Public request forms
+- Request forms (per signed-in person, since many people can share one network address)
 - File uploads
 - Credential acknowledgement links
 - Email action links

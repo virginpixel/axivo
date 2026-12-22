@@ -157,11 +157,11 @@ const details = (name: string) => ({ name, description: undefined });
 const logoPathOf = async (id: string) => (await db.company.findUniqueOrThrow({ where: { id } })).logoPath;
 
 /** A request filed under one company for a person at another, and its PDF header. */
-async function evidenceHeader(filedUnder: string, forCompany: string) {
+async function evidenceHeader(filedUnder: string, forCompany: string, sharedForm = false) {
   const { buildRequestEvidencePdf } = await import("@/modules/requests/evidence-pdf");
   const form = await db.form.create({
     data: {
-      companyId: ids[filedUnder]!, name: `Access for ${forCompany} ${Date.now()}`, slug: `access-${filedUnder}-${forCompany}-${Date.now()}`,
+      companyId: sharedForm ? null : ids[filedUnder]!, name: `Access for ${forCompany} ${Date.now()}`, slug: `access-${filedUnder}-${forCompany}-${Date.now()}`,
       requestTypeId: ids[`${filedUnder}Type`]!, workflowId: ids[`${filedUnder}Workflow`]!,
     },
   });
@@ -236,21 +236,23 @@ describe("company logos", () => {
     expect(await logoPathOf(ids.hrh!)).toBeNull();
   });
 
-  it("heads a request PDF with the company the request is for", async () => {
+  it("heads a request PDF with the company the form belongs to", async () => {
     const actions = await import("@/modules/organization/actions");
     const admin = await sysAdmin();
     await as(admin, () => actions.updateCompanyAction(ids.cxr!, details("Crossroads"), withFile(png(70))));
     await as(admin, () => actions.updateCompanyAction(ids.hrh!, details("Hard Rock Hotel"), withFile(png(80))));
 
+    // Crossroads' own form, for somebody at Hard Rock: still Crossroads'.
     const cross = await evidenceHeader("cxr", "hrh");
-    expect(cross.branding.logos?.center?.equals(png(80))).toBe(true);
-    expect(cross.subtitle).toBe("Hard Rock Hotel");
-    const own = await evidenceHeader("cxr", "cxr");
-    expect(own.branding.logos?.center?.equals(png(70))).toBe(true);
+    expect(cross.branding.logos?.center?.equals(png(70))).toBe(true);
+    expect(cross.subtitle).toBe("Crossroads");
+    // A shared form's request is filed under the company of the person it is for.
+    const shared = await evidenceHeader("hrh", "hrh", true);
+    expect(shared.branding.logos?.center?.equals(png(80))).toBe(true);
   });
 
   it("names a company without a logo instead of borrowing one", async () => {
-    const { subtitle, branding } = await evidenceHeader("cxr", "saii");
+    const { subtitle, branding } = await evidenceHeader("saii", "cxr");
     expect(branding.logos).toBeUndefined();
     expect(subtitle).toBe("SAii Lagoon");
   });

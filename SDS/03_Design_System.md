@@ -670,7 +670,7 @@ Support:
 - Single logo
 - Company-specific branding
 
-Generated documents and request forms show one logo: that of the company of the person they are for (Document 06 Ch2).
+Generated documents and request forms show one logo: that of the company they belong to (Document 06 Ch2).
 
 ---
 

@@ -39,13 +39,16 @@ export async function submitPublicRequest(
   context: AuditContext,
   input: PublicSubmissionInput,
 ): Promise<{ requestId: string; requestNumber: string; confirmationMessage: string | null }> {
-  // Rate limiting per source IP (Doc 05 Ch7).
-  if (context.ipAddress) {
+  // Rate limiting per signed-in person (Doc 05 Ch7). Not per address: everyone
+  // on the resort network can share one.
+  if (context.actorUserId) {
     const limit = await getSetting<number>(SETTING_KEYS.PUBLIC_FORM_RATE_PER_HOUR);
-    const recent = await db.request.count({
+    const recent = await db.auditEvent.count({
       where: {
-        sourceIp: context.ipAddress,
-        submittedAt: { gte: new Date(Date.now() - 3_600_000) },
+        actorUserId: context.actorUserId,
+        module: MODULE,
+        eventType: "request.submitted",
+        occurredAt: { gte: new Date(Date.now() - 3_600_000) },
       },
     });
     if (recent >= limit) {
@@ -55,7 +58,7 @@ export async function submitPublicRequest(
         action: "Public request submission rate limited",
         outcome: "DENIED",
       });
-      throw new RateLimitedError("Too many submissions from your network. Please try again later.");
+      throw new RateLimitedError(`You have sent ${limit} requests in the last hour. Please try again later.`);
     }
   }
 

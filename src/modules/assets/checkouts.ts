@@ -136,6 +136,8 @@ export async function syncCheckoutsForRequest(
     where: { requestItem: { requestId }, status: "PENDING_APPROVAL" },
     include: {
       requestItem: true,
+      // Heads the document, as it did the request: see submitPublicRequest.
+      company: { select: { name: true } },
       person: { include: { company: true, department: true, position: true } },
       asset: { include: { category: true } },
     },
@@ -166,7 +168,7 @@ export async function syncCheckoutsForRequest(
         ],
         definition: {
           title: "Asset Checkout Authorisation",
-          branding: { systemName: "Axivo", companyName: checkout.person.company.name, companyId: checkout.person.companyId },
+          branding: { systemName: "Axivo", companyName: checkout.company.name },
           sections: [
             {
               heading: "Employee",

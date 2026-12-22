@@ -257,3 +257,28 @@ describe("forms", () => {
     expect(await db.auditEvent.count({ where: { targetId: id, eventType: "form.updated" } })).toBe(2);
   });
 });
+
+describe("request limit", () => {
+  it("counts each person, not the address they share", async () => {
+    const requests = await import("@/modules/requests/service");
+    const { getSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
+    const limit = await getSetting<number>(SETTING_KEYS.PUBLIC_FORM_RATE_PER_HOUR);
+    const [busy, other] = [await itAt("cxr"), await itAt("hrh")];
+    await db.auditEvent.createMany({
+      data: Array.from({ length: limit }, () => ({
+        module: "requests", eventType: "request.submitted", action: "Request submitted", actorUserId: busy.userId, actorLabel: "Test",
+      })),
+    });
+    const send = (user: User) =>
+      requests.submitPublicRequest({ actorLabel: "Test", actorUserId: user.userId, ipAddress: "10.0.0.7" }, { slug: "no-such-form" } as never);
+    await expect(send(busy)).rejects.toThrow(`You have sent ${limit} requests`);
+    // Past the limit check, stopped only by the form not existing.
+    await expect(send(other)).rejects.toThrow("This request form is not available.");
+  });
+
+  it("reads the address the proxy added, not one the visitor made up", async () => {
+    const { getClientIp } = await import("@/shared/auth/session");
+    expect(getClientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 203.0.113.9" }))).toBe("203.0.113.9");
+    expect(getClientIp(new Headers({ "x-forwarded-for": "10.100.1.20" }))).toBe("10.100.1.20");
+  });
+});

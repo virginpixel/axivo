@@ -7,9 +7,10 @@ import { PublicRequestForm } from "./request-form";
 type FormProps = Omit<React.ComponentProps<typeof PublicRequestForm>, "onCompanyChange">;
 
 /**
- * The form under its heading. The logo is the one of the company the request
- * is for, so it follows the choice made in the form. Until somebody is named,
- * `startCompanyId` stands in: the company the form was opened from.
+ * The form under its heading. A company's own form always carries that
+ * company's logo, whoever the request is for. A shared form belongs to nobody,
+ * so it follows the company of the person the request is for; until somebody is
+ * named, `startCompanyId` stands in: the company the form was opened from.
  */
 export function RequestFormPage({
   title,
@@ -32,7 +33,7 @@ export function RequestFormPage({
   form: FormProps;
 }) {
   const [chosenId, setChosenId] = useState("");
-  const companyId = chosenId || startCompanyId;
+  const companyId = form.formCompanyId ?? (chosenId || startCompanyId);
   const company = form.companies.find((entry) => entry.id === companyId);
   const logo = company ? logos[company.id] : undefined;
 

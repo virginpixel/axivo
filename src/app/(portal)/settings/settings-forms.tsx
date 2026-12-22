@@ -43,7 +43,7 @@ export function SecuritySettingsForm({
     { key: "loginCooldownMinutes", label: "Login cooldown (minutes)" },
     { key: "tokenExpiryHours", label: "Secure email link expiry (hours)" },
     { key: "credentialSecretExpiryHours", label: "Temporary credential expiry (hours)" },
-    { key: "publicFormRatePerHour", label: "Public form submissions per IP per hour" },
+    { key: "publicFormRatePerHour", label: "Requests one person can send per hour" },
     { key: "passwordMinLength", label: "Minimum password length", hint: "Cannot be reduced below 12." },
   ];
 

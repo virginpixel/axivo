@@ -231,17 +231,13 @@ export async function buildRequestEvidencePdf(
     },
   });
 
-  // Headed by the company of the person the request is for, as the form was
-  // when it was filled in. Older requests only know the company they went to.
-  const company =
-    (request.requestedForCompanyId
-      ? await db.company.findUnique({ where: { id: request.requestedForCompanyId }, select: { id: true, name: true } })
-      : null) ?? request.company;
-  const logos = await headerLogos(company.id, SETTING_KEYS.REQUEST_FORM_LOGOS);
+  // The request is filed under the form's own company, or for a shared form
+  // the company of the person it is for - the same logo the form carried.
+  const logos = await headerLogos(request.companyId, SETTING_KEYS.REQUEST_FORM_LOGOS);
 
   const pdf = await renderPdf({
     title: formName,
-    subtitle: company.name,
+    subtitle: request.company.name,
     meta: [
       { label: "Request number", value: request.requestNumber },
       { label: "Submitted", value: formatDate(request.submittedAt) },
@@ -249,7 +245,7 @@ export async function buildRequestEvidencePdf(
     ],
     branding: {
       systemName: "Axivo",
-      companyName: company.name,
+      companyName: request.company.name,
       primaryColor: BRAND_PRIMARY,
       ...(logos ? { logos } : {}),
     },
