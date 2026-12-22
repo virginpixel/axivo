@@ -242,7 +242,7 @@ export async function submitPublicRequest(
           isActive: true,
           requestable: true,
           deletedAt: null,
-          OR: [{ companyId: catalogueCompanyId }, { isShared: true }],
+          ...usableAt([catalogueCompanyId]),
         },
       });
       if (!application) throw new BusinessRuleError("A selected application is not available.");
@@ -424,6 +424,7 @@ export async function submitPublicRequest(
         sourceIp: context.ipAddress,
         sourceUserAgent: context.userAgent,
         submissionHash,
+        submittedById: context.actorUserId ?? null,
       },
     });
 

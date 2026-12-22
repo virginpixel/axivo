@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ClipboardList, LifeBuoy } from "lucide-react";
 import { listMyTickets } from "@/modules/tickets/service";
+import { listMyRequests } from "@/modules/requests/mine";
 import { db } from "@/shared/db";
 import { MyTicketList } from "../_tickets/my-ticket-list";
+import { MyRequestList } from "./requests/my-request-list";
 import { staffPageUser } from "./staff-page";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +12,9 @@ export const metadata = { title: "IT help" };
 
 export default async function StaffHomePage() {
   const user = await staffPageUser("/me");
-  const [open, person] = await Promise.all([
+  const [open, requests, person] = await Promise.all([
     listMyTickets(user.personId, false),
+    listMyRequests(user, false),
     db.person.findUnique({ where: { id: user.personId }, select: { firstName: true } }),
   ]);
 
@@ -36,8 +39,8 @@ export default async function StaffHomePage() {
         >
           <ClipboardList className="h-7 w-7 shrink-0 text-link" aria-hidden />
           <span>
-            <span className="block font-semibold">Request something</span>
-            <span className="block text-sm text-muted-foreground">Access, equipment and other forms</span>
+            <span className="block font-semibold">Request forms</span>
+            <span className="block text-sm text-muted-foreground">Ask for access, equipment and more</span>
           </span>
         </Link>
       </div>
@@ -50,6 +53,16 @@ export default async function StaffHomePage() {
           </Link>
         </div>
         <MyTicketList tickets={open.slice(0, 10)} empty="You have no open tickets." />
+      </section>
+
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">Your open requests</h2>
+          <Link href="/me/requests" className="text-sm text-link underline-offset-4 hover:underline">
+            All your requests
+          </Link>
+        </div>
+        <MyRequestList requests={requests.slice(0, 10)} empty="You have no open requests." />
       </section>
     </div>
   );

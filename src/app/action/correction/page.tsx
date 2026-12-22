@@ -1,5 +1,6 @@
 import { validateToken, peekToken } from "@/shared/tokens/secure-tokens";
 import { db } from "@/shared/db";
+import { getCurrentUser } from "@/shared/auth/session";
 import { ToastProvider } from "@/shared/ui/toast";
 import { ActionShell, InvalidTokenNotice } from "../shell";
 import { CorrectionForm } from "./correction-form";
@@ -53,6 +54,8 @@ export default async function CorrectionActionPage({
     item.description ??
     item.itemType;
 
+  const viewer = await getCurrentUser();
+
   // The request fields of whatever this item targets. These are usually the
   // reason an approver sent it back, so they must be correctable here.
   const itemFields = await listActiveRequestFieldsFor(
@@ -72,6 +75,7 @@ export default async function CorrectionActionPage({
         </div>
         <CorrectionForm
           token={token}
+          followHref={viewer?.permissions.has("tickets.submit") ? "/me/requests" : null}
           itemDescription={item.description}
           fields={item.request.formVersion.fields.map((field) => ({
             fieldKey: field.fieldKey,

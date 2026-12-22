@@ -273,7 +273,7 @@ export function PublicRequestForm({
   const [isThirdParty, setIsThirdParty] = useState(false);
   const [externalCompany, setExternalCompany] = useState("");
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState<{ requestNumber: string; message: string | null } | null>(null);
+  const [done, setDone] = useState<{ id: string; requestNumber: string; message: string | null } | null>(null);
 
   const itemMode = useMemo(() => {
     if (requestTypeKind === "APPLICATION_ACCESS") return "APPLICATION" as const;
@@ -462,7 +462,7 @@ export function PublicRequestForm({
         })),
       });
       if (result.ok) {
-        setDone({ requestNumber: result.data.requestNumber, message: result.data.confirmationMessage });
+        setDone({ id: result.data.requestId, requestNumber: result.data.requestNumber, message: result.data.confirmationMessage });
       } else {
         setErrors(result.fieldErrors ?? {});
         toast("error", result.error);
@@ -487,12 +487,18 @@ export function PublicRequestForm({
             {done.requestNumber}
           </p>
           <p className="mt-4 text-xs text-muted-foreground">
-            Keep this reference number. We will email you when the request is approved or rejected.
+            We will email you when the request is approved or rejected. You can also follow it under My requests.
           </p>
-          <p className="mt-5">
+          <p className="mt-5 flex flex-wrap justify-center gap-2">
+            <Link
+              href={`/me/requests/${done.id}`}
+              className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              See your request
+            </Link>
             <Link
               href="/r"
-              className="inline-flex h-9 items-center rounded-md border border-input bg-card px-3.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-9 items-center rounded-full border border-input bg-card px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
             >
               Back to forms
             </Link>

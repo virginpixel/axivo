@@ -768,11 +768,12 @@ async function GeneralTab({ canManage }: { canManage: boolean }) {
     <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-5">
         {canManage ? <LogoUploadForm hasLogo={!!branding.logoStorageKey} /> : null}
-      </div>
-      <div className="space-y-5">
         {canManage ? (
           <TimezoneForm current={general.defaultTimezone ?? "UTC"} timezones={timezones} />
         ) : null}
+        <UploadSettingsForm current={{ maxMb: uploadMaxMb, allowedTypes }} readOnly={!canManage} />
+      </div>
+      <div className="space-y-5">
         {canManage ? (
           <SoftwareUpdateForm
             currentVersion={process.env.AXIVO_VERSION || "dev"}
@@ -781,7 +782,6 @@ async function GeneralTab({ canManage }: { canManage: boolean }) {
         ) : null}
         {canManage ? <TunnelAccessForm status={tunnel} /> : null}
         <MaintenanceForm current={maintenance} readOnly={!canManage} />
-        <UploadSettingsForm current={{ maxMb: uploadMaxMb, allowedTypes }} readOnly={!canManage} />
       </div>
     </div>
   );

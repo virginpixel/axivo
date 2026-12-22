@@ -39,8 +39,9 @@ signed-in people to their own home (Staff to `/me`, IT to the
 dashboard) and everyone else to sign-in:
 - **New ticket**
 - **My tickets**: tickets raised by them or for them
-- **Request something**: the request forms (Document 22), at `/r`
-- **My requests**: requests they submitted or that are for them (phase 3)
+- **Request forms**: the request forms (Document 22), at `/r`
+- **My requests**: requests they raised or that are for them (Document 09
+  Chapter 9)
 
 IT accounts see the same page from a link in the sidebar.
 
@@ -290,7 +291,7 @@ sent and used, and settings changes are recorded in the audit log.
 1. Staff sign-in, tickets, statuses, IT queue, comments, emails and
    in-app alerts, logging for someone, request forms behind sign-in.
 2. Telegram.
-3. My requests, and picking "Requested for" from People.
+3. My requests (done), and picking "Requested for" from People.
 4. Reports and the Tickets dashboard.
 5. Later: replying by email.
 

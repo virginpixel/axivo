@@ -600,6 +600,28 @@ The timeline shows:
 
 Timeline entries are generated automatically from immutable audit events.
 
+---
+
+### What Staff See
+
+After sign-in, staff follow requests at `/me/requests` (Document 26). They see
+the ones they raised and the ones that are for them, and nobody else's:
+
+- Raised by them: sent from their account, or naming them as the requester. The
+  sending account is kept on the request (`submitted_by`).
+- For them: the requested-for person's record.
+- The email address on the request only counts while no person is linked to it.
+
+They see what was asked, each step, who approved it and when, and who the
+current step is waiting for. The reason for a rejection and an approver's
+correction note are shown only to whoever raised the request, who also gets
+them by email. They never see addresses, the audit trail, IT's notes or
+credentials.
+
+Whoever raised a request can open the correction page for an item from here. It
+is the page the emailed link opens, with the same rules. Only IT cancels a
+request.
+
 End of Chapter 9.
 
 ---

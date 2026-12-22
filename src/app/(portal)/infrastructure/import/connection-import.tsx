@@ -122,7 +122,7 @@ export function ConnectionImport() {
 
   if (!preview) {
     return (
-      <Card className="max-w-2xl">
+      <Card className="mx-auto max-w-2xl">
         <CardHeader>
           <CardTitle>Choose a neighbour table</CardTitle>
           <CardDescription>

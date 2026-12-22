@@ -4,11 +4,12 @@ import { assertInCompany, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission, publicAuditContext } from "@/shared/auth/guard";
 import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
-import { parseInput as parse } from "@/shared/validation/common";
+import { parseInput as parse, uuidSchema } from "@/shared/validation/common";
 import { validateToken, consumeToken } from "@/shared/tokens/secure-tokens";
 import { db } from "@/shared/db";
 import { recordAudit } from "@/shared/audit/audit";
 import * as service from "./service";
+import { openMyCorrection } from "./mine";
 import * as assetsService from "@/modules/assets/service";
 import * as credentialsService from "@/modules/credentials/service";
 import {
@@ -21,14 +22,15 @@ import {
 
 export async function submitPublicRequestAction(
   raw: unknown,
-): Promise<ActionResult<{ requestNumber: string; confirmationMessage: string | null }>> {
+): Promise<ActionResult<{ requestId: string; requestNumber: string; confirmationMessage: string | null }>> {
   try {
     // Request forms sit behind sign-in (Doc 26); the action checks too, since
     // a server action can be called without loading its page.
-    const { audit, user } = await requirePermission("tickets.submit");
+    const { audit } = await requirePermission("tickets.submit");
     const input = parse(publicSubmissionSchema, raw);
     const result = await service.submitPublicRequest(audit, input);
     return ok({
+      requestId: result.requestId,
       requestNumber: result.requestNumber,
       confirmationMessage: result.confirmationMessage,
     });
@@ -59,6 +61,16 @@ export async function submitCorrectionAction(
     await service.submitCorrection(context, validation.record.targetId, input);
     await consumeToken(validation.record.id);
     return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** Open the correction page for an item of the signed-in person's own request. */
+export async function openMyCorrectionAction(requestItemId: string): Promise<ActionResult<{ href: string }>> {
+  try {
+    const { user } = await requirePermission("tickets.submit");
+    return ok({ href: await openMyCorrection(user, parse(uuidSchema, requestItemId)) });
   } catch (error) {
     return toActionError(error);
   }

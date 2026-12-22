@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { submitCorrectionAction } from "@/modules/requests/actions";
 import { Button } from "@/shared/ui/button";
@@ -39,6 +40,7 @@ export function CorrectionForm({
   itemLabel,
   participant: initialParticipant,
   showRequestedFor,
+  followHref,
 }: {
   token: string;
   itemDescription: string | null;
@@ -52,6 +54,8 @@ export function CorrectionForm({
   participant: CorrectionParticipant;
   /** Self-service forms have no separate "requested for". */
   showRequestedFor: boolean;
+  /** Their list of requests, when they are signed in. */
+  followHref: string | null;
 }) {
   const { toast } = useToast();
   const [values, setValues] = useState<Record<string, string | string[]>>(currentValues);
@@ -122,6 +126,16 @@ export function CorrectionForm({
             The corrected item has been returned to the approval workflow. You will receive further
             updates by email.
           </p>
+          {followHref ? (
+            <p className="mt-5">
+              <Link
+                href={followHref}
+                className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                My requests
+              </Link>
+            </p>
+          ) : null}
         </CardContent>
       </Card>
     );

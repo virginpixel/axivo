@@ -177,7 +177,7 @@ export function ImportWizard({ companies, types, canImportLogins }: Props) {
   // ------------------------------------------------------------------ step 1
   if (!preview) {
     return (
-      <Card className="max-w-2xl">
+      <Card className="mx-auto max-w-2xl">
         <CardHeader>
           <CardTitle>Choose a file</CardTitle>
           <CardDescription>

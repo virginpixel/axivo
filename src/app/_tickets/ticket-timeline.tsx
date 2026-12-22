@@ -14,7 +14,7 @@ export function TicketTimeline({ ticket }: { ticket: TicketDetail }) {
     event.attachments.map(({ id, fileName }) => ({ id, fileName })),
   );
   return (
-    <ol className="space-y-4">
+    <ol className="space-y-3">
       {ticket.events.map((event) => {
         const isComment = event.type === "COMMENT" || event.type === "INTERNAL_NOTE";
         const assignedTo = event.type === "ASSIGNED" ? (event.data as { toName?: string } | null)?.toName : null;
@@ -28,9 +28,7 @@ export function TicketTimeline({ ticket }: { ticket: TicketDetail }) {
             className={
               event.internal
                 ? "rounded-xl border border-warning/40 bg-warning/10 p-3"
-                : isComment
-                  ? "rounded-xl border bg-card p-3"
-                  : "px-3"
+                : "rounded-xl border bg-card p-3"
             }
           >
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-sm">
