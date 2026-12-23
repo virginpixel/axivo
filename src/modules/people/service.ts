@@ -625,11 +625,11 @@ export async function deletePerson(context: AuditContext, id: string) {
     db.licenseAssignment.count({
       where: { personId: id, status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] }, deletedAt: null },
     }),
-    db.sharedAccount.count({ where: { responsibleId: id, deletedAt: null } }),
+    db.sharedAccountUser.count({ where: { personId: id, endedAt: null, sharedAccount: { deletedAt: null } } }),
   ]);
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `${person.firstName} ${person.lastName} is responsible for ${sharedAccounts} shared account(s). Choose someone else for them before deleting the record.`,
+      `${person.firstName} ${person.lastName} still uses ${sharedAccounts} shared account(s). Take them off those before deleting the record.`,
     );
   }
   if (assets > 0 || apps > 0 || licenses > 0) {

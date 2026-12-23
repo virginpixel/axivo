@@ -473,11 +473,18 @@ A mailbox or sign-in that several people use is a shared account, not a
 person. It holds license seats of its own (Document 10 Chapter 4).
 
 -   It sits in a tab under Licenses and uses the license permissions.
--   One person is always responsible for it. They can be from another
-    property.
--   When that person leaves, their clearance asks for a new one and
-    cannot be completed until it is chosen. The account keeps its
-    licenses (Document 11 Chapter 7).
+-   It lists everyone who uses it. They are equal: nobody owns it. The
+    list can be empty until IT knows who they are.
+-   When one of them leaves, their clearance cannot be completed until IT
+    confirms that the password and MFA are reset and the others have the
+    new details. The same is asked when somebody is taken off the list at
+    any other time. Axivo records this; it never stores the password.
+-   A leaver's own mailbox can be kept for the replacement. The clearance
+    moves its license to an account on hold, which still uses the seat,
+    and IT gives it to the replacement later (Document 11 Chapter 7).
+-   An account on hold is flagged after 60 days. A new person in the same
+    position and department gets a hint about it, never more than a hint:
+    IT can give it to anyone.
 
 ------------------------------------------------------------------------
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { uuidSchema, requiredText, optionalText, dateSchema, nonNegativeDecimal, nullableUuid, nullableDate, nullableDecimal } from "@/shared/validation/common";
+import { uuidSchema, requiredText, optionalText, emailSchema, dateSchema, nonNegativeDecimal, nullableUuid, nullableDate, nullableDecimal } from "@/shared/validation/common";
 
 /** Assets module validation (SDS Doc 11 Ch11). */
 
@@ -140,13 +140,17 @@ export const assetTransferSchema = z
     }
   });
 
-export const clearanceItemStatusSchema = z.enum(["RECEIVED", "MISSING", "DAMAGED"]);
+/** KEPT is for a license that stays with the mailbox until a replacement gets it. */
+export const clearanceItemStatusSchema = z.enum(["RECEIVED", "MISSING", "DAMAGED", "KEPT"]);
 
 export const clearanceVerifySchema = z
   .object({
     clearanceItemId: uuidSchema,
     status: clearanceItemStatusSchema,
     comments: optionalText(1000),
+    /** KEPT only: the address the license stays with, and that its sign-in is blocked. */
+    keptEmail: emailSchema.optional(),
+    signInBlocked: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -158,6 +162,14 @@ export const clearanceVerifySchema = z
         message: "Comments are required when an asset is missing or damaged.",
       });
     }
+    if (value.status === "KEPT") {
+      if (!value.keptEmail) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["keptEmail"], message: "Enter the email the license stays with." });
+      }
+      if (!value.signInBlocked) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["signInBlocked"], message: "Tick this once sign-in is blocked." });
+      }
+    }
   });
 
 export type AssetCategoryInput = z.infer<typeof assetCategorySchema>;
@@ -167,12 +179,4 @@ export type AssignmentCancelInput = z.infer<typeof assignmentCancelSchema>;
 export type MaintenanceInput = z.infer<typeof maintenanceSchema>;
 export type DisposalInput = z.infer<typeof disposalSchema>;
 export type AssetTransferInput = z.infer<typeof assetTransferSchema>;
-export const sharedAccountHandoverSchema = z
-  .object({
-    clearanceId: uuidSchema,
-    sharedAccountId: uuidSchema,
-    responsibleId: z.guid("Pick who takes it over."),
-  })
-  .strict();
-
 export type ClearanceVerifyInput = z.infer<typeof clearanceVerifySchema>;

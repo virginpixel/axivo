@@ -458,7 +458,7 @@ export const STANDARD_REPORTS: ReportDefinition[] = [
         ),
         rowIds: clearances.map((clearance) => clearance.documentId),
         rows: clearances.map((clearance) => {
-          const outstanding = clearance.items.filter((item) => item.status !== "RECEIVED").length;
+          const outstanding = clearance.items.filter((item) => item.status !== "RECEIVED" && item.status !== "KEPT").length;
           return [
             fullName(clearance.person),
             clearance.person.employeeId,

@@ -687,14 +687,14 @@ export async function setLicenseAssignmentStatus(
 }
 
 /** Removal immediately returns the seat to the available pool (Doc 10 Ch4). */
-export async function removeLicenseAssignment(context: AuditContext, id: string, notes?: string) {
-  const existing = await db.licenseAssignment.findFirst({
+export async function removeLicenseAssignment(context: AuditContext, id: string, notes?: string, client?: DbClient) {
+  const existing = await (client ?? db).licenseAssignment.findFirst({
     where: { id, deletedAt: null },
     include: { license: true, person: true, sharedAccount: true },
   });
   if (!existing) throw new NotFoundError("License assignment not found.");
   if (existing.status === "REMOVED") return existing;
-  return db.$transaction(async (tx) => {
+  const run = async (tx: DbClient) => {
     const assignment = await tx.licenseAssignment.update({
       where: { id },
       data: {
@@ -717,5 +717,6 @@ export async function removeLicenseAssignment(context: AuditContext, id: string,
       tx,
     );
     return assignment;
-  });
+  };
+  return client ? run(client) : db.$transaction(run);
 }

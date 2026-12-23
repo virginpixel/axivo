@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { uuidSchema, requiredText, optionalText, dateSchema, positiveInt, nonNegativeDecimal, nullableUuid, emailListSchema, emailSchema } from "@/shared/validation/common";
+import { uuidSchema, requiredText, optionalText, dateSchema, nullableDate, positiveInt, nonNegativeDecimal, nullableUuid, emailListSchema, emailSchema } from "@/shared/validation/common";
 
 /** Licenses module validation (SDS Doc 10 Ch10). */
 
@@ -67,18 +67,70 @@ export const licenseAssignmentSchema = z
     error: "Pick a person or a shared account.",
   });
 
+/** What IT confirms it did in the account's own system; Axivo only records it. */
+export const accountChecksSchema = z
+  .object({
+    passwordReset: z.boolean().default(false),
+    mfaReset: z.boolean().default(false),
+    /** The people who stay on it have the new sign-in details. */
+    detailsGiven: z.boolean().default(false),
+    signInBlocked: z.boolean().default(false),
+    /** Listed by mistake, so there was nothing to reset. */
+    neverHadAccess: z.boolean().default(false),
+  })
+  .strict();
+
+const userIdsSchema = z.array(uuidSchema).max(200).transform((ids) => [...new Set(ids)]);
+
 export const sharedAccountSchema = z
   .object({
     companyId: uuidSchema,
     departmentId: nullableUuid(),
-    responsibleId: z.guid("Pick the person responsible for it."),
     name: requiredText("Name"),
     email: emailSchema,
-    isActive: z.boolean().default(true),
+    /** On hold: nobody uses it, and it waits with its licenses for a replacement. */
+    onHold: z.boolean().default(false),
+    /** Everyone who uses it. */
+    userIds: userIdsSchema.default([]),
+    heldSince: nullableDate(),
+    heldPositionId: nullableUuid(),
+    checks: accountChecksSchema.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (!value.onHold) return;
+    if (value.userIds.length > 0) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["userIds"], message: "Nobody uses an account that is on hold." });
+    }
+    // A day ahead at most: the browser's today can be the server's tomorrow.
+    if (value.heldSince && value.heldSince.getTime() > Date.now() + 86_400_000) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["heldSince"], message: "Pick today or an earlier date." });
+    }
+  });
+
+/** Close an account for good, which frees its licenses. */
+export const closeSharedAccountSchema = z.object({ checks: accountChecksSchema }).strict();
+
+/** Give an account on hold to the replacement as their own. */
+export const giveSharedAccountSchema = z
+  .object({ personId: z.guid("Pick who gets it."), email: emailSchema })
+  .strict();
+
+/** What happens to a leaver's shared account in their clearance (Doc 11 Ch7). */
+export const leaveSharedAccountSchema = z
+  .object({
+    clearanceId: uuidSchema,
+    sharedAccountId: uuidSchema,
+    outcome: z.enum(["IN_USE", "ON_HOLD", "CLOSED"]),
+    /** People added as the leaver comes off. */
+    newUserIds: userIdsSchema.default([]),
+    checks: accountChecksSchema,
   })
   .strict();
 
 export type LicenseInput = z.infer<typeof licenseSchema>;
 export type LicensePurchaseInput = z.infer<typeof licensePurchaseSchema>;
 export type SharedAccountInput = z.infer<typeof sharedAccountSchema>;
+export type AccountChecks = z.infer<typeof accountChecksSchema>;
+export type LeaveSharedAccountInput = z.infer<typeof leaveSharedAccountSchema>;
 export type LicenseAssignmentInput = z.infer<typeof licenseAssignmentSchema>;

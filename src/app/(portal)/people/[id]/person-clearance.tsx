@@ -31,12 +31,14 @@ export interface AssignedAsset {
 export function ClearanceControl({
   personId,
   personName,
+  personEmail,
   clearance,
   sharedAccounts,
   canManage,
 }: {
   personId: string;
   personName: string;
+  personEmail: string;
   clearance: { id: string; items: ClearanceItemView[] } | null;
   sharedAccounts: ClearanceSharedAccounts;
   canManage: boolean;
@@ -80,6 +82,7 @@ export function ClearanceControl({
             <ClearancePanel
               clearanceId={clearance.id}
               personName={personName}
+              personEmail={personEmail}
               items={clearance.items}
               sharedAccounts={sharedAccounts}
               canManage={canManage}

@@ -88,7 +88,18 @@ export default async function PeoplePage({
   ]);
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
 
-  const orgData = { companies, departments, positions, locations };
+  // Seen by those who can give one to the new person.
+  const onHold = canManage && user.permissions.has("licenses.assignments.manage")
+    ? await db.sharedAccount.findMany({
+        where: { deletedAt: null, isActive: true, heldSince: { not: null }, heldPositionId: { not: null }, ...companyScope },
+        orderBy: { heldSince: "asc" },
+        select: { id: true, name: true, email: true, companyId: true, departmentId: true, heldPositionId: true },
+      })
+    : [];
+  const orgData = {
+    companies, departments, positions, locations,
+    onHold: onHold.map(({ heldPositionId, ...account }) => ({ ...account, positionId: heldPositionId! })),
+  };
 
   // People with no account yet, for turning ticket access on in bulk (Doc 26).
   const canManageAccounts = user.permissions.has("people.accounts.manage");

@@ -243,7 +243,7 @@ Historical assignments are never deleted.
 
 ### Business Rules
 
-- Only active employees and active shared accounts may receive new licenses.
+- Only active employees and open shared accounts may receive new licenses.
 - A shared account holds at most one seat of a license.
 - Available license count must be greater than zero before assignment.
 - A removed assignment immediately returns the license to the available pool.
@@ -255,15 +255,31 @@ Historical assignments are never deleted.
 
 A shared account is a mailbox or sign-in several people use, such as a reservations inbox. It uses a seat like a person does.
 
-- Fields: name, email (unique within its company), company, department (optional), responsible person, active or inactive.
-- The responsible person must be an active employee. They can be from another company.
-- An inactive account keeps the licenses it holds and gets no new ones.
+- Fields: name, email (unique within its company), company, department (optional), the people who use it.
+- It uses one seat of a license however many people use it.
+- Only active employees can be added. They can be from another company. Who used it, from when until when, is kept.
+- Taking somebody off needs confirmation that the password and MFA are reset and that those who stay have the new details, or that the person was listed by mistake.
+- It is in use, on hold or closed. Closing it takes everyone off and frees its licenses. A closed account can be reopened.
 - It can move to another company only if that company may use every license it holds.
 - It cannot be deleted while it holds a license.
 - A person, department or company cannot be deleted while shared accounts still depend on it.
-- When the responsible person leaves, their clearance asks who takes the account over (Document 11 Chapter 7).
+- When somebody who uses it leaves, their clearance settles it (Document 11 Chapter 7).
 - Requests give licenses to people only.
-- Managing shared accounts needs `licenses.manage`; giving them a seat needs `licenses.assignments.manage`. Company access applies as it does to people.
+- Managing shared accounts needs `licenses.manage`; giving them a seat, giving one to a replacement, or closing one that holds a license needs `licenses.assignments.manage`. Changing the replacement's primary email also needs `people.manage`. Company access applies as it does to people.
+
+---
+
+### Accounts On Hold
+
+An account on hold has no users and blocked sign-in. It keeps its licenses, and so its seats, for whoever replaces the last person.
+
+- One is made when a clearance keeps the leaver's license, when the last user of a shared account leaves, or by hand.
+- It records who had it, their position and since when it is on hold.
+- Giving it to a replacement moves its licenses to that person without needing a free seat, and makes the renamed address their primary email. The account is then finished and shows who has it.
+- Any active employee can get it, unless their company cannot use its licenses or they already hold the same license.
+- Adding people to it instead makes it a shared account in use.
+- After 60 days on hold it is flagged in the list, and the Shared accounts tab shows how many are.
+- A new person in the same position and department gets a hint in the form and on their profile, until they hold the license.
 
 ---
 
@@ -283,7 +299,8 @@ Audit events:
 - Assignment updated
 - Assignment suspended
 - Assignment removed
-- Shared account created, updated, handed over or deleted
+- License moved to another holder
+- Shared account created, updated, users changed, put on hold, taken off hold, given, closed, reopened or deleted
 
 End of Chapter 4.
 

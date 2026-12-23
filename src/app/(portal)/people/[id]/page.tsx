@@ -32,7 +32,9 @@ import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
 import { PropertyAccessDialog, TicketAccessSwitch } from "./ticket-access";
 import { companyWhere, coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
 import { accessFor } from "@/shared/auth/access";
-import { usableAt } from "@/shared/auth/sharing";
+import { isUsableAt, usableAt } from "@/shared/auth/sharing";
+import { heldForPosition } from "@/modules/licenses/shared-accounts";
+import { GiveAccountButton } from "../../licenses/shared-accounts/shared-account-dialogs";
 
 export const dynamic = "force-dynamic";
 
@@ -87,22 +89,39 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       },
     },
   });
-  // Shared accounts they look after; a clearance asks who takes each one over.
+  // Shared accounts they use; a clearance takes them off each one.
   const sharedAccounts = await db.sharedAccount.findMany({
-    where: { responsibleId: person.id, deletedAt: null },
+    where: { deletedAt: null, users: { some: { personId: person.id, endedAt: null } } },
     orderBy: { name: "asc" },
     include: {
       company: { select: { name: true } },
+      users: {
+        where: { endedAt: null, personId: { not: person.id } },
+        orderBy: { startedAt: "asc" },
+        select: { person: { select: { firstName: true, lastName: true } } },
+      },
       licenseAssignments: { where: { deletedAt: null, status: { not: "REMOVED" } }, include: { license: { select: { name: true } } } },
     },
   });
-  const takeOverPeople =
+  const otherPeople =
     openClearance && canManageAssets && sharedAccounts.length > 0
       ? await db.person.findMany({
           where: { deletedAt: null, isActive: true, id: { not: person.id }, ...companyWhere(user) },
           orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
           select: { id: true, firstName: true, lastName: true, company: { select: { name: true } } },
         })
+      : [];
+
+  // A predecessor's account waiting for this position. Only a hint, and only
+  // while they still hold none of what comes with it.
+  const theirLicenses = person.licenseAssignments.filter((seat) => !seat.deletedAt && seat.status !== "REMOVED").map((seat) => seat.licenseId);
+  const waitingAccounts =
+    canManageLicenseAssignments && person.isActive && !openClearance
+      ? (await heldForPosition(person)).filter((account) =>
+          account.licenseAssignments.length > 0
+            ? account.licenseAssignments.every((seat) => !theirLicenses.includes(seat.licenseId) && isUsableAt(seat.license, person.companyId))
+            : theirLicenses.length === 0,
+        )
       : [];
 
   // Documents linked to this person (handover / clearance forms and any others).
@@ -413,10 +432,19 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                 <ClearanceControl
                   personId={person.id}
                   personName={fullName(person)}
+                  personEmail={person.email}
                   clearance={openClearance ? { id: openClearance.id, items: clearanceItems } : null}
                   sharedAccounts={{
-                    waiting: sharedAccounts.map(({ id, name, email, companyId }) => ({ id, name, email, companyId })),
-                    people: takeOverPeople.map((row) => ({ id: row.id, name: fullName(row), hint: row.company.name })),
+                    waiting: sharedAccounts.map((account) => ({
+                      id: account.id,
+                      name: account.name,
+                      email: account.email,
+                      companyId: account.companyId,
+                      others: account.users.map((row) => fullName(row.person)),
+                      licenses: account.licenseAssignments.map((seat) => seat.license.name),
+                      canClose: coversCompany(user, account.companyId),
+                    })),
+                    people: otherPeople.map((row) => ({ id: row.id, name: fullName(row), hint: row.company.name })),
                   }}
                   canManage={canManageAssets}
                 />
@@ -454,7 +482,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   action={deletePersonAction}
                   id={person.id}
                   entityLabel={fullName(person)}
-                  message={`This removes ${fullName(person)} from People. Allowed only once they hold no assets, applications or licenses; history is retained.`}
+                  message={`This removes ${fullName(person)} from People. Allowed only once they hold no assets, applications or licenses, and use no shared accounts; history is retained.`}
                   successMessage="Employee deleted."
                   redirectTo="/people"
                   variant="button"
@@ -464,6 +492,32 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
           ) : undefined
         }
       />
+
+      {waitingAccounts.map((account) => (
+        <div
+          key={account.id}
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info/40 bg-info/5 px-4 py-3 text-sm"
+        >
+          <div className="min-w-0">
+            <p className="font-medium">An account is on hold for this position</p>
+            <p className="break-words text-muted-foreground">
+              {[account.name, account.email, ...account.licenseAssignments.map((seat) => seat.license.name)].join(" · ")}
+            </p>
+          </div>
+          <GiveAccountButton
+            account={{
+              id: account.id,
+              name: account.name,
+              email: account.email,
+              companyId: account.companyId,
+              licenses: account.licenseAssignments.map((seat) => seat.license.name),
+            }}
+            people={[{ id: person.id, name: fullName(person), hint: person.company.name, email: person.email }]}
+            personId={person.id}
+            canChangeEmail={canManage}
+          />
+        </div>
+      ))}
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
@@ -731,10 +785,10 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         </Section>
 
         {sharedAccounts.length > 0 ? (
-          <Section title="Shared accounts they are responsible for">
+          <Section title="Shared accounts">
             <Table>
               <THead>
-                <TR><TH>Account</TH><TH>Company</TH><TH>Licenses</TH></TR>
+                <TR><TH>Account</TH><TH>Company</TH><TH>Also used by</TH><TH>Licenses</TH></TR>
               </THead>
               <TBody>
                 {sharedAccounts.map((account) => (
@@ -744,6 +798,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                       <p className="text-xs text-muted-foreground">{account.email}</p>
                     </TD>
                     <TD>{account.company.name}</TD>
+                    <TD>{account.users.map((row) => fullName(row.person)).join(", ") || "Nobody"}</TD>
                     <TD>{account.licenseAssignments.map((seat) => seat.license.name).join(", ") || "None"}</TD>
                   </TR>
                 ))}

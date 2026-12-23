@@ -5,6 +5,7 @@ import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/s
 import { signatureHash } from "@/shared/audit/signature";
 import { handoverTerms, HANDOVER_TERMS_VERSION } from "./handover-terms";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { assertCanHold, holdForReplacement } from "@/modules/licenses/shared-accounts";
 import { createGeneratedPdf } from "@/modules/documents/service";
 import { renderPdf } from "@/shared/pdf/pdf";
 import { headerLogos } from "@/modules/organization/logo";
@@ -1113,7 +1114,8 @@ export async function startClearance(context: AuditContext, personId: string, no
   const [assetAssignments, appAssignments, licenseAssignments] = await Promise.all([
     db.assetAssignment.findMany({ where: { personId, status: "ASSIGNED", deletedAt: null }, include: { asset: true } }),
     db.applicationAssignment.findMany({ where: { personId, status: "ACTIVE", deletedAt: null }, include: { application: true } }),
-    db.licenseAssignment.findMany({ where: { personId, status: "ACTIVE", deletedAt: null }, include: { license: true } }),
+    // A suspended seat is still paid for, so it has to be settled as well.
+    db.licenseAssignment.findMany({ where: { personId, status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] }, deletedAt: null }, include: { license: true } }),
   ]);
   const totalItems = assetAssignments.length + appAssignments.length + licenseAssignments.length;
 
@@ -1207,12 +1209,22 @@ export async function verifyClearanceItem(context: AuditContext, input: Clearanc
     item.applicationAssignment?.application.name ??
     item.licenseAssignment?.license.name ??
     "item";
+  const keep = input.status === "KEPT";
+  if (keep) {
+    if (item.kind !== "LICENSE") throw new BusinessRuleError("Only a license can be kept for a replacement.");
+    // Nothing moves until the clearance completes; this only says early that it could not.
+    await assertCanHold(item.clearance.companyId, input.keptEmail!);
+  }
+  const comments = keep
+    ? [`Sign-in blocked. Kept with ${input.keptEmail} for a replacement.`, input.comments].filter(Boolean).join(" ")
+    : (input.comments ?? null);
   return db.$transaction(async (tx) => {
     await tx.clearanceItem.update({
       where: { id: item.id },
       data: {
         status: input.status,
-        comments: input.comments ?? null,
+        comments,
+        keptEmail: keep ? input.keptEmail! : null,
         verifiedAt: new Date(),
         verifiedById: context.actorUserId ?? null,
       },
@@ -1222,7 +1234,9 @@ export async function verifyClearanceItem(context: AuditContext, input: Clearanc
       {
         module: MODULE,
         eventType: "clearance.item_verified",
-        action: `Verified ${item.kind.toLowerCase()} "${label}" as ${input.status}`,
+        action: keep
+          ? `Kept license "${label}" with ${input.keptEmail} for a replacement`
+          : `Verified ${item.kind.toLowerCase()} "${label}" as ${input.status}`,
         targetType: "clearance_item",
         targetId: item.id,
         targetLabel: label,
@@ -1231,6 +1245,31 @@ export async function verifyClearanceItem(context: AuditContext, input: Clearanc
       tx,
     );
   });
+}
+
+/** Back to not verified, for a license marked the wrong way. */
+export async function undoClearanceItem(context: AuditContext, clearanceItemId: string) {
+  const item = await db.clearanceItem.findFirst({
+    where: { id: clearanceItemId },
+    include: { clearance: true, licenseAssignment: { include: { license: true } } },
+  });
+  if (!item) throw new NotFoundError("Clearance item not found.");
+  if (item.clearance.status !== "IN_PROGRESS") throw new BusinessRuleError("This clearance is no longer in progress.");
+  if (item.kind !== "LICENSE") throw new BusinessRuleError("Only a license can be chosen again.");
+  await db.clearanceItem.update({
+    where: { id: item.id },
+    data: { status: "PENDING", comments: null, keptEmail: null, verifiedAt: null, verifiedById: null },
+  });
+  await recordAudit(
+    { ...context, companyId: item.clearance.companyId },
+    {
+      module: MODULE,
+      eventType: "clearance.item_reopened",
+      action: `Marked license "${item.licenseAssignment?.license.name ?? "license"}" as not verified`,
+      targetType: "clearance_item",
+      targetId: item.id,
+    },
+  );
 }
 
 export async function completeClearance(
@@ -1263,21 +1302,34 @@ export async function completeClearance(
     );
   }
 
-  // A shared account always has somebody looking after it, so each of the
-  // leaver's goes to someone else first (Doc 10 Ch4).
-  const sharedAccounts = await db.sharedAccount.count({ where: { responsibleId: clearance.personId, deletedAt: null } });
+  // A leaver still knows the password of every shared account they use, so
+  // each is settled first (Doc 10 Ch4).
+  const sharedAccounts = await db.sharedAccountUser.count({
+    where: { personId: clearance.personId, endedAt: null, sharedAccount: { deletedAt: null } },
+  });
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `${sharedAccounts} shared account(s) still belong to this employee. Choose who takes them over before completing clearance.`,
+      `This employee still uses ${sharedAccounts} shared account(s). Take them off each one before completing clearance.`,
     );
+  }
+
+  // Licenses kept for the replacement, by the address they stay with. One
+  // removed by hand in the meantime is no longer there to keep.
+  const kept = new Map<string, string[]>();
+  for (const item of clearance.items) {
+    if (item.status !== "KEPT" || !item.keptEmail || !item.licenseAssignment || item.licenseAssignment.status === "REMOVED") continue;
+    kept.set(item.keptEmail, [...(kept.get(item.keptEmail) ?? []), item.licenseAssignment.id]);
   }
 
   const now = new Date();
   await db.$transaction(async (tx) => {
-    await tx.clearance.update({
-      where: { id: clearanceId },
+    // Two people completing it at once must not both succeed.
+    const completed = await tx.clearance.updateMany({
+      where: { id: clearanceId, status: "IN_PROGRESS" },
       data: { status: "COMPLETED", completedAt: now, completedById: context.actorUserId ?? null },
     });
+    if (completed.count !== 1) throw new BusinessRuleError("This clearance is not in progress.");
+    for (const [email, seatIds] of kept) await holdForReplacement(context, tx, clearance.person, email, seatIds);
     for (const item of clearance.items) {
       if (item.kind === "ASSET" && item.assetAssignment) {
         // Received assets return to the pool; missing/damaged go out of order.
@@ -1293,7 +1345,7 @@ export async function completeClearance(
           where: { id: item.applicationAssignment.id },
           data: { status: "REMOVED", removedAt: now, removalReason: "Employee clearance" },
         });
-      } else if (item.kind === "LICENSE" && item.licenseAssignment) {
+      } else if (item.kind === "LICENSE" && item.licenseAssignment && item.status !== "KEPT") {
         // Return the license seat to the pool.
         await tx.licenseAssignment.update({
           where: { id: item.licenseAssignment.id },
@@ -1360,7 +1412,7 @@ export async function completeClearance(
                 return [type, item.licenseAssignment.license.name, "seat", item.status, item.comments ?? "None"];
               }
               if (item.kind === "SHARED_ACCOUNT" && item.sharedAccount) {
-                return ["Shared account", item.sharedAccount.name, item.sharedAccount.email, "HANDED OVER", item.comments ?? "None"];
+                return ["Shared account", item.sharedAccount.name, item.sharedAccount.email, item.status === "KEPT" ? "ON HOLD" : "DONE", item.comments ?? "None"];
               }
               return [type, "None", "None", item.status, item.comments ?? "None"];
             }),

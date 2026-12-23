@@ -224,6 +224,8 @@ enum ClearanceItemStatus {
   RECEIVED
   MISSING
   DAMAGED
+  /// Kept for the leaver's replacement instead of being given back.
+  KEPT
 }
 
 enum ContractStatus {
@@ -459,8 +461,9 @@ model Position {
   deletedAt   DateTime? @map("deleted_at")
   deletedById String?   @map("deleted_by") @db.Uuid
 
-  company Company  @relation(fields: [companyId], references: [id])
-  people  Person[]
+  company      Company         @relation(fields: [companyId], references: [id])
+  people       Person[]
+  heldAccounts SharedAccount[]
 
   @@unique([companyId, name])
   @@index([companyId, isActive])
@@ -577,7 +580,9 @@ model Person {
   departmentHeadOf        DepartmentHead[]
   applicationAssignments  ApplicationAssignment[]
   licenseAssignments      LicenseAssignment[]
-  sharedAccounts          SharedAccount[]
+  sharedAccountUses       SharedAccountUser[]
+  sharedAccountsHeldFrom  SharedAccount[]          @relation("SharedAccountHeldFrom")
+  sharedAccountsGiven     SharedAccount[]          @relation("SharedAccountGivenTo")
   assetAssignments        AssetAssignment[]
   credentialDeliveries    CredentialDelivery[]
   requestsAsRequester     Request[]                @relation("request_requester")
@@ -1121,11 +1126,17 @@ model SharedAccount {
   id            String    @id @default(uuid()) @db.Uuid
   companyId     String    @map("company_id") @db.Uuid
   departmentId  String?   @map("department_id") @db.Uuid
-  /// Whoever looks after it. Not always from the same company.
-  responsibleId String    @map("responsible_id") @db.Uuid
   name          String    @map("name")
   email         String    @map("email")
+  /// False once it is closed or given to one person. It holds no license then.
   isActive      Boolean   @default(true) @map("is_active")
+  /// Set while nobody uses it and it is kept, with its licenses, for a
+  /// replacement. The position is what a new person is matched on.
+  heldSince      DateTime? @map("held_since")
+  heldFromId     String?   @map("held_from_id") @db.Uuid
+  heldPositionId String?   @map("held_position_id") @db.Uuid
+  givenToId      String?   @map("given_to_id") @db.Uuid
+  givenAt        DateTime? @map("given_at")
   createdAt     DateTime  @default(now()) @map("created_at")
   createdById   String?   @map("created_by") @db.Uuid
   updatedAt     DateTime  @updatedAt @map("updated_at")
@@ -1135,13 +1146,35 @@ model SharedAccount {
 
   company            Company             @relation(fields: [companyId], references: [id])
   department         Department?         @relation(fields: [departmentId], references: [id])
-  responsible        Person              @relation(fields: [responsibleId], references: [id])
+  heldFrom           Person?             @relation("SharedAccountHeldFrom", fields: [heldFromId], references: [id])
+  heldPosition       Position?           @relation(fields: [heldPositionId], references: [id])
+  givenTo            Person?             @relation("SharedAccountGivenTo", fields: [givenToId], references: [id])
+  users              SharedAccountUser[]
   licenseAssignments LicenseAssignment[]
   clearanceItems     ClearanceItem[]
 
   @@unique([companyId, email])
-  @@index([responsibleId])
+  @@index([heldSince])
   @@map("shared_accounts")
+}
+
+/// Someone who uses a shared account, from when until when. They are on it now
+/// while endedAt is empty, which the database allows once per person.
+model SharedAccountUser {
+  id              String    @id @default(uuid()) @db.Uuid
+  sharedAccountId String    @map("shared_account_id") @db.Uuid
+  personId        String    @map("person_id") @db.Uuid
+  startedAt       DateTime  @default(now()) @map("started_at")
+  startedById     String?   @map("started_by") @db.Uuid
+  endedAt         DateTime? @map("ended_at")
+  endedById       String?   @map("ended_by") @db.Uuid
+
+  sharedAccount SharedAccount @relation(fields: [sharedAccountId], references: [id], onDelete: Cascade)
+  person        Person        @relation(fields: [personId], references: [id], onDelete: Restrict)
+
+  @@index([sharedAccountId, endedAt])
+  @@index([personId, endedAt])
+  @@map("shared_account_users")
 }
 
 model LicenseAssignment {
@@ -1497,10 +1530,12 @@ model ClearanceItem {
   assetAssignmentId       String?             @map("asset_assignment_id") @db.Uuid
   applicationAssignmentId String?             @map("application_assignment_id") @db.Uuid
   licenseAssignmentId     String?             @map("license_assignment_id") @db.Uuid
-  /// A shared account the leaver handed to somebody else during the clearance.
+  /// A shared account the leaver was taken off during the clearance.
   sharedAccountId         String?             @map("shared_account_id") @db.Uuid
   status                  ClearanceItemStatus @default(PENDING) @map("status")
   comments                String?             @map("comments")
+  /// The address a KEPT license stays with.
+  keptEmail               String?             @map("kept_email")
   verifiedAt              DateTime?           @map("verified_at")
   verifiedById            String?             @map("verified_by") @db.Uuid
   createdAt               DateTime            @default(now()) @map("created_at")

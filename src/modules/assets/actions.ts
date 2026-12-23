@@ -9,7 +9,8 @@ import { ok, toActionError, BusinessRuleError, NotFoundError, type ActionResult 
 import { parseInput as parse } from "@/shared/validation/common";
 import { z } from "zod";
 import { uuidSchema } from "@/shared/validation/common";
-import { handOverSharedAccount } from "@/modules/licenses/shared-accounts";
+import { leaveSharedAccount } from "@/modules/licenses/shared-accounts";
+import { leaveSharedAccountSchema } from "@/modules/licenses/validators";
 import * as service from "./service";
 import {
   assetCategorySchema,
@@ -21,7 +22,6 @@ import {
   disposalSchema,
   assetTransferSchema,
   clearanceVerifySchema,
-  sharedAccountHandoverSchema,
 } from "./validators";
 
 /** Assets server actions (SDS Doc 11). */
@@ -343,14 +343,31 @@ export async function verifyClearanceItemAction(raw: unknown): Promise<ActionRes
   }
 }
 
-/** Give one of the leaver's shared accounts to somebody else (Doc 11 Ch7). */
-export async function handOverSharedAccountAction(raw: unknown): Promise<ActionResult<undefined>> {
+/** Mark a verified license as not verified yet, to choose again (Doc 11 Ch7). */
+export async function undoClearanceItemAction(clearanceItemId: string): Promise<ActionResult<undefined>> {
   try {
     const { audit, user } = await requirePermission("assets.assignments.manage");
-    const input = parse(sharedAccountHandoverSchema, raw);
+    await requireInScope(user, "clearanceItem", clearanceItemId);
+    await service.undoClearanceItem(audit, clearanceItemId);
+    revalidatePath("/people", "layout");
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/**
+ * Take the leaver off one of their shared accounts (Doc 11 Ch7). They can be on
+ * another property's account; closing that one is left to those who cover it.
+ */
+export async function leaveSharedAccountAction(raw: unknown): Promise<ActionResult<undefined>> {
+  try {
+    const { audit, user } = await requirePermission("assets.assignments.manage");
+    const input = parse(leaveSharedAccountSchema, raw);
     await requireInScope(user, "clearance", input.clearanceId);
-    await requireInScope(user, "person", input.responsibleId);
-    await handOverSharedAccount(audit, input);
+    for (const personId of input.newUserIds) await requireInScope(user, "person", personId);
+    if (input.outcome === "CLOSED") await requireInScope(user, "sharedAccount", input.sharedAccountId);
+    await leaveSharedAccount(audit, input);
     revalidatePath("/licenses", "layout");
     revalidatePath("/people", "layout");
     return ok(undefined);

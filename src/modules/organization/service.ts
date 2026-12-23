@@ -161,7 +161,7 @@ export async function deleteDepartment(context: AuditContext, id: string) {
       `"${department.name}" still has ${people} employee(s). Reassign them before deleting it.`,
     );
   }
-  const sharedAccounts = await db.sharedAccount.count({ where: { departmentId: id, deletedAt: null } });
+  const sharedAccounts = await db.sharedAccount.count({ where: { departmentId: id, deletedAt: null, isActive: true } });
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
       `"${department.name}" still has ${sharedAccounts} shared account(s). Move them before deleting it.`,
@@ -205,6 +205,8 @@ export async function deletePosition(context: AuditContext, id: string) {
     );
   }
   return db.$transaction(async (tx) => {
+    // An account on hold for it stays on hold, for no position in particular.
+    await tx.sharedAccount.updateMany({ where: { heldPositionId: id }, data: { heldPositionId: null } });
     await tx.position.update({
       where: { id },
       data: {

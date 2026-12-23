@@ -40,6 +40,8 @@ export interface OrgData {
   departments: { id: string; name: string; companyId: string }[];
   positions: { id: string; name: string; companyId: string }[];
   locations: { id: string; name: string; companyId: string }[];
+  /** Accounts waiting for a replacement in a position (Doc 10 Ch4). */
+  onHold?: { id: string; name: string; email: string; companyId: string; departmentId: string | null; positionId: string }[];
 }
 
 /**
@@ -237,6 +239,17 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
   const positions = orgData.positions.filter((p) => p.companyId === form.companyId);
   const locations = orgData.locations.filter((l) => l.companyId === form.companyId);
 
+  // A reminder while adding someone, so they are not given a new license by mistake.
+  const waiting =
+    person || form.isThirdParty || !form.positionId
+      ? []
+      : (orgData.onHold ?? []).filter(
+          (account) =>
+            account.companyId === form.companyId &&
+            account.positionId === form.positionId &&
+            (!account.departmentId || account.departmentId === form.departmentId),
+        );
+
   async function submit() {
     const payload = {
       companyId: form.companyId,
@@ -388,6 +401,17 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             />
             <FieldError message={fieldErrors.positionId} />
           </div>
+          {waiting.length > 0 ? (
+            <div className="rounded-md border border-info/40 bg-info/5 px-3 py-2 text-sm sm:col-span-2">
+              <p className="font-medium">On hold for this position</p>
+              <ul className="mt-0.5 text-muted-foreground">
+                {waiting.map((account) => (
+                  <li key={account.id} className="break-words">{account.name} · {account.email}</li>
+                ))}
+              </ul>
+              <p className="mt-1 text-muted-foreground">You can give it to them from their profile once they are added.</p>
+            </div>
+          ) : null}
           <div>
             <Label htmlFor="p-location">{form.isThirdParty ? "Location (their outlet)" : "Location"}</Label>
             <Combobox

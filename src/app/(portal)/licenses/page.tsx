@@ -131,7 +131,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
         }
       />
 
-      <LicenseTabs active="licenses" />
+      <LicenseTabs active="licenses" user={user} />
 
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Purchased seats" value={totals.purchased} />

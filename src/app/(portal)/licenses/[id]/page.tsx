@@ -325,12 +325,12 @@ export default async function LicenseDetailPage({
 }
 
 /** Who holds the seat, with a shared account's address so it is not read as a person. */
-function Holder({ seat }: { seat: { person: { firstName: string; lastName: string } | null; sharedAccount: { name: string; email: string } | null } }) {
+function Holder({ seat }: { seat: { person: { firstName: string; lastName: string } | null; sharedAccount: { name: string; email: string; heldSince: Date | null } | null } }) {
   return (
     <>
       {holderName(seat)}
       {seat.sharedAccount ? (
-        <p className="text-xs font-normal text-muted-foreground">Shared account · {seat.sharedAccount.email}</p>
+        <p className="text-xs font-normal text-muted-foreground">{seat.sharedAccount.heldSince ? "On hold" : "Shared account"} · {seat.sharedAccount.email}</p>
       ) : null}
     </>
   );

@@ -69,7 +69,8 @@ export function PersonPicker({
   );
 }
 
-function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreated: (person: PersonOption) => void }) {
+/** Add a person without leaving the form. */
+export function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreated: (person: PersonOption) => void }) {
   const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const blank = { firstName: "", lastName: "", email: "", employeeId: "", departmentId: "", positionId: "" };

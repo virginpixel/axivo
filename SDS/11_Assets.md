@@ -446,7 +446,11 @@ The document includes:
 - Historical assignments remain unchanged.
 - Missing or damaged assets require comments.
 - Clearance completion updates assignment status where applicable.
-- Shared accounts the employee is responsible for are listed, and IT chooses the new responsible person for each one there. Clearance cannot be completed until every one has been handed over. The accounts keep their licenses, and the clearance document lists who took them over.
+- Each license is either disabled, which frees the seat, or kept for the replacement. Keeping one needs the mailbox address and confirmation that its sign-in is blocked. It moves to an account on hold when the clearance completes (Document 10 Chapter 4). The choice can be undone until then.
+- Shared accounts the employee uses are listed. Clearance cannot be completed until they are off every one.
+- While others still use it, IT confirms the password and MFA reset and that the others have the new details. If nobody else does, IT picks new users, puts it on hold or closes it. Closing is left to those who cover the property it belongs to.
+- Taking somebody off a shared account happens at once and stays done if the clearance is cancelled, because the password has been reset by then.
+- The clearance document lists what was done with each license and shared account, and by whom.
 
 ---
 

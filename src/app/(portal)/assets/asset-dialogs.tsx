@@ -20,7 +20,8 @@ import {
   verifyClearanceItemAction,
   completeClearanceAction,
   cancelClearanceAction,
-  handOverSharedAccountAction,
+  leaveSharedAccountAction,
+  undoClearanceItemAction,
   removeClearanceItemAction,
 } from "@/modules/assets/actions";
 import {
@@ -38,6 +39,7 @@ import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared
 import { Combobox } from "@/shared/ui/combobox";
 import { PersonPicker } from "@/shared/ui/person-picker";
 import { PersonMultiPicker } from "@/shared/ui/person-multi-picker";
+import { NO_CHECKS, ResetChecks, resetConfirmed, Tick, type Checks } from "../licenses/shared-accounts/account-checks";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Badge, StatusBadge } from "@/shared/ui/badge";
 import { CUSTOM_FIELD_PLACEHOLDERS, type CustomFieldFormat } from "@/modules/catalogs/format";
@@ -1058,22 +1060,35 @@ export interface ClearanceItemView {
   comments: string | null;
 }
 
-/** The leaver's shared accounts still waiting for somebody else (Doc 11 Ch7). */
+/** The shared accounts the leaver still uses (Doc 11 Ch7). */
 export interface ClearanceSharedAccounts {
-  waiting: { id: string; name: string; email: string; companyId: string }[];
-  /** Who can take one over. */
+  waiting: {
+    id: string;
+    name: string;
+    email: string;
+    companyId: string;
+    /** Everyone else who uses it. */
+    others: string[];
+    licenses: string[];
+    /** Closing is left to those who cover the property it belongs to. */
+    canClose: boolean;
+  }[];
+  /** Who can be added to one. */
   people: PersonOption[];
 }
 
 export function ClearancePanel({
   clearanceId,
   personName,
+  personEmail,
   items,
   sharedAccounts,
   canManage,
 }: {
   clearanceId: string;
   personName: string;
+  /** The address a kept license stays with, unless another is given. */
+  personEmail: string;
   items: ClearanceItemView[];
   sharedAccounts: ClearanceSharedAccounts;
   canManage: boolean;
@@ -1144,12 +1159,12 @@ export function ClearancePanel({
                 <h4 className="mb-1.5 label-caps text-muted-foreground">{group.title}</h4>
                 {waiting.length > 0 ? (
                   <p className="mb-2 text-sm text-muted-foreground">
-                    Choose who takes each one over. The account keeps its licenses.
+                    {personName} knows the password of each one. Reset it before taking them off.
                   </p>
                 ) : null}
                 <ul className="space-y-2">
                   {waiting.map((account) => (
-                    <SharedAccountHandoverRow
+                    <SharedAccountLeaveRow
                       key={account.id}
                       clearanceId={clearanceId}
                       account={account}
@@ -1158,7 +1173,7 @@ export function ClearancePanel({
                     />
                   ))}
                   {groupItems.map((item) => (
-                    <ClearanceItemRow key={item.id} item={item} canManage={canManage} />
+                    <ClearanceItemRow key={item.id} item={item} personEmail={personEmail} canManage={canManage} />
                   ))}
                 </ul>
               </div>
@@ -1170,7 +1185,10 @@ export function ClearancePanel({
   );
 }
 
-function SharedAccountHandoverRow({
+type LeaveOutcome = "IN_USE" | "ON_HOLD" | "CLOSED";
+
+/** Take the leaver off one shared account, and settle it when nobody else uses it. */
+function SharedAccountLeaveRow({
   clearanceId,
   account,
   people,
@@ -1182,49 +1200,141 @@ function SharedAccountHandoverRow({
   canManage: boolean;
 }) {
   const { run, loading, fieldErrors } = useAction();
-  const [responsibleId, setResponsibleId] = useState("");
+  const alone = account.others.length === 0;
+  const [outcome, setOutcome] = useState<LeaveOutcome>("IN_USE");
+  const [newUserIds, setNewUserIds] = useState<string[]>([]);
+  const [checks, setChecks] = useState<Checks>(NO_CHECKS);
+  const remaining = [...account.others, ...newUserIds.map((id) => people.find((person) => person.id === id)?.name ?? "the new person")];
+  const ready = outcome === "IN_USE" ? remaining.length > 0 && resetConfirmed(checks, remaining.length) : checks.signInBlocked;
+
   return (
-    <li className="rounded-md border bg-card p-2.5 text-sm">
+    <li className="space-y-3 rounded-md border bg-card p-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-32 font-medium">{account.name}</span>
-        <span className="text-muted-foreground">{account.email}</span>
+        <div className="min-w-0">
+          <p className="font-medium">{account.name}</p>
+          <p className="break-words text-xs text-muted-foreground">
+            {account.email} · {alone ? "nobody else uses it" : `also used by ${account.others.join(", ")}`}
+          </p>
+        </div>
         <span className="ml-auto">
           <StatusBadge status="PENDING" />
         </span>
       </div>
       {canManage ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Label htmlFor={`clr-owner-${account.id}`} className="sr-only">New responsible person for {account.name}</Label>
-          <div className="min-w-56 flex-1">
-            <PersonPicker
-              id={`clr-owner-${account.id}`}
-              value={responsibleId}
-              people={people}
-              companyId={account.companyId}
-              placeholder="Choose the new responsible person"
-              onChange={setResponsibleId}
-            />
+        <>
+          {alone ? (
+            <div>
+              <Label htmlFor={`clr-outcome-${account.id}`}>What happens to it</Label>
+              <Select
+                id={`clr-outcome-${account.id}`}
+                value={outcome}
+                onChange={(event) => {
+                  setOutcome(event.target.value as LeaveOutcome);
+                  setChecks(NO_CHECKS);
+                }}
+              >
+                <option value="IN_USE">Someone else uses it now</option>
+                <option value="ON_HOLD">Keep it on hold for a replacement</option>
+                {account.canClose ? <option value="CLOSED">Close it</option> : null}
+              </Select>
+              {outcome === "CLOSED" && account.licenses.length > 0 ? (
+                <HelperText>Frees {account.licenses.join(", ")} for someone else.</HelperText>
+              ) : null}
+              {outcome === "ON_HOLD" && account.licenses.length > 0 ? (
+                <HelperText>It keeps {account.licenses.join(", ")}.</HelperText>
+              ) : null}
+            </div>
+          ) : null}
+          {alone && outcome === "IN_USE" ? (
+            <div>
+              <Label htmlFor={`clr-users-${account.id}`} required>Used by</Label>
+              <PersonMultiPicker
+                id={`clr-users-${account.id}`}
+                values={newUserIds}
+                people={people}
+                companyId={account.companyId}
+                placeholder="Choose who uses it now"
+                onChange={setNewUserIds}
+              />
+              <FieldError message={fieldErrors.userIds} />
+            </div>
+          ) : null}
+          {outcome === "IN_USE" ? (
+            <ResetChecks value={checks} onChange={setChecks} remaining={remaining} allowMistake={!alone} />
+          ) : (
+            <Tick checked={checks.signInBlocked} onChange={(signInBlocked) => setChecks({ ...NO_CHECKS, signInBlocked })}>
+              Sign-in is blocked
+            </Tick>
+          )}
+          <FieldError message={fieldErrors.checks} />
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              loading={loading}
+              disabled={!ready}
+              onClick={() =>
+                run(
+                  () =>
+                    leaveSharedAccountAction({
+                      clearanceId,
+                      sharedAccountId: account.id,
+                      outcome,
+                      newUserIds: outcome === "IN_USE" ? newUserIds : [],
+                      checks,
+                    }),
+                  { successMessage: `Taken off ${account.name}.` },
+                )
+              }
+            >
+              {outcome === "CLOSED" ? "Close account" : outcome === "ON_HOLD" ? "Put on hold" : "Take them off"}
+            </Button>
           </div>
-          <Button
-            size="sm"
-            loading={loading}
-            disabled={!responsibleId}
-            onClick={() =>
-              run(() => handOverSharedAccountAction({ clearanceId, sharedAccountId: account.id, responsibleId }), {
-                successMessage: `${account.name} handed over.`,
-              })
-            }
-          >
-            Hand over
-          </Button>
-        </div>
+        </>
       ) : null}
-      <FieldError message={fieldErrors.responsibleId} />
     </li>
   );
 }
 
-function ClearanceItemRow({ item, canManage }: { item: ClearanceItemView; canManage: boolean }) {
+/** Keep a license with the leaver's mailbox until a replacement gets it. */
+function KeepLicenseForm({ itemId, personEmail, onClose }: { itemId: string; personEmail: string; onClose: () => void }) {
+  const { run, loading, fieldErrors } = useAction();
+  const [email, setEmail] = useState(personEmail);
+  const [blocked, setBlocked] = useState(false);
+  return (
+    <div className="w-full space-y-3 border-t pt-3">
+      <p className="text-muted-foreground">
+        The mailbox waits under Shared accounts with this license. Give it to the replacement from there.
+      </p>
+      <div>
+        <Label htmlFor={`clr-keep-${itemId}`} required>Mailbox</Label>
+        <Input id={`clr-keep-${itemId}`} type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+        <FieldError message={fieldErrors.keptEmail} />
+      </div>
+      <Tick checked={blocked} onChange={setBlocked}>Sign-in is blocked</Tick>
+      <FieldError message={fieldErrors.signInBlocked} />
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="outline" onClick={onClose}>Cancel</Button>
+        <Button
+          size="sm"
+          loading={loading}
+          disabled={!blocked || !email}
+          onClick={() =>
+            run(() => verifyClearanceItemAction({ clearanceItemId: itemId, status: "KEPT", keptEmail: email, signInBlocked: blocked }), {
+              successMessage: "Kept for the replacement.",
+              onSuccess: onClose,
+            })
+          }
+        >
+          Keep license
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ClearanceItemRow({ item, personEmail, canManage }: { item: ClearanceItemView; personEmail: string; canManage: boolean }) {
+  const { run: runUndo, loading: undoing } = useAction();
+  const [keeping, setKeeping] = useState(false);
   const { run, loading } = useAction();
   const { run: runRemove, loading: removing } = useAction();
   const [comments, setComments] = useState(item.comments ?? "");
@@ -1240,8 +1350,21 @@ function ClearanceItemRow({ item, canManage }: { item: ClearanceItemView; canMan
       <span className="ml-auto flex items-center gap-2">
         {item.kind === "SHARED_ACCOUNT" ? (
           <>
-            <span className="text-muted-foreground">{item.comments}</span>
-            <Badge variant="success">Handed over</Badge>
+            <Badge variant={item.status === "KEPT" ? "info" : "success"}>{item.status === "KEPT" ? "On hold" : "Done"}</Badge>
+          </>
+        ) : item.kind === "LICENSE" && item.status !== "PENDING" ? (
+          <>
+            <Badge variant={item.status === "KEPT" ? "info" : "success"}>{item.status === "KEPT" ? "Kept" : "Disabled"}</Badge>
+            {canManage ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                loading={undoing}
+                onClick={() => runUndo(() => undoClearanceItemAction(item.id), { successMessage: "Choose again." })}
+              >
+                Undo
+              </Button>
+            ) : null}
           </>
         ) : (
           <StatusBadge status={item.status} />
@@ -1259,6 +1382,9 @@ function ClearanceItemRow({ item, canManage }: { item: ClearanceItemView; canMan
           >
             <Trash2 className="h-4 w-4 text-muted-foreground" />
           </Button>
+        ) : null}
+        {canManage && item.status === "PENDING" && item.kind === "LICENSE" && !keeping ? (
+          <Button variant="outline" size="sm" onClick={() => setKeeping(true)}>Keep for replacement</Button>
         ) : null}
         {canManage && item.status === "PENDING" ? (
           <DropdownMenu.Root>
@@ -1303,6 +1429,12 @@ function ClearanceItemRow({ item, canManage }: { item: ClearanceItemView; canMan
           </DropdownMenu.Root>
         ) : null}
       </span>
+      {item.comments && (item.status === "KEPT" || item.kind === "SHARED_ACCOUNT") ? (
+        <p className="w-full text-xs text-muted-foreground">{item.comments}</p>
+      ) : null}
+      {keeping && item.status === "PENDING" ? (
+        <KeepLicenseForm itemId={item.id} personEmail={personEmail} onClose={() => setKeeping(false)} />
+      ) : null}
     </li>
   );
 }
