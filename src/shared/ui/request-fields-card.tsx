@@ -144,9 +144,9 @@ export function RequestFieldsCard({
 }
 
 function RequestFieldDialog({ owner, field }: { owner: RequestFieldOwner; field?: RequestFieldRecord }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     label: field?.label ?? "",
     fieldType: field?.fieldType ?? "TEXT",
     placeholder: field?.placeholder ?? "",
@@ -154,6 +154,7 @@ function RequestFieldDialog({ owner, field }: { owner: RequestFieldOwner; field?
     isRequired: field?.isRequired ?? false,
     displayOrder: field?.displayOrder ?? 0,
   });
+  const [form, setForm] = useState(initial);
   const [options, setOptions] = useState<string[]>(field?.options ?? []);
   const [optionDraft, setOptionDraft] = useState("");
   const needsOptions = isChoiceType(form.fieldType);
@@ -170,7 +171,18 @@ function RequestFieldDialog({ owner, field }: { owner: RequestFieldOwner; field?
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setForm(initial());
+          setOptions(field?.options ?? []);
+          setOptionDraft("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {field ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${field.label}`} title="Edit">

@@ -70,7 +70,7 @@ export function PersonPicker({
 }
 
 function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreated: (person: PersonOption) => void }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const blank = { firstName: "", lastName: "", email: "", employeeId: "", departmentId: "", positionId: "" };
   const [form, setForm] = useState(blank);
@@ -104,7 +104,6 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
         successMessage: "Person created.",
         onSuccess: (data) => {
           onCreated({ id: data.value, name: data.label, hint: form.employeeId });
-          setForm(blank);
           setOpen(false);
         },
       },
@@ -112,7 +111,16 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setForm(blank);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="icon" aria-label="Add new person" title="Add new person" disabled={!companyId}>
           <UserPlus className="h-4 w-4" />

@@ -92,18 +92,15 @@ export function PropertyAccessDialog({
   const [every, setEvery] = useState(all);
   const { run, loading } = useAction();
   const others = companies.filter((company) => company.id !== homeCompany.id);
+  // A closed dialog keeps what was picked, so every opening starts afresh.
+  function openDialog() {
+    setChosen(selected);
+    setEvery(all);
+    setOpen(true);
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (value) {
-          setChosen(selected);
-          setEvery(all);
-        }
-      }}
-    >
-      <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => setOpen(true)}>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={openDialog}>
         Change
       </Button>
       <DialogContent

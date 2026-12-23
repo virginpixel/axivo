@@ -52,9 +52,9 @@ export function LicenseDialog({
     notes: string | null;
   };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: license?.companyId ?? companies[0]?.id ?? "",
     applicationId: license?.applicationId ?? "",
     name: license?.name ?? "",
@@ -66,6 +66,7 @@ export function LicenseDialog({
     alertEmails: (license?.alertEmails ?? []).join(", "),
     notes: license?.notes ?? "",
   });
+  const [form, setForm] = useState(initial);
 
   const companyApplications = applications.filter((application) => application.companyId === form.companyId);
   const ownerName = properties.find((company) => company.id === form.companyId)?.name ?? "The owning company";
@@ -91,7 +92,17 @@ export function LicenseDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {license ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${license.name}`}>
@@ -310,7 +321,7 @@ export function PurchaseDialog({
 }) {
   const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     purchaseType: purchase?.purchaseType ?? "NEW_PURCHASE",
     quantity: String(purchase?.quantity ?? 1),
     purchaseDate: purchase?.purchaseDate ?? todayForInput(),
@@ -321,10 +332,21 @@ export function PurchaseDialog({
     vendorId: purchase?.vendorId ?? "",
     purchaseReference: purchase?.purchaseReference ?? "",
   });
+  const [form, setForm] = useState(initial);
   const isSubscription = licenseType === "SUBSCRIPTION";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {purchase ? (
           <Button variant="ghost" size="icon" aria-label="Edit purchase" title="Correct this purchase">
@@ -448,7 +470,16 @@ export function LicenseAssignDialog({
   const [personId, setPersonId] = useState("");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setPersonId("");
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Assign license" title="Assign license">
           <UserPlus className="h-4 w-4" />

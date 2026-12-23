@@ -69,9 +69,10 @@ export function PersonMultiPicker({
 }
 
 function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreated: (person: PersonOption) => void }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ firstName: "", lastName: "", email: "", employeeId: "" });
+  const blank = { firstName: "", lastName: "", email: "", employeeId: "" };
+  const [form, setForm] = useState(blank);
 
   function submit() {
     run(
@@ -87,7 +88,6 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
         successMessage: "Person created.",
         onSuccess: (data) => {
           onCreated({ id: data.value, name: data.label, hint: form.employeeId });
-          setForm({ firstName: "", lastName: "", email: "", employeeId: "" });
           setOpen(false);
         },
       },
@@ -95,7 +95,17 @@ function NewPersonDialog({ companyId, onCreated }: { companyId: string; onCreate
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(blank);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="icon" aria-label="Add new person" title="Add new person" disabled={!companyId}>
           <UserPlus className="h-4 w-4" />

@@ -47,10 +47,11 @@ export function CompanyDialog({
 }) {
   const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     name: company?.name ?? "",
     description: company?.description ?? "",
   });
+  const [form, setForm] = useState(initial);
   // The logo is saved with the rest of the form: a file replaces it, null
   // removes it, and undefined leaves it as it is.
   const [logo, setLogo] = useState<File | null | undefined>(undefined);
@@ -61,10 +62,14 @@ export function CompanyDialog({
     setPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [logo]);
-  // A logo picked and then not saved is forgotten when the window closes.
+  // A closed dialog keeps what was typed, so every opening starts afresh.
   function changeOpen(next: boolean) {
+    if (next) {
+      setForm(initial());
+      setLogo(undefined);
+      setFieldErrors({});
+    }
     setOpen(next);
-    if (!next) setLogo(undefined);
   }
   const shownLogo = logo === undefined ? (company?.logoUrl ?? null) : preview;
 
@@ -96,10 +101,7 @@ export function CompanyDialog({
       () => (company ? updateCompanyAction(company.id, payload, logoChange) : createCompanyAction(payload, logoChange)),
       {
         successMessage: company ? "Company updated." : "Company created.",
-        onSuccess: () => {
-          changeOpen(false);
-          if (!company) setForm({ name: "", description: "" });
-        },
+        onSuccess: () => changeOpen(false),
       },
     );
   }
@@ -185,14 +187,15 @@ export function DepartmentDialog({
     headPersonIds: string[];
   };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: department?.companyId ?? companies[0]?.id ?? "",
     name: department?.name ?? "",
     description: department?.description ?? "",
     headPersonIds: department?.headPersonIds ?? [],
   });
+  const [form, setForm] = useState(initial);
   // Heads are picked from every company: one manager often heads the same
   // function across properties (e.g. Saii's F&B manager heading Crossroads').
   const headOptions = allPeople.map((person) => ({
@@ -218,7 +221,17 @@ export function DepartmentDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {department ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${department.name}`}>
@@ -306,15 +319,16 @@ export function OrgEntityDialog({
   /** Candidate parent locations (top-level only), for one-level sub-locations. */
   parents?: { id: string; name: string; companyId: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: record?.companyId ?? companies[0]?.id ?? "",
     name: record?.name ?? "",
     code: record?.code ?? "",
     description: record?.description ?? "",
     parentId: record?.parentId ?? "",
   });
+  const [form, setForm] = useState(initial);
   const label = entity.charAt(0).toUpperCase() + entity.slice(1);
   // A location can sit under any other top-level location of the same company
   // (never under itself). Only offered for the location entity.
@@ -339,7 +353,17 @@ export function OrgEntityDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {record ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${record.name}`}>
@@ -455,9 +479,10 @@ export function ApprovalRoleDialog({
 }: {
   role?: { id: string; name: string; description: string | null };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: role?.name ?? "", description: role?.description ?? "" });
+  const initial = () => ({ name: role?.name ?? "", description: role?.description ?? "" });
+  const [form, setForm] = useState(initial);
 
   async function submit() {
     const payload = { name: form.name, description: form.description || undefined };
@@ -468,7 +493,17 @@ export function ApprovalRoleDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {role ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${role.name}`}>
@@ -523,7 +558,18 @@ export function AssignRoleDialog({
   const people = Object.values(peopleByCompany).flat();
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(companies[0]?.id ?? "");
+          setApprovalRoleId(roles[0]?.id ?? "");
+          setPersonIds([]);
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="h-4 w-4" /> Assign approver
@@ -644,7 +690,18 @@ export function AssignHeadDialog({
   const [personId, setPersonId] = useState("");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(companies[0]?.id ?? "");
+          setDepartmentId("");
+          setPersonId("");
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="h-4 w-4" /> Assign department head

@@ -17,7 +17,7 @@ export function UploadDocumentDialog({
   categories: { id: string; name: string; companyId: string }[];
   assets?: { id: string; name: string; assetTag: string | null; companyName: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? "");
@@ -56,7 +56,19 @@ export function UploadDocumentDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(companies[0]?.id ?? "");
+          setAssetQuery("");
+          setLinkedAssetIds([]);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="h-4 w-4" /> Upload document
@@ -141,7 +153,7 @@ export function UploadDocumentDialog({
 }
 
 export function NewVersionDialog({ documentId, documentName }: { documentId: string; documentName: string }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
 
@@ -155,7 +167,16 @@ export function NewVersionDialog({ documentId, documentName }: { documentId: str
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Upload new version of ${documentName}`} title="Upload new version">
           <FilePlus2 className="h-4 w-4" />

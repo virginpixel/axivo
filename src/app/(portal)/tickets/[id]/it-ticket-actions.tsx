@@ -132,7 +132,14 @@ function AssignDialog({ ticketId, workers }: { ticketId: string; workers: { id: 
   const { run, loading } = useAction();
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={() => {
+          setAssignee("");
+          setOpen(true);
+        }}
+      >
         Assign to…
       </Button>
       <DialogContent title="Assign this ticket" description="Only people who work tickets for this property are listed.">

@@ -67,7 +67,18 @@ export function TransferCompanyDialog({
   const positions = org.positions.filter((position) => position.companyId === companyId);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId("");
+          setDepartmentId("");
+          setPositionId("");
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <ArrowLeftRight className="h-4 w-4" /> Transfer
@@ -201,10 +212,10 @@ function PersonKindToggle({
 }
 
 export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: PersonRecord }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const createHandler = useCreateHandler();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: person?.companyId ?? orgData.companies[0]?.id ?? "",
     departmentId: person?.departmentId ?? "",
     positionId: person?.positionId ?? "",
@@ -220,6 +231,7 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
     extension: person?.extension ?? "",
     employmentStatus: person?.employmentStatus ?? "ACTIVE",
   });
+  const [form, setForm] = useState(initial);
 
   const departments = orgData.departments.filter((d) => d.companyId === form.companyId);
   const positions = orgData.positions.filter((p) => p.companyId === form.companyId);
@@ -255,7 +267,17 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {person ? (
           <Button variant="outline" size="sm">
@@ -444,12 +466,23 @@ export function CreateAccountDialog({
   personId: string;
   roles: { id: string; name: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ username: "", systemRoleId: roles[0]?.id ?? "", password: "" });
+  const initial = () => ({ username: "", systemRoleId: roles[0]?.id ?? "", password: "" });
+  const [form, setForm] = useState(initial);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <UserPlus className="h-4 w-4" /> Create portal account
@@ -513,7 +546,7 @@ export function AccountControls({
   /** Staff accounts are turned on and off with the ticket access switch instead. */
   showEnableButton?: boolean;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [resetOpen, setResetOpen] = useState(false);
   const [newPassword, setNewPassword] = useState("");
 
@@ -552,7 +585,16 @@ export function AccountControls({
         </Button>
       ) : null}
       {usesPassword ? (
-        <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <Dialog
+          open={resetOpen}
+          onOpenChange={(next) => {
+            if (next) {
+              setNewPassword("");
+              setFieldErrors({});
+            }
+            setResetOpen(next);
+          }}
+        >
           <DialogTrigger asChild>
             <Button variant="outline" size="sm" className="w-full justify-center">
               <KeyRound className="h-4 w-4" /> Reset password

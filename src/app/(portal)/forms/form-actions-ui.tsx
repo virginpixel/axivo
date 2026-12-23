@@ -113,17 +113,28 @@ export function FormRowActions({
 }
 
 export function RequestTypeDialog({ companies }: { companies: { id: string; name: string }[] }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: companies[0]?.id ?? "",
     name: "",
     kind: "APPLICATION_ACCESS",
     description: "",
   });
+  const [form, setForm] = useState(initial);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <Plus className="h-4 w-4" /> New request type

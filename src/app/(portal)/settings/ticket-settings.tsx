@@ -18,24 +18,22 @@ export function TicketCategoryDialog({ category }: { category?: { id: string; na
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(category?.name ?? "");
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
+  // A closed dialog keeps what was typed, so every opening starts afresh.
+  function openDialog() {
+    setName(category?.name ?? "");
+    setIsActive(category?.isActive ?? true);
+    setFieldErrors({});
+    setOpen(true);
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        setOpen(value);
-        if (value) {
-          setName(category?.name ?? "");
-          setIsActive(category?.isActive ?? true);
-        }
-      }}
-    >
+    <Dialog open={open} onOpenChange={setOpen}>
       {category ? (
-        <Button type="button" variant="ghost" size="icon" aria-label={`Edit ${category.name}`} onClick={() => setOpen(true)}>
+        <Button type="button" variant="ghost" size="icon" aria-label={`Edit ${category.name}`} onClick={openDialog}>
           <Pencil className="h-4 w-4" />
         </Button>
       ) : (
-        <Button type="button" onClick={() => setOpen(true)}>
+        <Button type="button" onClick={openDialog}>
           <Plus className="h-4 w-4" aria-hidden /> Add category
         </Button>
       )}

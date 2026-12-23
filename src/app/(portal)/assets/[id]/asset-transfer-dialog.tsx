@@ -36,7 +36,7 @@ export function AssetTransferDialog({
   people: TransferPerson[];
   currentHolder: { assignmentId: string; name: string } | null;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [companyId, setCompanyId] = useState(asset.companyId);
   const [locationId, setLocationId] = useState("");
@@ -55,7 +55,21 @@ export function AssetTransferDialog({
     : "Nobody, keep it unassigned";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(asset.companyId);
+          setLocationId("");
+          setPersonId("");
+          setReturnCurrent(false);
+          setNotes("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <ArrowLeftRight className="h-4 w-4" /> Transfer

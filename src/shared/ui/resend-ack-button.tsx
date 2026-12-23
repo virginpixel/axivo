@@ -32,7 +32,7 @@ export function ResendAckButton({
   label?: string;
   secretResendable?: boolean;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [secret, setSecret] = useState("");
@@ -41,12 +41,20 @@ export function ResendAckButton({
   const buttonLabel = needsNewSecret && label ? "Send new password" : label;
   const Icon = needsNewSecret ? KeyRound : Send;
 
+  // Closing without sending must not keep a typed password for the next time.
+  function changeOpen(next: boolean) {
+    setEmail("");
+    setSecret("");
+    setFieldErrors({});
+    setOpen(next);
+  }
+
   return (
     <>
-      <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => changeOpen(true)}>
         <Icon className="h-3.5 w-3.5" /> {buttonLabel}
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={changeOpen}>
         <DialogContent
           title={needsNewSecret ? "Send a new temporary password" : "Resend acknowledgement email"}
           description={
@@ -86,7 +94,7 @@ export function ResendAckButton({
               <HelperText>A different address is used just for this email; the profile keeps {defaultEmail}.</HelperText>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button variant="outline" onClick={() => changeOpen(false)}>Cancel</Button>
               <Button
                 loading={loading}
                 disabled={needsNewSecret && secret.trim().length === 0}
@@ -102,11 +110,7 @@ export function ResendAckButton({
                         : sendHandoverAction(targetId, email.trim() || undefined),
                     {
                       successMessage: email.trim() ? `Email sent to ${email.trim()}.` : "Email resent.",
-                      onSuccess: () => {
-                        setEmail("");
-                        setSecret("");
-                        setOpen(false);
-                      },
+                      onSuccess: () => changeOpen(false),
                     },
                   )
                 }

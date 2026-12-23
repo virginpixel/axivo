@@ -43,7 +43,7 @@ export function ChangeAccessDialog({
   fields: RequestField[];
   currentValues: Record<string, string | string[]>;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [roleId, setRoleId] = useState(currentRoleId ?? "");
   const [values, setValues] = useState<Record<string, string | string[]>>(currentValues);
@@ -64,7 +64,20 @@ export function ChangeAccessDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) {
+          setRoleId(currentRoleId ?? "");
+          setValues(currentValues);
+          setReason("");
+          setFile(null);
+          setPastedPreview(null);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Change role or fields" title="Change role or fields">
           <PencilLine className="h-4 w-4" />

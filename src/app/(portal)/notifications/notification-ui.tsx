@@ -84,17 +84,29 @@ export function TemplateDialog({
   /** Resolved on the server so the preview matches delivered mail exactly. */
   chrome: EmailChrome;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     name: template.name,
     subject: template.subject,
     body: template.body,
   });
+  const [form, setForm] = useState(initial);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setShowPreview(false);
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Edit template ${template.key}`}>
           <Pencil className="h-4 w-4" />

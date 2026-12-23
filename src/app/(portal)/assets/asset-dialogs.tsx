@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Copy, UserPlus, Undo2, Wrench, Trash2, ClipboardCheck, Ban } from "lucide-react";
 import { ActionMenu, ActionMenuItem } from "@/shared/ui/dropdown";
@@ -117,18 +117,29 @@ export function CategoryDialog({
   /** Present when editing an existing category rather than creating one. */
   category?: AssetCategoryRecord;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     workflowId: category?.workflowId ?? "",
     name: category?.name ?? "",
     description: category?.description ?? "",
     requireHandoverAcceptance: category?.requireHandoverAcceptance ?? true,
     requireClearanceRecovery: category?.requireClearanceRecovery ?? true,
   });
+  const [form, setForm] = useState(initial);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {category ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${category.name}`} title="Edit category">
@@ -270,7 +281,7 @@ export function AssetDialog({
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const createHandler = useCreateHandler();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const open = controlledOpen ?? uncontrolledOpen;
@@ -284,7 +295,7 @@ export function AssetDialog({
   // bought in a batch were bought on one invoice, so the purchase details carry
   // over with the rest.
   const base = asset ?? cloneFrom;
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: base?.companyId ?? companies[0]?.id ?? "",
     categoryId: base?.categoryId ?? "",
     name: asset?.name ?? "",
@@ -308,7 +319,20 @@ export function AssetDialog({
     notes: base?.notes ?? "",
     isShared: base?.isShared ?? false,
   });
+  const [form, setForm] = useState(initial);
   const [customFields, setCustomFields] = useState<Record<string, string>>(asset?.customFields ?? {});
+  // Every opening starts afresh. The row menu opens this from outside, so it
+  // follows "open" itself.
+  useEffect(() => {
+    if (!open) return;
+    setForm(initial());
+    setCustomFields(asset?.customFields ?? {});
+    setAssignPersonId("");
+    setAssignDepartmentId("");
+    setAssignHolderKind("person");
+    setFieldErrors({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
   const companyLocations = locations.filter((location) => location.companyId === form.companyId);
   const manufacturerModels = catalogs.models.filter(
     (model) => !form.manufacturer || model.manufacturer === form.manufacturer || !model.manufacturer,
@@ -350,9 +374,9 @@ export function AssetDialog({
         if (assignTo) {
           await assignAssetAction({ assetId: data.id, ...assignTo });
         }
-        setAssignPersonId("");
-        setAssignDepartmentId("");
         if (addAnother) {
+          setAssignPersonId("");
+          setAssignDepartmentId("");
           // Keep the shared fields; clear the per-unit ones for the next unit.
           setForm((current) => ({ ...current, name: "", assetTag: "", serialNumber: "" }));
           setCustomFields({});
@@ -670,7 +694,19 @@ export function AssetRowActions({
       ? "Return this asset from its current holder before giving it to a department."
       : undefined;
   const assignToDepartment = holderKind === "department" && !departmentDisabledReason;
-  const [maintForm, setMaintForm] = useState({ maintenanceType: "Repair", description: "", serviceProvider: "" });
+  const blankMaintenance = { maintenanceType: "Repair", description: "", serviceProvider: "" };
+  const [maintForm, setMaintForm] = useState(blankMaintenance);
+  function openAssign() {
+    setPersonId("");
+    setPersonIds([]);
+    setDepartmentId("");
+    setHolderKind("person");
+    setAssignOpen(true);
+  }
+  function openMaintenance() {
+    setMaintForm(blankMaintenance);
+    setMaintenanceOpen(true);
+  }
   // Shared equipment keeps accepting new holders while already assigned.
   const canAssignNow =
     asset.status === "AVAILABLE" || (asset.isShared && asset.status === "ASSIGNED");
@@ -685,7 +721,7 @@ export function AssetRowActions({
           <ActionMenuItem icon={<Copy className="h-4 w-4" />} onClick={() => setCloneOpen(true)}>Clone</ActionMenuItem>
         ) : null}
         {permissions.canAssign && canAssignNow ? (
-          <ActionMenuItem icon={<UserPlus className="h-4 w-4" />} onClick={() => setAssignOpen(true)}>Assign</ActionMenuItem>
+          <ActionMenuItem icon={<UserPlus className="h-4 w-4" />} onClick={openAssign}>Assign</ActionMenuItem>
         ) : null}
         {permissions.canAssign && activeAssignmentId ? (
           <ActionMenuItem
@@ -719,7 +755,7 @@ export function AssetRowActions({
         asset.status !== "DISCARDED" &&
         asset.status !== "ASSIGNED" &&
         asset.status !== "UNDER_REPAIR" ? (
-          <ActionMenuItem icon={<Wrench className="h-4 w-4" />} onClick={() => setMaintenanceOpen(true)}>Schedule maintenance</ActionMenuItem>
+          <ActionMenuItem icon={<Wrench className="h-4 w-4" />} onClick={openMaintenance}>Schedule maintenance</ActionMenuItem>
         ) : null}
         {permissions.canManage &&
         (asset.status === "UNDER_REPAIR" || asset.status === "OUT_OF_ORDER" || asset.status === "RESERVED") ? (
@@ -952,7 +988,18 @@ export function StartClearanceDialog({
   const [personIds, setPersonIds] = useState<string[]>([]);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(companies[0]?.id ?? "");
+          setPersonId("");
+          setPersonIds([]);
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <ClipboardCheck className="h-4 w-4" /> Start clearance

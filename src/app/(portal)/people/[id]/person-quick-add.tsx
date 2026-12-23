@@ -151,12 +151,22 @@ export function AddAssetAssignmentDialog({
   personId: string;
   assets: { id: string; label: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [assetId, setAssetId] = useState("");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setAssetId("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
           <Plus className="h-3.5 w-3.5" /> Assign asset
@@ -212,14 +222,24 @@ export function AddLicenseAssignmentDialog({
   personId: string;
   licenses: { id: string; label: string; available: number }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [licenseId, setLicenseId] = useState("");
 
   const selected = licenses.find((license) => license.id === licenseId);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setLicenseId("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
           <Plus className="h-3.5 w-3.5" /> Assign licence

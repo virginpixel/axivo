@@ -140,7 +140,15 @@ export function StepAdminControls({
       >
         <Send className="h-3.5 w-3.5" />
       </Button>
-      <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
+      <Dialog
+        open={transferOpen}
+        onOpenChange={(next) => {
+          if (next) {
+            setPersonId("");
+          }
+          setTransferOpen(next);
+        }}
+      >
         <DialogTrigger asChild>
           <Button
             variant="ghost"

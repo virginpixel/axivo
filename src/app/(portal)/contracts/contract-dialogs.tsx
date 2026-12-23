@@ -70,10 +70,10 @@ export function ContractDialog({
   catalogs: ContractCatalogs;
   contract?: ContractRecord;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const createHandler = useCreateHandler();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: contract?.companyId ?? companies[0]?.id ?? "",
     contractNumber: contract?.contractNumber ?? "",
     name: contract?.name ?? "",
@@ -90,6 +90,7 @@ export function ContractDialog({
     alertEmails: (contract?.alertEmails ?? []).join(", "),
     notes: contract?.notes ?? "",
   });
+  const [form, setForm] = useState(initial);
 
   async function submit() {
     const payload = {
@@ -116,7 +117,17 @@ export function ContractDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {contract ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${contract.name}`}>
@@ -151,7 +162,6 @@ export function ContractDialog({
               vendors={catalogs.vendors}
               onChange={(value, known) => setForm((f) => pickVendor(f, known, value))}
             />
-            <HelperText>Not listed? Type the name to add it.</HelperText>
             <FieldError message={fieldErrors.vendorId} />
           </div>
           <div>
@@ -267,12 +277,22 @@ export function ContractDialog({
 }
 
 export function AttachPdfDialog({ contractId, contractName }: { contractId: string; contractName: string }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setFile(null);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Attach contract PDF" title="Attach PDF">
           <Paperclip className="h-4 w-4" />
@@ -323,12 +343,13 @@ export function ContractRowActions({
 }) {
   const { run, loading } = useAction();
   const [renewOpen, setRenewOpen] = useState(false);
-  const [renewForm, setRenewForm] = useState({
+  const blankRenewal = () => ({
     renewalDate: todayForInput(),
     newStartDate: "",
     newEndDate: "",
     cost: "",
   });
+  const [renewForm, setRenewForm] = useState(blankRenewal);
 
   return (
     <div className="flex justify-end gap-1">
@@ -353,7 +374,15 @@ export function ContractRowActions({
       ) : null}
       {contract.status !== "TERMINATED" && contract.status !== "DRAFT" ? (
         <>
-          <Dialog open={renewOpen} onOpenChange={setRenewOpen}>
+          <Dialog
+            open={renewOpen}
+            onOpenChange={(next) => {
+              if (next) {
+                setRenewForm(blankRenewal());
+              }
+              setRenewOpen(next);
+            }}
+          >
             <DialogTrigger asChild>
               <Button variant="ghost" size="icon" aria-label="Renew contract" title="Renew">
                 <RefreshCw className="h-4 w-4 text-success" />

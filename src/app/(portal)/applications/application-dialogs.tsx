@@ -49,9 +49,9 @@ export function ApplicationDialog({
     workflowId: string | null;
   };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     companyId: application?.companyId ?? companies[0]?.id ?? "",
     name: application?.name ?? "",
     description: application?.description ?? "",
@@ -62,6 +62,7 @@ export function ApplicationDialog({
     usedAtCompanyIds: application?.usedAtCompanyIds ?? [],
     workflowId: application?.workflowId ?? "",
   });
+  const [form, setForm] = useState(initial);
 
   async function submit() {
     const payload = {
@@ -82,7 +83,17 @@ export function ApplicationDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {application ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${application.name}`}>
@@ -272,13 +283,24 @@ export function AppRoleDialog({
   applicationId: string;
   role?: { id: string; name: string; description: string | null };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(role?.name ?? "");
   const [description, setDescription] = useState(role?.description ?? "");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setName(role?.name ?? "");
+          setDescription(role?.description ?? "");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {role ? (
           <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${role.name}`}>
@@ -406,17 +428,28 @@ export function CredentialFieldDialog({
   applicationId: string;
   field?: { id: string; fieldName: string; fieldType: string; isRequired: boolean; helpText: string | null };
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     fieldName: field?.fieldName ?? "",
     fieldType: field?.fieldType ?? "TEXT",
     isRequired: field?.isRequired ?? false,
     helpText: field?.helpText ?? "",
   });
+  const [form, setForm] = useState(initial);
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {field ? (
           <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${field.fieldName}`}>
@@ -517,7 +550,7 @@ export function AssignmentDialog({
   applications: (OwnedRecord & { id: string; name: string; roles: { id: string; name: string }[] })[];
   people: { id: string; name: string; companyId: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [applicationId, setApplicationId] = useState("");
   const [applicationRoleId, setApplicationRoleId] = useState("");
@@ -529,7 +562,20 @@ export function AssignmentDialog({
   const people = selectedApplication ? allPeople.filter((person) => isUsableAt(selectedApplication, person.companyId)) : [];
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setApplicationId("");
+          setApplicationRoleId("");
+          setPersonId("");
+          setUsername("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="h-4 w-4" /> New assignment

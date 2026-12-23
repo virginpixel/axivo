@@ -59,11 +59,21 @@ function ToggleButton({ isActive, onToggle }: { isActive: boolean; onToggle: () 
 // ---------------------------------------------------------------------------
 
 export function ManufacturerDialog({ manufacturer }: { manufacturer?: { id: string; name: string } }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(manufacturer?.name ?? "");
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setName(manufacturer?.name ?? "");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {manufacturer ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${manufacturer.name}`}><Pencil className="h-4 w-4" /></Button>
@@ -121,15 +131,16 @@ export interface VendorRecord {
 }
 
 export function VendorDialog({ vendor }: { vendor?: VendorRecord }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     name: vendor?.name ?? "",
     contactName: vendor?.contactName ?? "",
     contactPhone: vendor?.contactPhone ?? "",
     contactEmail: vendor?.contactEmail ?? "",
     notes: vendor?.notes ?? "",
   });
+  const [form, setForm] = useState(initial);
   function submit() {
     const payload = {
       name: form.name,
@@ -144,7 +155,17 @@ export function VendorDialog({ vendor }: { vendor?: VendorRecord }) {
     });
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {vendor ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${vendor.name}`}><Pencil className="h-4 w-4" /></Button>
@@ -245,14 +266,15 @@ export function AssetModelDialog({
   manufacturers: { id: string; name: string }[];
   fieldSets: { id: string; name: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     name: model?.name ?? "",
     manufacturerId: model?.manufacturerId ?? "",
     fieldSetId: model?.fieldSetId ?? "",
     notes: model?.notes ?? "",
   });
+  const [form, setForm] = useState(initial);
   function submit() {
     const payload = {
       name: form.name,
@@ -266,7 +288,17 @@ export function AssetModelDialog({
     });
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {model ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${model.name}`}><Pencil className="h-4 w-4" /></Button>
@@ -366,13 +398,14 @@ export interface CustomFieldRecord {
 }
 
 export function CustomFieldDialog({ field }: { field?: CustomFieldRecord }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     name: field?.name ?? "",
     format: field?.format ?? ("TEXT" as CustomFieldFormat),
     helpText: field?.helpText ?? "",
   });
+  const [form, setForm] = useState(initial);
   function submit() {
     const payload = { name: form.name, format: form.format, helpText: form.helpText || undefined };
     run(() => (field ? updateCustomFieldAction(field.id, payload) : createCustomFieldAction(payload)), {
@@ -381,7 +414,17 @@ export function CustomFieldDialog({ field }: { field?: CustomFieldRecord }) {
     });
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {field ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${field.name}`}><Pencil className="h-4 w-4" /></Button>
@@ -445,7 +488,7 @@ export function FieldSetDialog({
   fieldSet?: FieldSetRecord;
   customFields: { id: string; name: string }[];
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(fieldSet?.name ?? "");
   const [rows, setRows] = useState<{ customFieldId: string; required: boolean }[]>(fieldSet?.fields ?? []);
@@ -474,7 +517,18 @@ export function FieldSetDialog({
   const nameFor = (id: string) => customFields.find((cf) => cf.id === id)?.name ?? "None";
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setName(fieldSet?.name ?? "");
+          setRows(fieldSet?.fields ?? []);
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {fieldSet ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${fieldSet.name}`}><Pencil className="h-4 w-4" /></Button>
@@ -562,13 +616,14 @@ export interface CurrencyRecord {
 }
 
 export function CurrencyDialog({ currency }: { currency?: CurrencyRecord }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({
+  const initial = () => ({
     code: currency?.code ?? "",
     name: currency?.name ?? "",
     rateToBase: currency?.rateToBase !== undefined ? String(currency.rateToBase) : "1",
   });
+  const [form, setForm] = useState(initial);
   function submit() {
     const payload = { code: form.code, name: form.name, rateToBase: Number(form.rateToBase) };
     run(() => (currency ? updateCurrencyAction(currency.id, payload) : createCurrencyAction(payload)), {
@@ -577,7 +632,17 @@ export function CurrencyDialog({ currency }: { currency?: CurrencyRecord }) {
     });
   }
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setForm(initial());
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {currency ? (
           <Button variant="ghost" size="icon" aria-label={`Edit ${currency.code}`}><Pencil className="h-4 w-4" /></Button>

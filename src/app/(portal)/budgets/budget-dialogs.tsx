@@ -15,7 +15,6 @@ import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
-import { Combobox } from "@/shared/ui/combobox";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { cn } from "@/shared/utils";
 import { SampleLink } from "@/shared/ui/sample-link";
@@ -234,7 +233,6 @@ export function LineDialog({
   defaultShares: Share[];
 }) {
   const { run, loading, fieldErrors } = useAction();
-  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const blank = () => ({
     reference: line?.reference ?? "",

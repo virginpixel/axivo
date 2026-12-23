@@ -365,7 +365,7 @@ export function DelegationDialog({
   companies: { id: string; name: string }[];
   peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]>;
 }) {
-  const { run, loading, fieldErrors } = useAction();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? "");
   const [fromPersonId, setFromPersonId] = useState("");
@@ -374,7 +374,21 @@ export function DelegationDialog({
   const [endDate, setEndDate] = useState("");
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // A closed dialog keeps what was typed, so every opening starts afresh.
+        if (next) {
+          setCompanyId(companies[0]?.id ?? "");
+          setFromPersonId("");
+          setToPersonId("");
+          setStartDate("");
+          setEndDate("");
+          setFieldErrors({});
+        }
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm">
           <Plus className="h-4 w-4" /> New delegation
