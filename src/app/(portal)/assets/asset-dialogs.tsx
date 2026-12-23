@@ -20,6 +20,7 @@ import {
   verifyClearanceItemAction,
   completeClearanceAction,
   cancelClearanceAction,
+  handOverSharedAccountAction,
   removeClearanceItemAction,
 } from "@/modules/assets/actions";
 import {
@@ -38,7 +39,7 @@ import { Combobox } from "@/shared/ui/combobox";
 import { PersonPicker } from "@/shared/ui/person-picker";
 import { PersonMultiPicker } from "@/shared/ui/person-multi-picker";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
-import { StatusBadge } from "@/shared/ui/badge";
+import { Badge, StatusBadge } from "@/shared/ui/badge";
 import { CUSTOM_FIELD_PLACEHOLDERS, type CustomFieldFormat } from "@/modules/catalogs/format";
 import { cn, todayForInput } from "@/shared/utils";
 import { CancelAssignmentDialog } from "./cancel-assignment";
@@ -1050,33 +1051,43 @@ export function StartClearanceDialog({
 
 export interface ClearanceItemView {
   id: string;
-  kind: "ASSET" | "APPLICATION" | "LICENSE";
+  kind: "ASSET" | "APPLICATION" | "LICENSE" | "SHARED_ACCOUNT";
   label: string;
   reference: string | null;
   status: string;
   comments: string | null;
 }
 
+/** The leaver's shared accounts still waiting for somebody else (Doc 11 Ch7). */
+export interface ClearanceSharedAccounts {
+  waiting: { id: string; name: string; email: string; companyId: string }[];
+  /** Who can take one over. */
+  people: PersonOption[];
+}
+
 export function ClearancePanel({
   clearanceId,
   personName,
   items,
+  sharedAccounts,
   canManage,
 }: {
   clearanceId: string;
   personName: string;
   items: ClearanceItemView[];
+  sharedAccounts: ClearanceSharedAccounts;
   canManage: boolean;
 }) {
   const { run, loading } = useAction();
   const { run: runCancel, loading: cancelling } = useAction();
   const [finalStatus, setFinalStatus] = useState<"RESIGNED" | "TERMINATED">("RESIGNED");
-  const allVerified = items.every((item) => item.status !== "PENDING");
+  const allVerified = items.every((item) => item.status !== "PENDING") && sharedAccounts.waiting.length === 0;
 
   const groups: { kind: ClearanceItemView["kind"]; title: string }[] = [
     { kind: "ASSET", title: "Assets" },
     { kind: "APPLICATION", title: "Application access" },
     { kind: "LICENSE", title: "Licenses" },
+    { kind: "SHARED_ACCOUNT", title: "Shared accounts" },
   ];
 
   return (
@@ -1120,17 +1131,32 @@ export function ClearancePanel({
           </div>
         ) : null}
       </div>
-      {items.length === 0 ? (
+      {items.length === 0 && sharedAccounts.waiting.length === 0 ? (
         <p className="text-sm text-muted-foreground">No open assignments. Clearance can be completed immediately.</p>
       ) : (
         <div className="space-y-4">
           {groups.map((group) => {
             const groupItems = items.filter((item) => item.kind === group.kind);
-            if (groupItems.length === 0) return null;
+            const waiting = group.kind === "SHARED_ACCOUNT" ? sharedAccounts.waiting : [];
+            if (groupItems.length === 0 && waiting.length === 0) return null;
             return (
               <div key={group.kind}>
                 <h4 className="mb-1.5 label-caps text-muted-foreground">{group.title}</h4>
+                {waiting.length > 0 ? (
+                  <p className="mb-2 text-sm text-muted-foreground">
+                    Choose who takes each one over. The account keeps its licenses.
+                  </p>
+                ) : null}
                 <ul className="space-y-2">
+                  {waiting.map((account) => (
+                    <SharedAccountHandoverRow
+                      key={account.id}
+                      clearanceId={clearanceId}
+                      account={account}
+                      people={sharedAccounts.people}
+                      canManage={canManage}
+                    />
+                  ))}
                   {groupItems.map((item) => (
                     <ClearanceItemRow key={item.id} item={item} canManage={canManage} />
                   ))}
@@ -1141,6 +1167,60 @@ export function ClearancePanel({
         </div>
       )}
     </div>
+  );
+}
+
+function SharedAccountHandoverRow({
+  clearanceId,
+  account,
+  people,
+  canManage,
+}: {
+  clearanceId: string;
+  account: ClearanceSharedAccounts["waiting"][number];
+  people: PersonOption[];
+  canManage: boolean;
+}) {
+  const { run, loading, fieldErrors } = useAction();
+  const [responsibleId, setResponsibleId] = useState("");
+  return (
+    <li className="rounded-md border bg-card p-2.5 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-32 font-medium">{account.name}</span>
+        <span className="text-muted-foreground">{account.email}</span>
+        <span className="ml-auto">
+          <StatusBadge status="PENDING" />
+        </span>
+      </div>
+      {canManage ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Label htmlFor={`clr-owner-${account.id}`} className="sr-only">New responsible person for {account.name}</Label>
+          <div className="min-w-56 flex-1">
+            <PersonPicker
+              id={`clr-owner-${account.id}`}
+              value={responsibleId}
+              people={people}
+              companyId={account.companyId}
+              placeholder="Choose the new responsible person"
+              onChange={setResponsibleId}
+            />
+          </div>
+          <Button
+            size="sm"
+            loading={loading}
+            disabled={!responsibleId}
+            onClick={() =>
+              run(() => handOverSharedAccountAction({ clearanceId, sharedAccountId: account.id, responsibleId }), {
+                successMessage: `${account.name} handed over.`,
+              })
+            }
+          >
+            Hand over
+          </Button>
+        </div>
+      ) : null}
+      <FieldError message={fieldErrors.responsibleId} />
+    </li>
   );
 }
 
@@ -1158,7 +1238,14 @@ function ClearanceItemRow({ item, canManage }: { item: ClearanceItemView; canMan
       <span className="min-w-32 font-medium">{item.label}</span>
       <span className="text-muted-foreground">{item.reference ?? ""}</span>
       <span className="ml-auto flex items-center gap-2">
-        <StatusBadge status={item.status} />
+        {item.kind === "SHARED_ACCOUNT" ? (
+          <>
+            <span className="text-muted-foreground">{item.comments}</span>
+            <Badge variant="success">Handed over</Badge>
+          </>
+        ) : (
+          <StatusBadge status={item.status} />
+        )}
         {canManage && item.status === "PENDING" ? (
           <Button
             variant="ghost"

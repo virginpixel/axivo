@@ -446,6 +446,7 @@ The document includes:
 - Historical assignments remain unchanged.
 - Missing or damaged assets require comments.
 - Clearance completion updates assignment status where applicable.
+- Shared accounts the employee is responsible for are listed, and IT chooses the new responsible person for each one there. Clearance cannot be completed until every one has been handed over. The accounts keep their licenses, and the clearance document lists who took them over.
 
 ---
 

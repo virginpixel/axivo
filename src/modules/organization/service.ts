@@ -119,10 +119,16 @@ export async function setCompanyActive(context: AuditContext, id: string, isActi
 export async function deleteCompany(context: AuditContext, id: string) {
   const company = await db.company.findFirst({ where: { id, deletedAt: null } });
   if (!company) throw new NotFoundError("Company not found.");
-  const [people, assets] = await Promise.all([
+  const [people, assets, sharedAccounts] = await Promise.all([
     db.person.count({ where: { companyId: id, deletedAt: null } }),
     db.asset.count({ where: { companyId: id, deletedAt: null } }),
+    db.sharedAccount.count({ where: { companyId: id, deletedAt: null } }),
   ]);
+  if (sharedAccounts > 0) {
+    throw new BusinessRuleError(
+      `"${company.name}" still has ${sharedAccounts} shared account(s). Delete them before deleting the company.`,
+    );
+  }
   if (people > 0 || assets > 0) {
     throw new BusinessRuleError(
       `"${company.name}" still has ${people} employee(s) and ${assets} asset(s). Remove them before deleting the company.`,
@@ -153,6 +159,12 @@ export async function deleteDepartment(context: AuditContext, id: string) {
   if (people > 0) {
     throw new BusinessRuleError(
       `"${department.name}" still has ${people} employee(s). Reassign them before deleting it.`,
+    );
+  }
+  const sharedAccounts = await db.sharedAccount.count({ where: { departmentId: id, deletedAt: null } });
+  if (sharedAccounts > 0) {
+    throw new BusinessRuleError(
+      `"${department.name}" still has ${sharedAccounts} shared account(s). Move them before deleting it.`,
     );
   }
   // A department can hold equipment of its own; that has to go back before the

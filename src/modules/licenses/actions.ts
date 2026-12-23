@@ -11,7 +11,8 @@ import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
 import { z } from "zod";
 import * as service from "./service";
-import { licenseSchema, licensePurchaseSchema, licenseAssignmentSchema } from "./validators";
+import * as sharedAccounts from "./shared-accounts";
+import { licenseSchema, licensePurchaseSchema, licenseAssignmentSchema, sharedAccountSchema } from "./validators";
 
 /** Licenses server actions (SDS Doc 10). */
 
@@ -116,9 +117,9 @@ export async function assignLicenseAction(raw: unknown): Promise<ActionResult<{ 
   try {
     const { audit, user } = await requirePermission("licenses.assignments.manage");
     const input = parse(licenseAssignmentSchema, raw);
-    await requireLicenseUse(user, input.licenseId, input.personId);
+    await requireLicenseUse(user, input.licenseId, input);
     const assignment = await service.assignLicense(audit, input);
-    revalidatePath("/licenses");
+    revalidatePath("/licenses", "layout");
     return ok({ id: assignment.id });
   } catch (error) {
     return toActionError(error);
@@ -152,19 +153,67 @@ export async function removeLicenseAssignmentAction(id: string, notes?: string):
   }
 }
 
+// ---------------------------------------------------------------------------
+// Shared accounts (Doc 10 Ch4)
+// ---------------------------------------------------------------------------
+
+export async function createSharedAccountAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { audit, user } = await requirePermission("licenses.manage");
+    const input = parse(sharedAccountSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    await requireInScope(user, "person", input.responsibleId);
+    const account = await sharedAccounts.createSharedAccount(audit, input);
+    revalidatePath("/licenses", "layout");
+    return ok({ id: account.id });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function updateSharedAccountAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
+  try {
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "sharedAccount", id);
+    const input = parse(sharedAccountSchema, raw);
+    assertInCompany(user, input.companyId, "Company");
+    // Whoever is responsible now may be from a property you do not cover.
+    const current = await db.sharedAccount.findUnique({ where: { id }, select: { responsibleId: true } });
+    if (current?.responsibleId !== input.responsibleId) await requireInScope(user, "person", input.responsibleId);
+    const account = await sharedAccounts.updateSharedAccount(audit, id, input);
+    revalidatePath("/licenses", "layout");
+    return ok({ id: account.id });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+export async function deleteSharedAccountAction(id: string): Promise<ActionResult<undefined>> {
+  try {
+    const { audit, user } = await requirePermission("licenses.manage");
+    await requireInScope(user, "sharedAccount", id);
+    await sharedAccounts.deleteSharedAccount(audit, id);
+    revalidatePath("/licenses", "layout");
+    return ok(undefined);
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
 /**
- * Someone at your property, and a license one of your properties may use: its
+ * Someone, or a shared account, at your property, and a license one of your properties may use: its
  * own, or one shared with it (Doc 00 §7).
  */
-async function requireLicenseUse(user: AuthenticatedUser, licenseId: string, personId: string) {
+async function requireLicenseUse(user: AuthenticatedUser, licenseId: string, holder: { personId?: string | null; sharedAccountId?: string | null }) {
   const license = await db.license.findUnique({ where: { id: licenseId }, select: { companyId: true, isShared: true, usedAt: { select: { companyId: true } } } });
   if (!license) throw new NotFoundError("License not found.");
-  await requireInScope(user, "person", personId);
+  if (holder.sharedAccountId) await requireInScope(user, "sharedAccount", holder.sharedAccountId);
+  else await requireInScope(user, "person", holder.personId);
   if (!isGlobal(user) && !companyIdsOf(user).some((id) => isUsableAt(license, id))) throw new NotFoundError("License not found.");
 }
 
 async function requireLicenseAssignment(user: AuthenticatedUser, assignmentId: string) {
-  const assignment = await db.licenseAssignment.findUnique({ where: { id: assignmentId }, select: { licenseId: true, personId: true } });
+  const assignment = await db.licenseAssignment.findUnique({ where: { id: assignmentId }, select: { licenseId: true, personId: true, sharedAccountId: true } });
   if (!assignment) throw new NotFoundError("Assignment not found.");
-  await requireLicenseUse(user, assignment.licenseId, assignment.personId);
+  await requireLicenseUse(user, assignment.licenseId, assignment);
 }

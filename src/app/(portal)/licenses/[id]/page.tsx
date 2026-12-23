@@ -3,6 +3,7 @@ import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { holderName } from "@/modules/licenses/shared-accounts";
 import { getLicenseAvailability, getLicenseCoverage } from "@/modules/licenses/service";
 import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Section } from "@/shared/ui/card";
@@ -51,7 +52,7 @@ export default async function LicenseDetailPage({
       },
       assignments: {
         where: { deletedAt: null, status: { in: ["PENDING", "ACTIVE", "SUSPENDED"] } },
-        include: { person: true },
+        include: { person: true, sharedAccount: true },
         orderBy: { assignedAt: "desc" },
       },
     },
@@ -59,9 +60,10 @@ export default async function LicenseDetailPage({
   if (!license) notFound();
   if (!isGlobal(user) && !user.companyIds.some((companyId) => isUsableAt(license, companyId))) notFound();
   // The owning company looks after the license, so it sees every seat. Others
-  // see only their own people's.
+  // see only their own people's and shared accounts'.
   const ownsIt = coversCompany(user, license.companyId);
-  const seats = ownsIt ? license.assignments : license.assignments.filter((row) => coversCompany(user, row.person.companyId));
+  const holderCompany = (row: (typeof license.assignments)[number]) => (row.person ?? row.sharedAccount)?.companyId;
+  const seats = ownsIt ? license.assignments : license.assignments.filter((row) => coversCompany(user, holderCompany(row)));
 
   const availability = await getLicenseAvailability(license.id);
   const coverage = getLicenseCoverage(license.purchases);
@@ -70,12 +72,14 @@ export default async function LicenseDetailPage({
     licenseId: license.id,
     deletedAt: null,
     status: { notIn: [...ACTIVE_ASSIGNMENT_STATUSES] },
-    ...(ownsIt ? {} : { person: { companyId: { in: user.companyIds } } }),
+    ...(ownsIt
+      ? {}
+      : { OR: [{ person: { companyId: { in: user.companyIds } } }, { sharedAccount: { companyId: { in: user.companyIds } } }] }),
   };
   const [history, historyTotal] = await Promise.all([
     db.licenseAssignment.findMany({
       where: historyWhere,
-      include: { person: true },
+      include: { person: true, sharedAccount: true },
       orderBy: { removedAt: "desc" },
       skip: (historyPage - 1) * historyPageSize,
       take: historyPageSize,
@@ -85,25 +89,36 @@ export default async function LicenseDetailPage({
   const canManage = ownsIt && user.permissions.has("licenses.manage");
   const canAssign = user.permissions.has("licenses.assignments.manage");
 
-  const people = canAssign
-    ? await db.person.findMany({
-        // People the user looks after, at the companies the license is for.
-        where: {
-          deletedAt: null,
-          isActive: true,
-          AND: [
-            isGlobal(user) ? {} : { companyId: { in: user.companyIds } },
-            !license.isShared
-              ? { companyId: license.companyId }
-              : license.usedAt.length > 0
-                ? { companyId: { in: [license.companyId, ...license.usedAt.map((row) => row.companyId)] } }
-                : {},
-          ],
-        },
-        orderBy: { lastName: "asc" },
-        select: { id: true, firstName: true, lastName: true, employeeId: true },
-      })
-    : [];
+  // Those the user looks after, at the companies the license is for.
+  const holderWhere = {
+    deletedAt: null,
+    isActive: true,
+    AND: [
+      isGlobal(user) ? {} : { companyId: { in: user.companyIds } },
+      !license.isShared
+        ? { companyId: license.companyId }
+        : license.usedAt.length > 0
+          ? { companyId: { in: [license.companyId, ...license.usedAt.map((row) => row.companyId)] } }
+          : {},
+    ],
+  };
+  const [people, accounts] = canAssign
+    ? await Promise.all([
+        db.person.findMany({
+          where: holderWhere,
+          orderBy: { lastName: "asc" },
+          select: { id: true, firstName: true, lastName: true, employeeId: true },
+        }),
+        db.sharedAccount.findMany({
+          where: {
+            ...holderWhere,
+            licenseAssignments: { none: { licenseId: license.id, deletedAt: null, status: { in: [...ACTIVE_ASSIGNMENT_STATUSES] } } },
+          },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, email: true },
+        }),
+      ])
+    : [[], []];
   const vendorRecords = await db.vendor.findMany({
     where: { deletedAt: null },
     orderBy: { name: "asc" },
@@ -153,6 +168,7 @@ export default async function LicenseDetailPage({
               <LicenseAssignDialog
                 licenseId={license.id}
                 people={people.map((person) => ({ id: person.id, name: fullName(person), hint: person.employeeId }))}
+                accounts={accounts.map((account) => ({ id: account.id, name: account.name, hint: account.email }))}
                 available={availability.available}
               />
             ) : null}
@@ -193,19 +209,19 @@ export default async function LicenseDetailPage({
             <Table empty={seats.length === 0 ? "No one holds a seat on this license." : null}>
               <THead>
                 <TR>
-                  <TH>Employee</TH><TH>Assigned</TH><TH>Status</TH>
+                  <TH>Held by</TH><TH>Assigned</TH><TH>Status</TH>
                   {canAssign ? <TH /> : null}
                 </TR>
               </THead>
               <TBody>
                 {seats.map((assignment) => (
                   <TR key={assignment.id}>
-                    <TD className="font-medium">{fullName(assignment.person)}</TD>
+                    <TD className="font-medium"><Holder seat={assignment} /></TD>
                     <TD>{formatDate(assignment.assignedAt)}</TD>
                     <TD><StatusBadge status={assignment.status} /></TD>
                     {canAssign ? (
                       <TD className="text-right">
-                        {coversCompany(user, assignment.person.companyId) ? (
+                        {coversCompany(user, holderCompany(assignment)) ? (
                           <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
                         ) : null}
                       </TD>
@@ -220,12 +236,12 @@ export default async function LicenseDetailPage({
             <>
               <Table empty={historyTotal === 0 ? "No seats have been released yet." : null}>
                 <THead>
-                  <TR><TH>Employee</TH><TH>Assigned</TH><TH>Removed</TH><TH>Status</TH></TR>
+                  <TR><TH>Held by</TH><TH>Assigned</TH><TH>Removed</TH><TH>Status</TH></TR>
                 </THead>
                 <TBody>
                   {history.map((assignment) => (
                     <TR key={assignment.id}>
-                      <TD className="font-medium">{fullName(assignment.person)}</TD>
+                      <TD className="font-medium"><Holder seat={assignment} /></TD>
                       <TD>{formatDate(assignment.assignedAt)}</TD>
                       <TD>{assignment.removedAt ? formatDate(assignment.removedAt) : "-"}</TD>
                       <TD><StatusBadge status={assignment.status} /></TD>
@@ -305,5 +321,17 @@ export default async function LicenseDetailPage({
         </Section>
       </div>
     </div>
+  );
+}
+
+/** Who holds the seat, with a shared account's address so it is not read as a person. */
+function Holder({ seat }: { seat: { person: { firstName: string; lastName: string } | null; sharedAccount: { name: string; email: string } | null } }) {
+  return (
+    <>
+      {holderName(seat)}
+      {seat.sharedAccount ? (
+        <p className="text-xs font-normal text-muted-foreground">Shared account · {seat.sharedAccount.email}</p>
+      ) : null}
+    </>
   );
 }

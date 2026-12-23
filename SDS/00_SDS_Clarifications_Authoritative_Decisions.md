@@ -217,7 +217,8 @@ action):
   report or its export.
 - Vendors, manufacturers and models can be added from a form by anyone
   who manages the records that use them: assets (manufacturers and
-  models), and assets, contracts, licenses or budgets (vendors). By
+  models), and assets, contracts, licenses, budgets or applications
+  (vendors). A vendor can be added with its contact. By
   default that is IT Administrators. Editing and deleting them stays
   with settings.manage (decided 21 December 2026).
 - Budgets follow company scope too: anyone who does not cover every
@@ -463,6 +464,20 @@ Decisions:
 -   Categories come from a Settings list. Applications are picked from
     the Application register; anything else can be typed.
 -   Request forms move behind sign-in (§6).
+
+------------------------------------------------------------------------
+
+# 14c. Shared Accounts (decided 23 December 2026)
+
+A mailbox or sign-in that several people use is a shared account, not a
+person. It holds license seats of its own (Document 10 Chapter 4).
+
+-   It sits in a tab under Licenses and uses the license permissions.
+-   One person is always responsible for it. They can be from another
+    property.
+-   When that person leaves, their clearance asks for a new one and
+    cannot be completed until it is chosen. The account keeps its
+    licenses (Document 11 Chapter 7).
 
 ------------------------------------------------------------------------
 

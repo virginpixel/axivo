@@ -30,7 +30,7 @@ import { Eye, Download } from "lucide-react";
 import { AssignmentRowActions } from "../../applications/application-dialogs";
 import { LicenseAssignmentActions } from "../../licenses/license-dialogs";
 import { PropertyAccessDialog, TicketAccessSwitch } from "./ticket-access";
-import { coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
+import { companyWhere, coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
 import { accessFor } from "@/shared/auth/access";
 import { usableAt } from "@/shared/auth/sharing";
 
@@ -82,10 +82,28 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
           assetAssignment: { include: { asset: true } },
           applicationAssignment: { include: { application: true } },
           licenseAssignment: { include: { license: true } },
+          sharedAccount: true,
         },
       },
     },
   });
+  // Shared accounts they look after; a clearance asks who takes each one over.
+  const sharedAccounts = await db.sharedAccount.findMany({
+    where: { responsibleId: person.id, deletedAt: null },
+    orderBy: { name: "asc" },
+    include: {
+      company: { select: { name: true } },
+      licenseAssignments: { where: { deletedAt: null, status: { not: "REMOVED" } }, include: { license: { select: { name: true } } } },
+    },
+  });
+  const takeOverPeople =
+    openClearance && canManageAssets && sharedAccounts.length > 0
+      ? await db.person.findMany({
+          where: { deletedAt: null, isActive: true, id: { not: person.id }, ...companyWhere(user) },
+          orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+          select: { id: true, firstName: true, lastName: true, company: { select: { name: true } } },
+        })
+      : [];
 
   // Documents linked to this person (handover / clearance forms and any others).
   const personDocumentLinks = await db.documentLink.findMany({
@@ -226,13 +244,16 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       item.assetAssignment?.asset.name ??
       item.applicationAssignment?.application.name ??
       item.licenseAssignment?.license.name ??
+      item.sharedAccount?.name ??
       "Item",
     reference:
       item.kind === "ASSET"
         ? item.assetAssignment?.asset.assetTag ?? item.assetAssignment?.asset.model ?? null
         : item.kind === "APPLICATION"
           ? item.applicationAssignment?.username ?? null
-          : "seat",
+          : item.kind === "SHARED_ACCOUNT"
+            ? item.sharedAccount?.email ?? null
+            : "seat",
     status: item.status,
     comments: item.comments,
   }));
@@ -393,6 +414,10 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   personId={person.id}
                   personName={fullName(person)}
                   clearance={openClearance ? { id: openClearance.id, items: clearanceItems } : null}
+                  sharedAccounts={{
+                    waiting: sharedAccounts.map(({ id, name, email, companyId }) => ({ id, name, email, companyId })),
+                    people: takeOverPeople.map((row) => ({ id: row.id, name: fullName(row), hint: row.company.name })),
+                  }}
                   canManage={canManageAssets}
                 />
               ) : null}
@@ -672,7 +697,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         <Section
           title="Licenses"
           actions={canManageLicenseAssignments ? (
-              <AddLicenseAssignmentDialog personId={person.id} licenses={licenseOptions} />
+              <AddLicenseAssignmentDialog holder={{ personId: person.id }} licenses={licenseOptions} />
             ) : null}
         >
             <Table empty={person.licenseAssignments.length === 0 ? "No license assignments." : null}>
@@ -704,6 +729,28 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               </TBody>
             </Table>
         </Section>
+
+        {sharedAccounts.length > 0 ? (
+          <Section title="Shared accounts they are responsible for">
+            <Table>
+              <THead>
+                <TR><TH>Account</TH><TH>Company</TH><TH>Licenses</TH></TR>
+              </THead>
+              <TBody>
+                {sharedAccounts.map((account) => (
+                  <TR key={account.id}>
+                    <TD>
+                      <p className="font-medium">{account.name}</p>
+                      <p className="text-xs text-muted-foreground">{account.email}</p>
+                    </TD>
+                    <TD>{account.company.name}</TD>
+                    <TD>{account.licenseAssignments.map((seat) => seat.license.name).join(", ") || "None"}</TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </Section>
+        ) : null}
 
         <Section title="Credential deliveries">
             <Table empty={person.credentialDeliveries.length === 0 ? "No credential deliveries." : null}>

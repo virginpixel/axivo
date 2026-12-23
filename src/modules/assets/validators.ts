@@ -167,4 +167,12 @@ export type AssignmentCancelInput = z.infer<typeof assignmentCancelSchema>;
 export type MaintenanceInput = z.infer<typeof maintenanceSchema>;
 export type DisposalInput = z.infer<typeof disposalSchema>;
 export type AssetTransferInput = z.infer<typeof assetTransferSchema>;
+export const sharedAccountHandoverSchema = z
+  .object({
+    clearanceId: uuidSchema,
+    sharedAccountId: uuidSchema,
+    responsibleId: z.guid("Pick who takes it over."),
+  })
+  .strict();
+
 export type ClearanceVerifyInput = z.infer<typeof clearanceVerifySchema>;

@@ -5,6 +5,7 @@ import type { LicenseStatus } from "@prisma/client";
 import { hasDatePassed, startOfDayUtc } from "@/shared/utils";
 import { findCompanies } from "@/shared/auth/scope";
 import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
+import { holderName } from "./shared-accounts";
 import type { LicenseInput, LicensePurchaseInput, LicenseAssignmentInput } from "./validators";
 
 /**
@@ -112,20 +113,24 @@ function availableTo(isShared: boolean, others: { name: string }[]): string {
   return others.length === 0 ? "All companies" : `Its own company, ${sharedWithLabel(others.map((c) => c.name))}`;
 }
 
-/** Narrowing a license must not leave people outside it holding a seat. */
+/** Narrowing a license must not leave anyone outside it holding a seat. */
 async function assertNoSeatsOutside(licenseId: string, input: LicenseInput, others: { id: string }[]) {
   if (input.isShared && others.length === 0) return;
+  const holder = { companyId: { notIn: [input.companyId, ...others.map((c) => c.id)] } };
   const outside = await db.licenseAssignment.findMany({
     where: {
       licenseId,
       deletedAt: null,
       status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] },
-      person: { companyId: { notIn: [input.companyId, ...others.map((c) => c.id)] } },
+      OR: [{ person: holder }, { sharedAccount: holder }],
     },
-    select: { person: { select: { company: { select: { name: true } } } } },
+    select: {
+      person: { select: { company: { select: { name: true } } } },
+      sharedAccount: { select: { company: { select: { name: true } } } },
+    },
   });
   if (outside.length === 0) return;
-  const names = sharedWithLabel(outside.map((row) => row.person.company.name));
+  const names = sharedWithLabel(outside.map((row) => (row.person ?? row.sharedAccount)!.company.name));
   throw new ValidationError(undefined, {
     usedAtCompanyIds: `${outside.length} ${outside.length === 1 ? "seat is" : "seats are"} still assigned at ${names}. Remove ${outside.length === 1 ? "it" : "them"} first.`,
   });
@@ -574,26 +579,39 @@ export async function assignLicense(
   client?: DbClient,
 ) {
   const run = async (tx: DbClient) => {
-    const [license, person] = await Promise.all([
+    const [license, person, account] = await Promise.all([
       tx.license.findFirst({
         where: { id: input.licenseId, deletedAt: null },
         include: { usedAt: { select: { companyId: true } } },
       }),
-      tx.person.findFirst({ where: { id: input.personId, deletedAt: null } }),
+      input.personId ? tx.person.findFirst({ where: { id: input.personId, deletedAt: null } }) : null,
+      input.sharedAccountId ? tx.sharedAccount.findFirst({ where: { id: input.sharedAccountId, deletedAt: null } }) : null,
     ]);
     if (!license) throw new NotFoundError("License not found.");
     if (!license.isActive || license.status !== "ACTIVE") {
       throw new BusinessRuleError("Only active licenses can be assigned.");
     }
-    if (!person) throw new NotFoundError("Employee not found.");
-    if (!person.isActive) throw new BusinessRuleError("Only active employees may receive licenses.");
-    // Its own company's people, and those of the companies it is shared with.
-    if (!isUsableAt(license, person.companyId)) {
+    const holder = person ?? account;
+    if (!holder) throw new NotFoundError(input.sharedAccountId ? "Shared account not found." : "Employee not found.");
+    if (!holder.isActive) {
+      throw new BusinessRuleError(
+        account ? "Only active shared accounts may receive licenses." : "Only active employees may receive licenses.",
+      );
+    }
+    // Its own company's holders, and those of the companies it is shared with.
+    if (!isUsableAt(license, holder.companyId)) {
+      const who = account ? "shared account" : "employee";
       throw new BusinessRuleError(
         license.isShared
-          ? "This license is not available to the employee's company."
-          : "The employee and license must belong to the same company.",
+          ? `This license is not available to the ${who}'s company.`
+          : `The ${who} and license must belong to the same company.`,
       );
+    }
+    if (account) {
+      const held = await tx.licenseAssignment.count({
+        where: { licenseId: license.id, sharedAccountId: account.id, status: { in: ["PENDING", "ACTIVE", "SUSPENDED"] }, deletedAt: null },
+      });
+      if (held > 0) throw new BusinessRuleError(`"${account.name}" already has a seat on "${license.name}".`);
     }
 
     // Over-allocation prevention (Doc 10 Ch4): checked inside the transaction.
@@ -610,7 +628,8 @@ export async function assignLicense(
     const assignment = await tx.licenseAssignment.create({
       data: {
         licenseId: input.licenseId,
-        personId: input.personId,
+        personId: person?.id ?? null,
+        sharedAccountId: account?.id ?? null,
         requestItemId: options.requestItemId ?? null,
         status: "ACTIVE",
         assignedById: context.actorUserId ?? null,
@@ -623,7 +642,7 @@ export async function assignLicense(
       {
         module: MODULE,
         eventType: "license.assigned",
-        action: `Assigned "${license.name}" to ${person.firstName} ${person.lastName}`,
+        action: `Assigned "${license.name}" to ${holderName({ person, sharedAccount: account })}`,
         targetType: "license_assignment",
         targetId: assignment.id,
         targetLabel: license.name,
@@ -643,7 +662,7 @@ export async function setLicenseAssignmentStatus(
 ) {
   const existing = await db.licenseAssignment.findFirst({
     where: { id, deletedAt: null },
-    include: { license: true, person: true },
+    include: { license: true, person: true, sharedAccount: true },
   });
   if (!existing) throw new NotFoundError("License assignment not found.");
   if (existing.status === "REMOVED") {
@@ -656,7 +675,7 @@ export async function setLicenseAssignmentStatus(
       {
         module: MODULE,
         eventType: status === "SUSPENDED" ? "license_assignment.suspended" : "license_assignment.activated",
-        action: `${status === "SUSPENDED" ? "Suspended" : "Activated"} "${existing.license.name}" assignment for ${existing.person.firstName} ${existing.person.lastName}`,
+        action: `${status === "SUSPENDED" ? "Suspended" : "Activated"} "${existing.license.name}" assignment for ${holderName(existing)}`,
         targetType: "license_assignment",
         targetId: id,
         targetLabel: existing.license.name,
@@ -671,7 +690,7 @@ export async function setLicenseAssignmentStatus(
 export async function removeLicenseAssignment(context: AuditContext, id: string, notes?: string) {
   const existing = await db.licenseAssignment.findFirst({
     where: { id, deletedAt: null },
-    include: { license: true, person: true },
+    include: { license: true, person: true, sharedAccount: true },
   });
   if (!existing) throw new NotFoundError("License assignment not found.");
   if (existing.status === "REMOVED") return existing;
@@ -690,7 +709,7 @@ export async function removeLicenseAssignment(context: AuditContext, id: string,
       {
         module: MODULE,
         eventType: "license_assignment.removed",
-        action: `Removed "${existing.license.name}" from ${existing.person.firstName} ${existing.person.lastName}; seat returned to pool`,
+        action: `Removed "${existing.license.name}" from ${holderName(existing)}; seat returned to pool`,
         targetType: "license_assignment",
         targetId: id,
         targetLabel: existing.license.name,

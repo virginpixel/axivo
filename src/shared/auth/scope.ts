@@ -80,6 +80,7 @@ const OWNER: Record<string, { label: string; find: (id: string) => Promise<strin
     find: async (id) => (await db.assetMaintenance.findUnique({ where: { id }, select: { asset: { select: { companyId: true } } } }))?.asset.companyId,
   },
   license: { label: "License", find: async (id) => (await db.license.findUnique({ where: { id }, select: { companyId: true } }))?.companyId },
+  sharedAccount: { label: "Shared account", find: async (id) => (await db.sharedAccount.findUnique({ where: { id }, select: { companyId: true } }))?.companyId },
   licensePurchase: {
     label: "Purchase",
     find: async (id) => (await db.licensePurchase.findUnique({ where: { id }, select: { license: { select: { companyId: true } } } }))?.license.companyId,

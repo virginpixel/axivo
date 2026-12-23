@@ -13,7 +13,7 @@ import { removePersonDocumentAction } from "@/modules/people/actions";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent } from "@/shared/ui/dialog";
-import { ClearancePanel, type ClearanceItemView } from "../../assets/asset-dialogs";
+import { ClearancePanel, type ClearanceItemView, type ClearanceSharedAccounts } from "../../assets/asset-dialogs";
 
 export interface AssignedAsset {
   assignmentId: string;
@@ -32,11 +32,13 @@ export function ClearanceControl({
   personId,
   personName,
   clearance,
+  sharedAccounts,
   canManage,
 }: {
   personId: string;
   personName: string;
   clearance: { id: string; items: ClearanceItemView[] } | null;
+  sharedAccounts: ClearanceSharedAccounts;
   canManage: boolean;
 }) {
   const { run, loading } = useAction();
@@ -55,7 +57,7 @@ export function ClearanceControl({
     <>
       {clearance ? (
         <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <ClipboardCheck className="h-4 w-4" /> Manage clearance ({clearance.items.length})
+          <ClipboardCheck className="h-4 w-4" /> Manage clearance ({clearance.items.length + sharedAccounts.waiting.length})
         </Button>
       ) : (
         <Button
@@ -79,6 +81,7 @@ export function ClearanceControl({
               clearanceId={clearance.id}
               personName={personName}
               items={clearance.items}
+              sharedAccounts={sharedAccounts}
               canManage={canManage}
             />
           ) : null}

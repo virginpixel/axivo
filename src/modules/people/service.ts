@@ -619,13 +619,19 @@ export async function matchPersonByEmail(
 export async function deletePerson(context: AuditContext, id: string) {
   const person = await db.person.findFirst({ where: { id, deletedAt: null } });
   if (!person) throw new NotFoundError("Person not found.");
-  const [assets, apps, licenses] = await Promise.all([
+  const [assets, apps, licenses, sharedAccounts] = await Promise.all([
     db.assetAssignment.count({ where: { personId: id, status: "ASSIGNED", deletedAt: null } }),
     db.applicationAssignment.count({ where: { personId: id, status: { not: "REMOVED" }, deletedAt: null } }),
     db.licenseAssignment.count({
       where: { personId: id, status: { in: ["ACTIVE", "PENDING", "SUSPENDED"] }, deletedAt: null },
     }),
+    db.sharedAccount.count({ where: { responsibleId: id, deletedAt: null } }),
   ]);
+  if (sharedAccounts > 0) {
+    throw new BusinessRuleError(
+      `${person.firstName} ${person.lastName} is responsible for ${sharedAccounts} shared account(s). Choose someone else for them before deleting the record.`,
+    );
+  }
   if (assets > 0 || apps > 0 || licenses > 0) {
     throw new BusinessRuleError(
       `${person.firstName} ${person.lastName} still holds ${assets} asset(s), ${apps} application(s) and ${licenses} license(s). Run clearance or remove these before deleting the record.`,

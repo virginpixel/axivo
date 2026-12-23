@@ -11,6 +11,7 @@ import { UtilizationBar } from "@/shared/ui/utilization-bar";
 import { formatDate, fullName, enumLabel } from "@/shared/utils";
 import { VendorLink } from "@/shared/ui/vendor-link";
 import { LiveSearch } from "@/shared/ui/live-search";
+import { LicenseTabs } from "./license-tabs";
 import { LicenseDialog, PurchaseDialog, LicenseAssignDialog, LicenseDeleteButton } from "./license-dialogs";
 
 export const metadata = { title: "Licenses" };
@@ -34,7 +35,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
     ...(isGlobalAdmin ? {} : usableAt(user.companyIds)),
     ...(q ? { name: { contains: q, mode: "insensitive" as const } } : {}),
   };
-  const [licenses, licenseTotal, companies, applications, people, contracts, vendorItems, properties] = await Promise.all([
+  const [licenses, licenseTotal, companies, applications, people, contracts, vendorItems, properties, sharedAccounts] = await Promise.all([
     db.license.findMany({
       where: licenseWhere,
       skip: (page - 1) * pageSize,
@@ -77,6 +78,16 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
     }),
     // Every company, so a license can be shared with some of them.
     db.company.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    canAssign
+      ? db.sharedAccount.findMany({
+          where: { deletedAt: null, isActive: true, ...companyScope },
+          orderBy: { name: "asc" },
+          select: {
+            id: true, name: true, email: true, companyId: true,
+            licenseAssignments: { where: { deletedAt: null, status: { not: "REMOVED" } }, select: { licenseId: true } },
+          },
+        })
+      : [],
   ]);
   const vendors = vendorItems.filter((item) => item.isActive).map(({ id, name }) => ({ id, name }));
 
@@ -103,6 +114,11 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
       .filter((person) => isUsableAt(license, person.companyId))
       .map((person) => ({ id: person.id, name: fullName(person), hint: person.employeeId }));
 
+  const accountsFor = (license: (typeof licenses)[number]) =>
+    sharedAccounts
+      .filter((account) => isUsableAt(license, account.companyId) && !account.licenseAssignments.some((seat) => seat.licenseId === license.id))
+      .map((account) => ({ id: account.id, name: account.name, hint: account.email }));
+
   return (
     <div>
       <PageHeader
@@ -114,6 +130,8 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
           ) : undefined
         }
       />
+
+      <LicenseTabs active="licenses" />
 
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Purchased seats" value={totals.purchased} />
@@ -190,6 +208,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
                           <LicenseAssignDialog
                             licenseId={license.id}
                             people={peopleFor(license)}
+                            accounts={accountsFor(license)}
                             available={stats.available}
                           />
                         ) : null}

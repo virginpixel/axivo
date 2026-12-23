@@ -1247,6 +1247,7 @@ export async function completeClearance(
           assetAssignment: { include: { asset: true } },
           applicationAssignment: { include: { application: true } },
           licenseAssignment: { include: { license: true } },
+          sharedAccount: true,
         },
       },
     },
@@ -1259,6 +1260,15 @@ export async function completeClearance(
   if (unverified.length > 0) {
     throw new BusinessRuleError(
       `${unverified.length} item(s) have not been verified yet. Verify every item before completing clearance.`,
+    );
+  }
+
+  // A shared account always has somebody looking after it, so each of the
+  // leaver's goes to someone else first (Doc 10 Ch4).
+  const sharedAccounts = await db.sharedAccount.count({ where: { responsibleId: clearance.personId, deletedAt: null } });
+  if (sharedAccounts > 0) {
+    throw new BusinessRuleError(
+      `${sharedAccounts} shared account(s) still belong to this employee. Choose who takes them over before completing clearance.`,
     );
   }
 
@@ -1348,6 +1358,9 @@ export async function completeClearance(
               }
               if (item.kind === "LICENSE" && item.licenseAssignment) {
                 return [type, item.licenseAssignment.license.name, "seat", item.status, item.comments ?? "None"];
+              }
+              if (item.kind === "SHARED_ACCOUNT" && item.sharedAccount) {
+                return ["Shared account", item.sharedAccount.name, item.sharedAccount.email, "HANDED OVER", item.comments ?? "None"];
               }
               return [type, "None", "None", item.status, item.comments ?? "None"];
             }),

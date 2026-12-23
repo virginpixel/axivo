@@ -21,6 +21,7 @@ import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared
 import { Combobox } from "@/shared/ui/combobox";
 import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
+import { cn } from "@/shared/utils";
 
 /** Who can hold a seat: the owning company alone, chosen companies too, or everyone. */
 type Availability = "OWN" | "SELECTED" | "ALL";
@@ -459,15 +460,19 @@ export function PurchaseDialog({
 export function LicenseAssignDialog({
   licenseId,
   people,
+  accounts,
   available,
 }: {
   licenseId: string;
   people: { id: string; name: string; hint?: string }[];
+  /** Shared accounts that can take a seat and do not hold one yet. */
+  accounts: { id: string; name: string; hint?: string }[];
   available: number;
 }) {
   const { run, loading } = useAction();
   const [open, setOpen] = useState(false);
-  const [personId, setPersonId] = useState("");
+  const [kind, setKind] = useState<"person" | "account">("person");
+  const [holderId, setHolderId] = useState("");
 
   return (
     <Dialog
@@ -475,7 +480,8 @@ export function LicenseAssignDialog({
       onOpenChange={(next) => {
         // A closed dialog keeps what was typed, so every opening starts afresh.
         if (next) {
-          setPersonId("");
+          setKind("person");
+          setHolderId("");
         }
         setOpen(next);
       }}
@@ -494,22 +500,49 @@ export function LicenseAssignDialog({
           <HelperText>{available} seat(s) available.</HelperText>
         )}
         <div className="mt-3 space-y-3">
+          <div className="inline-flex rounded-full border bg-muted/40 p-0.5 text-sm">
+            {(["person", "account"] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={kind === option}
+                onClick={() => {
+                  setKind(option);
+                  setHolderId("");
+                }}
+                className={cn(
+                  "rounded-full px-3 py-1 transition-colors",
+                  kind === option ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option === "person" ? "Person" : "Shared account"}
+              </button>
+            ))}
+          </div>
           <div>
-            <Label htmlFor="lic-assign-person" required>Employee</Label>
+            <Label htmlFor="lic-assign-holder" required>{kind === "person" ? "Employee" : "Shared account"}</Label>
             <Combobox
-              id="lic-assign-person" value={personId}
-              placeholder="Select employee…"
-              options={people.map((person) => ({ value: person.id, label: person.name }))}
-              onChange={setPersonId}
+              key={kind}
+              id="lic-assign-holder" value={holderId}
+              placeholder={kind === "person" ? "Select employee…" : "Select shared account…"}
+              options={(kind === "person" ? people : accounts).map((holder) => ({
+                value: holder.id,
+                label: holder.name,
+                ...(kind === "account" && holder.hint ? { hint: holder.hint } : {}),
+              }))}
+              onChange={setHolderId}
             />
+            {kind === "account" && accounts.length === 0 ? (
+              <HelperText>No shared account can take a seat: each one here already has one, or none has been added.</HelperText>
+            ) : null}
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button
               loading={loading}
-              disabled={!personId || available <= 0}
+              disabled={!holderId || available <= 0}
               onClick={() =>
-                run(() => assignLicenseAction({ licenseId, personId }), {
+                run(() => assignLicenseAction({ licenseId, ...(kind === "person" ? { personId: holderId } : { sharedAccountId: holderId }) }), {
                   successMessage: "License assigned.",
                   onSuccess: () => setOpen(false),
                 })

@@ -356,6 +356,7 @@ model Company {
   formProperties          FormProperty[]
   credentialSetProperties CredentialSetProperty[]
   licenses                License[]
+  sharedAccounts          SharedAccount[]
   assets                  Asset[]
   contracts               Contract[]
   forms                   Form[]
@@ -405,6 +406,7 @@ model Department {
   people           Person[]
   departmentHeads  DepartmentHead[]
   assetAssignments AssetAssignment[]
+  sharedAccounts   SharedAccount[]
 
   @@unique([companyId, name])
   @@index([companyId, isActive])
@@ -575,6 +577,7 @@ model Person {
   departmentHeadOf        DepartmentHead[]
   applicationAssignments  ApplicationAssignment[]
   licenseAssignments      LicenseAssignment[]
+  sharedAccounts          SharedAccount[]
   assetAssignments        AssetAssignment[]
   credentialDeliveries    CredentialDelivery[]
   requestsAsRequester     Request[]                @relation("request_requester")
@@ -1112,10 +1115,42 @@ model LicensePurchase {
   @@map("license_purchases")
 }
 
+/// A mailbox or sign-in several people use (Doc 10 Ch4). It holds license
+/// seats of its own, and one person is responsible for it.
+model SharedAccount {
+  id            String    @id @default(uuid()) @db.Uuid
+  companyId     String    @map("company_id") @db.Uuid
+  departmentId  String?   @map("department_id") @db.Uuid
+  /// Whoever looks after it. Not always from the same company.
+  responsibleId String    @map("responsible_id") @db.Uuid
+  name          String    @map("name")
+  email         String    @map("email")
+  isActive      Boolean   @default(true) @map("is_active")
+  createdAt     DateTime  @default(now()) @map("created_at")
+  createdById   String?   @map("created_by") @db.Uuid
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+  updatedById   String?   @map("updated_by") @db.Uuid
+  deletedAt     DateTime? @map("deleted_at")
+  deletedById   String?   @map("deleted_by") @db.Uuid
+
+  company            Company             @relation(fields: [companyId], references: [id])
+  department         Department?         @relation(fields: [departmentId], references: [id])
+  responsible        Person              @relation(fields: [responsibleId], references: [id])
+  licenseAssignments LicenseAssignment[]
+  clearanceItems     ClearanceItem[]
+
+  @@unique([companyId, email])
+  @@index([responsibleId])
+  @@map("shared_accounts")
+}
+
 model LicenseAssignment {
   id              String                  @id @default(uuid()) @db.Uuid
   licenseId       String                  @map("license_id") @db.Uuid
-  personId        String                  @map("person_id") @db.Uuid
+  /// A person or a shared account holds the seat: exactly one is set, and the
+  /// database checks it.
+  personId        String?                 @map("person_id") @db.Uuid
+  sharedAccountId String?                 @map("shared_account_id") @db.Uuid
   requestItemId   String?                 @map("request_item_id") @db.Uuid
   status          LicenseAssignmentStatus @default(ACTIVE) @map("status")
   assignedAt      DateTime                @default(now()) @map("assigned_at")
@@ -1130,12 +1165,14 @@ model LicenseAssignment {
   deletedAt       DateTime?               @map("deleted_at")
 
   license        License         @relation(fields: [licenseId], references: [id])
-  person         Person          @relation(fields: [personId], references: [id])
+  person         Person?         @relation(fields: [personId], references: [id], onDelete: Restrict)
+  sharedAccount  SharedAccount?  @relation(fields: [sharedAccountId], references: [id], onDelete: Restrict)
   requestItem    RequestItem?    @relation(fields: [requestItemId], references: [id])
   clearanceItems ClearanceItem[]
 
   @@index([licenseId, status])
   @@index([personId, status])
+  @@index([sharedAccountId, status])
   @@map("license_assignments")
 }
 
@@ -1449,6 +1486,7 @@ enum ClearanceItemKind {
   ASSET
   APPLICATION
   LICENSE
+  SHARED_ACCOUNT
 }
 
 model ClearanceItem {
@@ -1459,6 +1497,8 @@ model ClearanceItem {
   assetAssignmentId       String?             @map("asset_assignment_id") @db.Uuid
   applicationAssignmentId String?             @map("application_assignment_id") @db.Uuid
   licenseAssignmentId     String?             @map("license_assignment_id") @db.Uuid
+  /// A shared account the leaver handed to somebody else during the clearance.
+  sharedAccountId         String?             @map("shared_account_id") @db.Uuid
   status                  ClearanceItemStatus @default(PENDING) @map("status")
   comments                String?             @map("comments")
   verifiedAt              DateTime?           @map("verified_at")
@@ -1470,6 +1510,7 @@ model ClearanceItem {
   assetAssignment       AssetAssignment?       @relation(fields: [assetAssignmentId], references: [id])
   applicationAssignment ApplicationAssignment? @relation(fields: [applicationAssignmentId], references: [id])
   licenseAssignment     LicenseAssignment?     @relation(fields: [licenseAssignmentId], references: [id])
+  sharedAccount         SharedAccount?         @relation(fields: [sharedAccountId], references: [id])
 
   @@index([clearanceId])
   @@map("clearance_items")

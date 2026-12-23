@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { uuidSchema, requiredText, optionalText, dateSchema, positiveInt, nonNegativeDecimal, nullableUuid, emailListSchema } from "@/shared/validation/common";
+import { uuidSchema, requiredText, optionalText, dateSchema, positiveInt, nonNegativeDecimal, nullableUuid, emailListSchema, emailSchema } from "@/shared/validation/common";
 
 /** Licenses module validation (SDS Doc 10 Ch10). */
 
@@ -56,11 +56,29 @@ export const licensePurchaseSchema = z
 export const licenseAssignmentSchema = z
   .object({
     licenseId: uuidSchema,
-    personId: uuidSchema,
+    /** Who holds the seat: a person or a shared account, exactly one of them. */
+    personId: uuidSchema.optional(),
+    sharedAccountId: uuidSchema.optional(),
     notes: optionalText(),
+  })
+  .strict()
+  .refine((value) => !!value.personId !== !!value.sharedAccountId, {
+    path: ["personId"],
+    error: "Pick a person or a shared account.",
+  });
+
+export const sharedAccountSchema = z
+  .object({
+    companyId: uuidSchema,
+    departmentId: nullableUuid(),
+    responsibleId: z.guid("Pick the person responsible for it."),
+    name: requiredText("Name"),
+    email: emailSchema,
+    isActive: z.boolean().default(true),
   })
   .strict();
 
 export type LicenseInput = z.infer<typeof licenseSchema>;
 export type LicensePurchaseInput = z.infer<typeof licensePurchaseSchema>;
+export type SharedAccountInput = z.infer<typeof sharedAccountSchema>;
 export type LicenseAssignmentInput = z.infer<typeof licenseAssignmentSchema>;

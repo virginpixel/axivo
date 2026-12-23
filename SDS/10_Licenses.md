@@ -136,7 +136,7 @@ A license belongs to one company and is available to:
 - That company and other companies picked by name
 - All companies
 
-Seats go only to people of the companies it is available to, whether assigned by hand or by a request. The owning company manages the license and sees every seat; a company it is shared with sees and assigns its own people's. A company cannot be taken off while its people still hold seats.
+Seats go only to people of the companies it is available to, whether assigned by hand or by a request. The owning company manages the license and sees every seat; a company it is shared with sees and assigns its own people's and shared accounts'. A company cannot be taken off while its people or shared accounts still hold seats.
 
 ---
 
@@ -210,7 +210,7 @@ End of Chapter 3.
 
 ### Purpose
 
-License Assignments record which employees consume software licenses.
+License Assignments record which employees and shared accounts consume software licenses.
 
 Assignments preserve complete historical ownership.
 
@@ -218,7 +218,7 @@ Assignments preserve complete historical ownership.
 
 ### Assignment Fields
 
-- Employee
+- Employee or shared account (exactly one)
 - License
 - Application
 - Assignment Date
@@ -243,10 +243,27 @@ Historical assignments are never deleted.
 
 ### Business Rules
 
-- Only active employees may receive new licenses.
+- Only active employees and active shared accounts may receive new licenses.
+- A shared account holds at most one seat of a license.
 - Available license count must be greater than zero before assignment.
 - A removed assignment immediately returns the license to the available pool.
 - Historical assignments remain visible.
+
+---
+
+### Shared Accounts
+
+A shared account is a mailbox or sign-in several people use, such as a reservations inbox. It uses a seat like a person does.
+
+- Fields: name, email (unique within its company), company, department (optional), responsible person, active or inactive.
+- The responsible person must be an active employee. They can be from another company.
+- An inactive account keeps the licenses it holds and gets no new ones.
+- It can move to another company only if that company may use every license it holds.
+- It cannot be deleted while it holds a license.
+- A person, department or company cannot be deleted while shared accounts still depend on it.
+- When the responsible person leaves, their clearance asks who takes the account over (Document 11 Chapter 7).
+- Requests give licenses to people only.
+- Managing shared accounts needs `licenses.manage`; giving them a seat needs `licenses.assignments.manage`. Company access applies as it does to people.
 
 ---
 
@@ -266,6 +283,7 @@ Audit events:
 - Assignment updated
 - Assignment suspended
 - Assignment removed
+- Shared account created, updated, handed over or deleted
 
 End of Chapter 4.
 

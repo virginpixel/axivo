@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { KeyRound, Plus } from "lucide-react";
 import { addApplicationAccessWithFormAction } from "@/modules/applications/actions";
 import { assignAssetAction } from "@/modules/assets/actions";
 import { assignLicenseAction } from "@/modules/licenses/actions";
@@ -215,11 +215,15 @@ export function AddAssetAssignmentDialog({
   );
 }
 
+/** Give a license to a person from their page, or to a shared account from its row. */
 export function AddLicenseAssignmentDialog({
-  personId,
+  holder,
+  holderName,
   licenses,
 }: {
-  personId: string;
+  holder: { personId: string } | { sharedAccountId: string };
+  /** Set in a list of rows: the button becomes an icon named after its row. */
+  holderName?: string;
   licenses: { id: string; label: string; available: number }[];
 }) {
   const { run, loading, fieldErrors, setFieldErrors } = useAction();
@@ -241,9 +245,15 @@ export function AddLicenseAssignmentDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <Plus className="h-3.5 w-3.5" /> Assign licence
-        </Button>
+        {holderName ? (
+          <Button variant="ghost" size="icon" aria-label={`Assign a licence to ${holderName}`} title="Assign licence">
+            <KeyRound className="h-4 w-4" />
+          </Button>
+        ) : (
+          <Button size="sm" variant="outline">
+            <Plus className="h-3.5 w-3.5" /> Assign licence
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent title="Assign a licence seat">
         {licenses.length === 0 ? (
@@ -273,7 +283,7 @@ export function AddLicenseAssignmentDialog({
                 loading={loading}
                 disabled={!licenseId}
                 onClick={() =>
-                  run(() => assignLicenseAction({ licenseId, personId }), {
+                  run(() => assignLicenseAction({ licenseId, ...holder }), {
                     successMessage: "Licence seat assigned.",
                     onSuccess: () => {
                       setLicenseId("");
