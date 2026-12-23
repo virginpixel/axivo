@@ -46,7 +46,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
     db.vendor.findMany({
       where: { deletedAt: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, isActive: true },
+      select: { id: true, name: true, isActive: true, contactName: true, contactEmail: true, contactPhone: true },
     }),
     db.catalogItem.findMany({ where: { deletedAt: null, isActive: true, kind: "CONTRACT_CATEGORY" }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);

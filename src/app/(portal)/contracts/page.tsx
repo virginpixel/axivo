@@ -96,7 +96,7 @@ export default async function ContractsPage({
     db.vendor.findMany({
       where: { deletedAt: null },
       orderBy: { name: "asc" },
-      select: { id: true, name: true, isActive: true },
+      select: { id: true, name: true, isActive: true, contactName: true, contactEmail: true, contactPhone: true },
     }),
     db.currency.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { code: "asc" }, select: { code: true, name: true, rateToBase: true } }),
     getSetting<{ defaultCurrency?: string }>(SETTING_KEYS.GENERAL),

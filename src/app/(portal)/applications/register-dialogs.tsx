@@ -22,6 +22,7 @@ import {
   type CostPeriod,
   type HostingType,
 } from "@/modules/applications/validators";
+import { pickVendor, type VendorContact } from "@/shared/vendor-contact";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
@@ -33,12 +34,6 @@ interface Option {
   id: string;
   name: string;
   hint?: string;
-}
-
-interface VendorOption extends Option {
-  contactName: string | null;
-  contactEmail: string | null;
-  contactPhone: string | null;
 }
 
 export interface ApplicationDetails {
@@ -64,7 +59,7 @@ export function ApplicationDetailsDialog({
 }: {
   application: ApplicationDetails;
   servers: Option[];
-  vendors: VendorOption[];
+  vendors: (Option & VendorContact)[];
   currencies: string[];
 }) {
   const { run, loading, fieldErrors } = useAction();
@@ -84,27 +79,6 @@ export function ApplicationDetailsDialog({
   });
   const [form, setForm] = useState(initial);
   const set = (patch: Partial<ReturnType<typeof initial>>) => setForm((f) => ({ ...f, ...patch }));
-  const vendorContact = (vendorId: string) => {
-    const vendor = vendors.find((v) => v.id === vendorId);
-    return {
-      contactName: vendor?.contactName ?? "",
-      contactEmail: vendor?.contactEmail ?? "",
-      contactPhone: vendor?.contactPhone ?? "",
-    };
-  };
-  /**
-   * Picking a vendor brings its contact along. A contact typed for this
-   * application stays: only an empty one, or the last vendor's, is replaced.
-   */
-  function pickVendor(vendorId: string) {
-    setForm((f) => {
-      const last = vendorContact(f.vendorId);
-      const typed = (["contactName", "contactEmail", "contactPhone"] as const).some(
-        (key) => f[key].trim() !== "" && f[key] !== last[key],
-      );
-      return { ...f, vendorId, ...(typed ? {} : vendorContact(vendorId)) };
-    });
-  }
   const onOurServers = ON_OUR_SERVERS.includes(form.hostingType as HostingType);
 
   function save() {
@@ -170,7 +144,7 @@ export function ApplicationDetailsDialog({
               placeholder="Select vendor"
               emptyLabel="None"
               options={vendors.map((v) => ({ value: v.id, label: v.name }))}
-              onChange={pickVendor}
+              onChange={(value) => setForm((f) => pickVendor(f, vendors, value))}
             />
             <FieldError message={fieldErrors.vendorId} />
           </div>

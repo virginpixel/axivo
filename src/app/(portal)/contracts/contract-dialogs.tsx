@@ -12,6 +12,7 @@ import {
   attachContractPdfAction,
 } from "@/modules/contracts/actions";
 import { quickCreateVendorIdAction, quickCreateContractCategoryAction, quickCreateCurrencyAction } from "@/modules/catalogs/actions";
+import { pickVendor, type VendorContact } from "@/shared/vendor-contact";
 import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
@@ -54,7 +55,7 @@ export interface ContractRecord {
 }
 
 export interface ContractCatalogs {
-  vendors: { id: string; name: string }[];
+  vendors: ({ id: string; name: string } & VendorContact)[];
   categories: { id: string; name: string }[];
   currencies?: { code: string; name: string }[];
 }
@@ -147,7 +148,7 @@ export function ContractDialog({
               id="con-vendor" value={form.vendorId}
               placeholder="Select vendor"
               options={catalogs.vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
-              onChange={(value) => setForm({ ...form, vendorId: value })}
+              onChange={(value) => setForm((f) => pickVendor(f, catalogs.vendors, value))}
               onCreate={createHandler(quickCreateVendorIdAction)}
               createNoun="vendor"
             />
