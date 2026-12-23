@@ -11,6 +11,7 @@ import { recordAudit } from "@/shared/audit/audit";
 import * as service from "./service";
 import { openMyCorrection } from "./mine";
 import * as assetsService from "@/modules/assets/service";
+import { warnIfPrimaryIsShared } from "@/modules/licenses/shared-email";
 import * as credentialsService from "@/modules/credentials/service";
 import {
   publicSubmissionSchema,
@@ -228,6 +229,7 @@ export async function createRequestedForPersonAction(
     employeeId?: string;
     departmentId?: string;
     positionTitle?: string;
+    sharedEmailOk?: boolean;
   },
 ): Promise<ActionResult<{ personId: string }>> {
   try {
@@ -277,6 +279,7 @@ export async function createRequestedForPersonAction(
       // catalogue on first use rather than dropping it.
       const positionTitle = (overrides?.positionTitle ?? request.requestedForPosition ?? "").trim();
       if (!positionTitle) throw new BusinessRuleError("Enter a position for the employee.");
+      await warnIfPrimaryIsShared(email, null, overrides?.sharedEmailOk === true);
       let position = positionTitle
         ? await db.position.findFirst({
             where: { companyId, name: { equals: positionTitle, mode: "insensitive" }, deletedAt: null },

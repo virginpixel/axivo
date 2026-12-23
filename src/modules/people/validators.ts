@@ -38,6 +38,8 @@ export const personSchema = z
     phone: optionalText(50),
     extension: optionalText(20),
     employmentStatus: employmentStatusSchema.default("ACTIVE"),
+    /** Saved after the warning that others can read this address (Doc 10 Ch4). */
+    sharedEmailOk: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {

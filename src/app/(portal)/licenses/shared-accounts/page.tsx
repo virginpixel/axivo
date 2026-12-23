@@ -267,8 +267,9 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                     <div className="flex items-center justify-end gap-1">
                       {canAssign && held !== null ? (
                         <GiveAccountButton
-                          account={{ id: account.id, name: account.name, email: account.email, companyId: account.companyId, licenses: seats }}
+                          account={{ id: account.id, name: account.name, email: account.email, companyId: account.companyId, departmentId: account.departmentId, licenses: seats }}
                           people={peopleOptions}
+                          canShare={canManage}
                           canChangeEmail={user.permissions.has("people.manage")}
                         />
                       ) : null}

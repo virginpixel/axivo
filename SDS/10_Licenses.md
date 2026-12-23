@@ -265,7 +265,18 @@ A shared account is a mailbox or sign-in several people use, such as a reservati
 - A person, department or company cannot be deleted while shared accounts still depend on it.
 - When somebody who uses it leaves, their clearance settles it (Document 11 Chapter 7).
 - Requests give licenses to people only.
-- Managing shared accounts needs `licenses.manage`; giving them a seat, giving one to a replacement, or closing one that holds a license needs `licenses.assignments.manage`. Changing the replacement's primary email also needs `people.manage`. Company access applies as it does to people.
+- Managing shared accounts needs `licenses.manage`; giving them a seat, giving one to a replacement, or closing one that holds a license needs `licenses.assignments.manage`. Changing the replacement's primary email also needs `people.manage`, and giving one as a shared mailbox needs `licenses.manage`. Company access applies as it does to people.
+
+---
+
+### Shared Mailboxes As Primary Emails
+
+A primary email gets credentials, sign-in codes and approval links, so everyone who uses a shared account that is somebody's primary email can read them. The form warns and is saved only once that is confirmed:
+
+- when a person is added, from People, a quick window or a request, or their primary email changes, or a mailbox is given to them, and the address is a shared account in use
+- when a shared account is added, gets another address, comes off hold or gets users, and its address is an active person's primary email
+
+An account whose only user is that same person needs no warning. It is a warning and not a block, because some staff only have the shared address.
 
 ---
 
@@ -275,9 +286,10 @@ An account on hold has no users and blocked sign-in. It keeps its licenses, and 
 
 - One is made when a clearance keeps the leaver's license, when the last user of a shared account leaves, or by hand.
 - It records who had it, their position and since when it is on hold.
-- Giving it to a replacement moves its licenses to that person without needing a free seat, and makes the renamed address their primary email. The account is then finished and shows who has it.
-- Any active employee can get it, unless their company cannot use its licenses or they already hold the same license.
-- Adding people to it instead makes it a shared account in use.
+- Giving it to a replacement asks who will read the mailbox, with nothing chosen beforehand:
+  - Only one person: its licenses move to that person without needing a free seat, and the renamed address becomes their primary email. The account is then finished and shows who has it.
+  - Shared, or an extra mailbox: it becomes a shared account in use with the people listed, keeps its licenses, and nobody's primary email changes.
+- Any active employee can get it as their own, unless their company cannot use its licenses or they already hold the same license.
 - After 60 days on hold it is flagged in the list, and the Shared accounts tab shows how many are.
 - A new person in the same position and department gets a hint in the form and on their profile, until they hold the license.
 

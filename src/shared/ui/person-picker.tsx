@@ -7,6 +7,7 @@ import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Combobox } from "@/shared/ui/combobox";
 import { Input, Label, FieldError } from "@/shared/ui/input";
+import { SharedEmailWarning, useSharedEmailWarning } from "@/shared/ui/shared-email-warning";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
 type Option = { value: string; label: string };
@@ -75,6 +76,7 @@ export function NewPersonDialog({ companyId, onCreated }: { companyId: string; o
   const [open, setOpen] = useState(false);
   const blank = { firstName: "", lastName: "", email: "", employeeId: "", departmentId: "", positionId: "" };
   const [form, setForm] = useState(blank);
+  const shared = useSharedEmailWarning(fieldErrors.sharedEmail, form.email);
   const [org, setOrg] = useState<{ departments: Option[]; positions: Option[] }>({ departments: [], positions: [] });
 
   // The company's departments and positions, loaded when the window opens.
@@ -90,6 +92,7 @@ export function NewPersonDialog({ companyId, onCreated }: { companyId: string; o
   }, [open, companyId]);
 
   function submit() {
+    shared.submitted();
     run(
       () =>
         quickCreatePersonAction({
@@ -100,6 +103,7 @@ export function NewPersonDialog({ companyId, onCreated }: { companyId: string; o
           employeeId: form.employeeId,
           departmentId: form.departmentId || null,
           positionId: form.positionId || null,
+          sharedEmailOk: shared.confirmed,
         }),
       {
         successMessage: "Person created.",
@@ -175,12 +179,13 @@ export function NewPersonDialog({ companyId, onCreated }: { companyId: string; o
               <FieldError message={fieldErrors.positionId} />
             </div>
           </div>
+          <SharedEmailWarning message={shared.message} />
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button loading={loading} onClick={submit} disabled={
                 !form.firstName || !form.lastName || !form.email || !form.employeeId || !form.departmentId || !form.positionId
               }>
-              Create person
+              {shared.message ? "Save anyway" : "Create person"}
             </Button>
           </div>
         </div>

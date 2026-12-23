@@ -18,7 +18,8 @@ import { PersonPicker, type PersonOption } from "@/shared/ui/person-picker";
 import { PersonMultiPicker } from "@/shared/ui/person-multi-picker";
 import { Input, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { ConfirmDialog, Dialog, DialogContent } from "@/shared/ui/dialog";
-import { todayForInput } from "@/shared/utils";
+import { SharedEmailWarning, useSharedEmailWarning } from "@/shared/ui/shared-email-warning";
+import { cn, todayForInput } from "@/shared/utils";
 import { listNames, NO_CHECKS, ResetChecks, resetConfirmed, Tick, type Checks } from "./account-checks";
 
 export interface SharedAccountRecord {
@@ -65,6 +66,7 @@ function AccountForm({ options, account, onClose }: { options: AccountOptions; a
   });
   const [userIds, setUserIds] = useState(account?.users.map((user) => user.id) ?? []);
   const [checks, setChecks] = useState<Checks>(NO_CHECKS);
+  const shared = useSharedEmailWarning(fieldErrors.sharedEmail, `${form.email} ${form.onHold} ${userIds.join()}`);
 
   // Those on it now stay pickable even when they left or are from a property
   // this user does not cover.
@@ -190,6 +192,7 @@ function AccountForm({ options, account, onClose }: { options: AccountOptions; a
           </div>
         ) : null}
       </div>
+      <SharedEmailWarning message={shared.message} className="mt-4" />
       <div className="mt-4 flex justify-end gap-2">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
         <Button
@@ -205,14 +208,16 @@ function AccountForm({ options, account, onClose }: { options: AccountOptions; a
               userIds: nextIds,
               ...(form.onHold ? { heldSince: form.heldSince, heldPositionId: form.heldPositionId || null } : {}),
               ...(removed.length > 0 ? { checks } : {}),
+              sharedEmailOk: shared.confirmed,
             };
+            shared.submitted();
             run(() => (account ? updateSharedAccountAction(account.id, payload) : createSharedAccountAction(payload)), {
               successMessage: account ? "Shared account updated." : "Shared account added.",
               onSuccess: onClose,
             });
           }}
         >
-          {account ? "Save changes" : "Add shared account"}
+          {shared.message ? "Save anyway" : account ? "Save changes" : "Add shared account"}
         </Button>
       </div>
     </>
@@ -241,21 +246,25 @@ export interface GivenAccount {
   name: string;
   email: string;
   companyId: string;
+  departmentId: string | null;
   licenses: string[];
 }
 
-/** Give an account on hold to the replacement as their own (SDS Doc 10 Ch4). */
+/** Give an account on hold to one person as their own, or to several to share (SDS Doc 10 Ch4). */
 export function GiveAccountButton({
   account,
   people,
   personId: presetId,
   canChangeEmail,
+  canShare,
 }: {
   account: GivenAccount;
   people: GivePerson[];
   /** Set on a person's own page: they are the one it goes to. */
   personId?: string;
   canChangeEmail: boolean;
+  /** Putting it back in use for several people changes the account itself. */
+  canShare: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -271,7 +280,7 @@ export function GiveAccountButton({
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent title={`Give ${account.name} to a replacement`}>
-          <GiveForm account={account} people={people} presetId={presetId} canChangeEmail={canChangeEmail} onClose={() => setOpen(false)} />
+          <GiveForm account={account} people={people} presetId={presetId} canChangeEmail={canChangeEmail} canShare={canShare} onClose={() => setOpen(false)} />
         </DialogContent>
       </Dialog>
     </>
@@ -283,67 +292,157 @@ function GiveForm({
   people,
   presetId,
   canChangeEmail,
+  canShare,
   onClose,
 }: {
   account: GivenAccount;
   people: GivePerson[];
   presetId?: string;
   canChangeEmail: boolean;
+  canShare: boolean;
   onClose: () => void;
 }) {
   const { run, loading, fieldErrors } = useAction();
   const emailOf = (id: string) => people.find((person) => person.id === id)?.email ?? "";
+  // Nothing is chosen for them: a mailbox others read must not become a
+  // primary email because somebody clicked through.
+  const [use, setUse] = useState<"own" | "shared" | null>(canShare ? null : "own");
   const [personId, setPersonId] = useState(presetId ?? "");
-  const [email, setEmail] = useState(emailOf(presetId ?? ""));
+  const [ownEmail, setOwnEmail] = useState(emailOf(presetId ?? ""));
+  const [team, setTeam] = useState({ name: account.name, email: account.email, userIds: presetId ? [presetId] : [] });
+  const shared = useSharedEmailWarning(
+    fieldErrors.sharedEmail,
+    use === "own" ? `${personId} ${ownEmail}` : `${team.email} ${team.userIds.join()}`,
+  );
+  const ready = use === "own" ? !!personId && !!ownEmail : use === "shared" && !!team.name && !!team.email && team.userIds.length > 0;
+
+  function submit() {
+    shared.submitted();
+    if (use === "own") {
+      run(() => giveSharedAccountAction(account.id, { personId, email: ownEmail, sharedEmailOk: shared.confirmed }), {
+        successMessage: `${account.name} given to them.`,
+        onSuccess: onClose,
+      });
+    } else {
+      run(
+        () =>
+          updateSharedAccountAction(account.id, {
+            companyId: account.companyId,
+            departmentId: account.departmentId,
+            ...team,
+            onHold: false,
+            sharedEmailOk: shared.confirmed,
+          }),
+        { successMessage: `${team.name} is in use again.`, onSuccess: onClose },
+      );
+    }
+  }
+
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
         {account.email}
-        {account.licenses.length > 0 ? `, with ${listNames(account.licenses)}. They keep using the same license.` : ". It holds no license."}
+        {account.licenses.length > 0 ? `, with ${listNames(account.licenses)}. The same license stays in use.` : ". It holds no license."}
       </p>
-      <div>
-        <Label htmlFor="give-person" required>Person</Label>
-        {presetId ? (
-          <Input id="give-person" value={people.find((person) => person.id === presetId)?.name ?? ""} readOnly />
-        ) : (
-          <PersonPicker
-            id="give-person"
-            value={personId}
-            people={people}
-            companyId={account.companyId}
-            onChange={(id) => {
-              setPersonId(id);
-              setEmail(emailOf(id));
-            }}
-          />
-        )}
-        <FieldError message={fieldErrors.personId} />
-      </div>
-      <div>
-        <Label htmlFor="give-email" required>Email after renaming</Label>
-        <Input
-          id="give-email"
-          type="email"
-          value={email}
-          disabled={!canChangeEmail}
-          onChange={(event) => setEmail(event.target.value)}
-        />
-        <FieldError message={fieldErrors.email} />
-        <HelperText>This becomes their primary email. Rename the mailbox in its own system too.</HelperText>
-      </div>
+      {canShare ? (
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-medium">Who will read this mailbox?</legend>
+          {(
+            [
+              ["own", "Only one person", "It becomes their own. Their primary email changes and the license moves to them."],
+              ["shared", "It is shared, or an extra mailbox", "It stays under Shared accounts with its license. Nobody's primary email changes."],
+            ] as const
+          ).map(([value, label, hint]) => (
+            <label
+              key={value}
+              className={cn(
+                "flex cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-sm",
+                use === value ? "border-primary bg-primary/5" : "hover:bg-accent/50",
+              )}
+            >
+              <input type="radio" name="give-use" className="mt-0.5 h-4 w-4 shrink-0" checked={use === value} onChange={() => setUse(value)} />
+              <span>
+                <span className="font-medium">{label}</span>
+                <span className="block text-muted-foreground">{hint}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
+      {use === "own" ? (
+        <>
+          <div>
+            <Label htmlFor="give-person" required>Person</Label>
+            {presetId ? (
+              <Input id="give-person" value={people.find((person) => person.id === presetId)?.name ?? ""} readOnly />
+            ) : (
+              <PersonPicker
+                id="give-person"
+                value={personId}
+                people={people}
+                companyId={account.companyId}
+                onChange={(id) => {
+                  setPersonId(id);
+                  setOwnEmail(emailOf(id));
+                }}
+              />
+            )}
+            <FieldError message={fieldErrors.personId} />
+          </div>
+          <div>
+            <Label htmlFor="give-email" required>Email after renaming</Label>
+            <Input
+              id="give-email"
+              type="email"
+              value={ownEmail}
+              disabled={!canChangeEmail}
+              onChange={(event) => setOwnEmail(event.target.value)}
+            />
+            <FieldError message={fieldErrors.email} />
+            <HelperText>
+              This becomes their primary email, which gets their credentials, sign-in codes and approval links. Rename the
+              mailbox in its own system too.
+            </HelperText>
+          </div>
+        </>
+      ) : null}
+      {use === "shared" ? (
+        <>
+          <div>
+            <Label htmlFor="give-users" required>Used by</Label>
+            <PersonMultiPicker
+              id="give-users"
+              values={team.userIds}
+              people={people}
+              companyId={account.companyId}
+              placeholder="Add people who use it"
+              onChange={(userIds) => setTeam((current) => ({ ...current, userIds }))}
+            />
+            <FieldError message={fieldErrors.userIds} />
+          </div>
+          <div>
+            <Label htmlFor="give-name" required>Name</Label>
+            <Input id="give-name" value={team.name} onChange={(event) => setTeam({ ...team, name: event.target.value })} />
+            <FieldError message={fieldErrors.name} />
+          </div>
+          <div>
+            <Label htmlFor="give-shared-email" required>Email</Label>
+            <Input
+              id="give-shared-email"
+              type="email"
+              value={team.email}
+              onChange={(event) => setTeam({ ...team, email: event.target.value })}
+            />
+            <FieldError message={fieldErrors.email} />
+            <HelperText>Change it here if you rename the mailbox.</HelperText>
+          </div>
+        </>
+      ) : null}
+      <SharedEmailWarning message={shared.message} />
       <div className="flex justify-end gap-2 pt-1">
         <Button variant="outline" onClick={onClose}>Cancel</Button>
-        <Button
-          loading={loading}
-          disabled={!personId || !email}
-          onClick={() =>
-            run(() => giveSharedAccountAction(account.id, { personId, email }), {
-              successMessage: `${account.name} given to them.`,
-              onSuccess: onClose,
-            })
-          }
-        >
-          Give account
+        <Button loading={loading} disabled={!ready} onClick={submit}>
+          {shared.message ? "Save anyway" : "Give account"}
         </Button>
       </div>
     </div>

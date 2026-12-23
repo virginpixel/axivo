@@ -13,6 +13,7 @@ import {
   portalApprovalAction,
 } from "@/modules/workflow/actions";
 import { useAction } from "@/shared/ui/use-action";
+import { SharedEmailWarning, useSharedEmailWarning } from "@/shared/ui/shared-email-warning";
 import { Button } from "@/shared/ui/button";
 import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
@@ -477,7 +478,7 @@ export function RequestedForResolution({
   departments: { id: string; name: string }[];
   positions: string[];
 }) {
-  const { run, loading } = useAction();
+  const { run, loading, fieldErrors } = useAction();
   const [confirming, setConfirming] = useState(false);
   const [submittedFirst, ...submittedRest] = (requestedForName ?? "").trim().split(/\s+/);
   const [draft, setDraft] = useState({
@@ -488,6 +489,7 @@ export function RequestedForResolution({
     departmentId: requestedForDepartmentId ?? "",
     positionTitle: requestedForPosition ?? "",
   });
+  const shared = useSharedEmailWarning(fieldErrors.sharedEmail, draft.email);
 
   if (personId) {
     return (
@@ -575,6 +577,7 @@ export function RequestedForResolution({
             </div>
           </div>
           <p className="mt-3 text-xs text-muted-foreground">Company: {companyName ?? "Unknown"}</p>
+          <SharedEmailWarning message={shared.message} className="mt-3" />
           <div className="mt-4 flex justify-end gap-2">
             <Button variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button
@@ -586,7 +589,8 @@ export function RequestedForResolution({
                 !draft.departmentId ||
                 !draft.positionTitle.trim()
               }
-              onClick={() =>
+              onClick={() => {
+                shared.submitted();
                 run(
                   () =>
                     createRequestedForPersonAction(requestId, {
@@ -596,15 +600,16 @@ export function RequestedForResolution({
                       employeeId: draft.employeeId,
                       departmentId: draft.departmentId || undefined,
                       positionTitle: draft.positionTitle || undefined,
+                      sharedEmailOk: shared.confirmed,
                     }),
                   {
                     successMessage: "Employee record created and linked.",
                     onSuccess: () => setConfirming(false),
                   },
-                )
-              }
+                );
+              }}
             >
-              Create employee record
+              {shared.message ? "Save anyway" : "Create employee record"}
             </Button>
           </div>
         </DialogContent>

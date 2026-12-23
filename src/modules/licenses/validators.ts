@@ -95,6 +95,8 @@ export const sharedAccountSchema = z
     heldSince: nullableDate(),
     heldPositionId: nullableUuid(),
     checks: accountChecksSchema.optional(),
+    /** Saved after the warning that this is somebody's primary email. */
+    sharedEmailOk: z.boolean().optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -111,9 +113,9 @@ export const sharedAccountSchema = z
 /** Close an account for good, which frees its licenses. */
 export const closeSharedAccountSchema = z.object({ checks: accountChecksSchema }).strict();
 
-/** Give an account on hold to the replacement as their own. */
+/** Give an account on hold to one person as their own; to share it instead, it is updated with its users. */
 export const giveSharedAccountSchema = z
-  .object({ personId: z.guid("Pick who gets it."), email: emailSchema })
+  .object({ personId: z.guid("Pick who gets it."), email: emailSchema, sharedEmailOk: z.boolean().optional() })
   .strict();
 
 /** What happens to a leaver's shared account in their clearance (Doc 11 Ch7). */

@@ -522,3 +522,126 @@ describe("a leaver's own mailbox, kept for the replacement", () => {
     expect(held.licenseAssignments.map((seat) => seat.status)).toEqual(["ACTIVE", "SUSPENDED"]);
   });
 });
+
+describe("a shared account that is somebody's primary email", () => {
+  const WARNED = (text: string) => ({ ok: false, fieldErrors: { sharedEmail: expect.stringContaining(text) } });
+  beforeAll(async () => {
+    for (const key of ["Pia", "Raj", "Sam"]) await hire(key);
+  });
+
+  it("can be put back in use for several people, changing nobody's primary email", async () => {
+    const { add, update, assign, give } = await licenses();
+    const made = await add({ name: "Old hand", email: "old.hand@test.local", onHold: true, userIds: [], heldPositionId: ids.cxrPost });
+    const id = made.ok ? made.data.id : "";
+    await db.licensePurchase.create({ data: { licenseId: ids.license!, purchaseType: "ADDITIONAL_SEATS", quantity: 5, purchaseDate: new Date("2026-02-01") } });
+    expect(await assign({ sharedAccountId: id })).toMatchObject({ ok: true });
+    const before = await seats();
+    const emails = async () => (await db.person.findMany({ orderBy: { id: "asc" }, select: { email: true } })).map((row) => row.email);
+    const primary = await emails();
+    expect(await update(id, { name: "Front desk", email: "front.desk@test.local", userIds: [ids.Pia, ids.Raj] })).toMatchObject({ ok: true });
+    expect(await db.sharedAccount.findUniqueOrThrow({ where: { id } })).toMatchObject({ isActive: true, heldSince: null, heldPositionId: null, givenToId: null, email: "front.desk@test.local" });
+    expect(await usersOf(id)).toEqual(["Pia", "Raj"]);
+    expect(await seats()).toEqual(before);
+    expect(await seatOf({ sharedAccountId: id })).toMatchObject({ status: "ACTIVE" });
+    expect(await emails()).toEqual(primary);
+    expect(await give(id, { personId: ids.Sam, email: "sam@test.local" })).toMatchObject({ ok: false, error: expect.stringContaining("not on hold") });
+    const said = (await db.auditEvent.findMany({ where: { targetId: id }, select: { action: true } })).map((row) => row.action);
+    expect(said).toContain('Took shared account "Front desk" off hold, now used by Pia Hire and Raj Hire');
+    expect(said).toContain('Updated shared account "Front desk". Email changed from old.hand@test.local to front.desk@test.local.');
+    ids.desk = id;
+  });
+
+  it("is warned about when a person gets that address, and can still be saved", async () => {
+    const people = await import("@/modules/people/actions");
+    const it = await itAt("cxr");
+    const input = (extra: Record<string, unknown> = {}) => ({
+      companyId: ids.cxr, departmentId: ids.cxrDept, positionId: ids.cxrPost, employeeId: "desk-1", firstName: "Desk", lastName: "One", email: "Front.Desk@test.local", ...extra,
+    });
+    const text = "front.desk@test.local is a shared account.";
+    expect(await as(it, () => people.createPersonAction(input()))).toMatchObject(WARNED(text));
+    expect(await as(it, () => people.quickCreatePersonAction(input()))).toMatchObject(WARNED(text));
+    expect(await db.person.count({ where: { employeeId: "desk-1" } })).toBe(0);
+    const made = await as(it, () => people.createPersonAction(input({ sharedEmailOk: true })));
+    expect(made).toMatchObject({ ok: true });
+    const id = made.ok ? made.data.id : "";
+    // Saved before, so other changes do not ask again.
+    expect(await as(it, () => people.updatePersonAction(id, input({ phone: "123" })))).toMatchObject({ ok: true });
+    expect(await as(it, () => people.updatePersonAction(id, input({ email: "desk.one@test.local" })))).toMatchObject({ ok: true });
+    expect(await as(it, () => people.updatePersonAction(id, input()))).toMatchObject(WARNED(text));
+    // Theirs alone, on hold or closed: nobody else reads it.
+    const accounts = await import("@/modules/licenses/shared-email");
+    const quiet = (personId: string | null) => accounts.warnIfPrimaryIsShared("front.desk@test.local", personId, undefined).then(() => true, () => false);
+    expect(await quiet(id)).toBe(false);
+    await db.sharedAccountUser.updateMany({ where: { sharedAccountId: ids.desk }, data: { endedAt: new Date() } });
+    expect(await quiet(id)).toBe(false);
+    await db.sharedAccountUser.create({ data: { sharedAccountId: ids.desk!, personId: id } });
+    expect(await quiet(id)).toBe(true);
+    expect(await quiet(null)).toBe(false);
+    await db.sharedAccount.update({ where: { id: ids.desk }, data: { heldSince: new Date() } });
+    expect(await quiet(null)).toBe(true);
+    await db.sharedAccount.update({ where: { id: ids.desk }, data: { heldSince: null } });
+    ids.deskOne = id;
+  });
+
+  it("is warned about when the account is saved", async () => {
+    const { add, update } = await licenses();
+    const text = "pia.own@test.local is the primary email of Pia Hire.";
+    await db.person.update({ where: { id: ids.Pia }, data: { email: "pia.own@test.local" } });
+    const input = { name: "Own", email: "Pia.Own@test.local" };
+    expect(await add({ ...input, userIds: [] })).toMatchObject(WARNED(text));
+    expect(await add({ ...input, userIds: [ids.Raj] })).toMatchObject(WARNED(text));
+    expect(await db.sharedAccount.count({ where: { email: "pia.own@test.local" } })).toBe(0);
+    // Only them on it is fine; a second person is not.
+    const made = await add({ ...input, userIds: [ids.Pia] });
+    expect(made).toMatchObject({ ok: true });
+    const id = made.ok ? made.data.id : "";
+    const both = { ...input, userIds: [ids.Pia, ids.Raj] };
+    expect(await update(id, both)).toMatchObject(WARNED(text));
+    expect(await usersOf(id)).toEqual(["Pia"]);
+    expect(await update(id, { ...both, sharedEmailOk: true })).toMatchObject({ ok: true });
+    // Known by now.
+    expect(await update(id, { ...both, name: "Renamed" })).toMatchObject({ ok: true });
+    // Off hold is asked again: nobody could read it until then.
+    expect(await update(id, { ...input, onHold: true, userIds: [], checks: { signInBlocked: true } })).toMatchObject({ ok: true });
+    expect(await update(id, both)).toMatchObject(WARNED(text));
+    // Another property's person is not named.
+    const other = await add({ name: "Elsewhere", email: "a-hrh@test.local", userIds: [ids.Raj] });
+    expect(other).toMatchObject(WARNED("the primary email of somebody at another property."));
+    expect(JSON.stringify(other)).not.toContain("Nora");
+  });
+
+  it("is warned about when a mailbox on hold is given as somebody's own", async () => {
+    const { give } = await licenses();
+    const held = await created({ name: "Waiting", email: "sm.waiting@test.local", onHold: true, userIds: [] });
+    const input = { personId: ids.Sam, email: "sm.shared@test.local" };
+    await created({ name: "B shared", email: "sm.shared@test.local", userIds: [ids.Raj] });
+    expect(await give(held, input)).toMatchObject(WARNED("sm.shared@test.local is a shared account."));
+    expect(await db.sharedAccount.findUniqueOrThrow({ where: { id: held } })).toMatchObject({ isActive: true, givenToId: null });
+    expect(await give(held, { ...input, sharedEmailOk: true })).toMatchObject({ ok: true });
+    expect(await db.person.findUniqueOrThrow({ where: { id: ids.Sam } })).toMatchObject({ email: "sm.shared@test.local" });
+  });
+
+  it("is warned about when an employee is created from a request", async () => {
+    const { createRequestedForPersonAction } = await import("@/modules/requests/actions");
+    const requestType = await db.requestType.findFirstOrThrow();
+    const workflow = await db.workflow.create({ data: { companyId: ids.cxr!, name: "Access" } });
+    const form = await db.form.create({ data: { companyId: ids.cxr!, name: "Access", slug: "sa-access", requestTypeId: requestType.id, workflowId: workflow.id } });
+    const version = await db.formVersion.create({ data: { formId: form.id, versionNumber: 1 } });
+    const request = await db.request.create({
+      data: {
+        requestNumber: "SA-1", companyId: ids.cxr!, formId: form.id, formVersionId: version.id,
+        requesterName: "Pia Hire", requesterEmail: "pia@test.local",
+        requestedForName: "Req Person", requestedForEmail: "sm.shared@test.local", requestedForEmployeeId: "req-1", requestedForDepartmentId: ids.cxrDept,
+        requestedForPosition: "Brand new position", fieldData: {},
+      },
+    });
+    // Somebody already has that primary email, so another shared address.
+    await created({ name: "Req shared", email: "req.shared@test.local", userIds: [ids.Raj] });
+    const it = await itAt("cxr");
+    const input = { email: "req.shared@test.local" };
+    expect(await as(it, () => createRequestedForPersonAction(request.id, input))).toMatchObject(WARNED("req.shared@test.local is a shared account."));
+    expect(await db.position.count({ where: { name: "Brand new position" } })).toBe(0);
+    expect(await as(it, () => createRequestedForPersonAction(request.id, { ...input, sharedEmailOk: true }))).toMatchObject({ ok: true });
+    expect(await db.person.count({ where: { employeeId: "req-1", email: "req.shared@test.local" } })).toBe(1);
+  });
+});

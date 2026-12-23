@@ -482,6 +482,11 @@ person. It holds license seats of its own (Document 10 Chapter 4).
 -   A leaver's own mailbox can be kept for the replacement. The clearance
     moves its license to an account on hold, which still uses the seat,
     and IT gives it to the replacement later (Document 11 Chapter 7).
+    It becomes their own and their primary email, or a shared mailbox
+    that changes nobody's primary email.
+-   IT is warned when a shared account is, or becomes, somebody's primary
+    email, because credentials, sign-in codes and approval links go
+    there. It can still be saved: some staff only have that address.
 -   An account on hold is flagged after 60 days. A new person in the same
     position and department gets a hint about it, never more than a hint:
     IT can give it to anyone.

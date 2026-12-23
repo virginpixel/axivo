@@ -123,6 +123,14 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
             : theirLicenses.length === 0,
         )
       : [];
+  // Others to share it with.
+  const sharers = waitingAccounts.length > 0
+    ? await db.person.findMany({
+        where: { deletedAt: null, isActive: true, id: { not: person.id }, ...companyWhere(user) },
+        orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+        select: { id: true, firstName: true, lastName: true, email: true, company: { select: { name: true } } },
+      })
+    : [];
 
   // Documents linked to this person (handover / clearance forms and any others).
   const personDocumentLinks = await db.documentLink.findMany({
@@ -510,9 +518,11 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
               name: account.name,
               email: account.email,
               companyId: account.companyId,
+              departmentId: account.departmentId,
               licenses: account.licenseAssignments.map((seat) => seat.license.name),
             }}
-            people={[{ id: person.id, name: fullName(person), hint: person.company.name, email: person.email }]}
+            people={[person, ...sharers].map((entry) => ({ id: entry.id, name: fullName(entry), hint: entry.company.name, email: entry.email }))}
+            canShare={user.permissions.has("licenses.manage")}
             personId={person.id}
             canChangeEmail={canManage}
           />

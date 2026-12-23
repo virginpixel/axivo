@@ -3,6 +3,7 @@ import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audi
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import { usableAt } from "@/shared/auth/sharing";
 import { hashPassword, validatePasswordAgainstPolicy, type PasswordPolicy } from "@/shared/crypto/password";
+import { warnIfPrimaryIsShared } from "@/modules/licenses/shared-email";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { nextCounterValue } from "@/shared/counters";
 import type { EmploymentStatus } from "@prisma/client";
@@ -119,6 +120,7 @@ export async function createPerson(context: AuditContext, input: PersonInput) {
       email: "This primary email is already used by another person in this company.",
     });
   }
+  await warnIfPrimaryIsShared(input.email, null, input.sharedEmailOk);
 
   return db.$transaction(async (tx) => {
     const employeeId = input.employeeId ?? (await issueThirdPartyReference(tx));
@@ -195,6 +197,7 @@ export async function updatePerson(context: AuditContext, id: string, input: Per
       email: "This primary email is already used by another person in this company.",
     });
   }
+  if (existing.email.toLowerCase() !== input.email) await warnIfPrimaryIsShared(input.email, id, input.sharedEmailOk);
 
   const orgChanged =
     existing.departmentId !== (input.departmentId ?? null) ||

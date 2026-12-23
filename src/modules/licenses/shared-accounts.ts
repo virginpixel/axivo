@@ -5,6 +5,7 @@ import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from
 import { isUsableAt } from "@/shared/auth/sharing";
 import { formatDate, fullName } from "@/shared/utils";
 import { removeLicenseAssignment } from "./service";
+import { warnIfAccountIsPrimary, warnIfPrimaryIsShared } from "./shared-email";
 import type { AccountChecks, LeaveSharedAccountInput, SharedAccountInput } from "./validators";
 
 /**
@@ -244,6 +245,7 @@ const accountFields = (input: SharedAccountInput) => ({
 export async function createSharedAccount(context: AuditContext, input: SharedAccountInput) {
   await check(input);
   const users = await findNewUsers(input.userIds);
+  await warnIfAccountIsPrimary(input, null, input.sharedEmailOk);
   return db.$transaction(async (tx) => {
     const account = await tx.sharedAccount.create({
       data: {
@@ -287,6 +289,11 @@ export async function updateSharedAccount(context: AuditContext, id: string, inp
     if (input.onHold) confirmBlocked(input.checks);
     else confirmation = confirmReset(input.checks, remaining);
   }
+  await warnIfAccountIsPrimary(
+    input,
+    { email: existing.email, onHold: !!existing.heldSince, userIds: current.map((person) => person.id) },
+    input.sharedEmailOk,
+  );
   const startsHold = input.onHold && !existing.heldSince;
   // The form only knows the day, so the same day is no change.
   const day = (date: Date | null) => date?.toISOString().slice(0, 10);
@@ -314,7 +321,8 @@ export async function updateSharedAccount(context: AuditContext, id: string, inp
     if (removed.length > 0 && !input.onHold) {
       await audit(context, tx, account, "users_changed", `Took ${names(removed)} off shared account "${account.name}". ${confirmation}`);
     }
-    if (added.length > 0) {
+    const offHold = !input.onHold && !!existing.heldSince;
+    if (added.length > 0 && !offHold) {
       await audit(context, tx, account, "users_changed", `Added ${names(added)} to shared account "${account.name}"`);
     }
     if (startsHold) {
@@ -323,15 +331,23 @@ export async function updateSharedAccount(context: AuditContext, id: string, inp
         `Put shared account "${account.name}" on hold for a replacement` +
           (removed.length > 0 ? `. ${names(removed)} no longer use${removed.length === 1 ? "s" : ""} it and sign-in is blocked.` : ""),
       );
-    } else if (!input.onHold && existing.heldSince && added.length === 0) {
-      await audit(context, tx, account, "hold_ended", `Took shared account "${account.name}" off hold`);
+    } else if (offHold) {
+      await audit(
+        context, tx, account, "hold_ended",
+        `Took shared account "${account.name}" off hold` + (added.length > 0 ? `, now used by ${names(added)}` : ""),
+      );
     }
     const changes = diffRecords(
       existing as unknown as Record<string, unknown>,
       account as unknown as Record<string, unknown>,
       ["name", "email", "companyId", "departmentId", ...(startsHold || !input.onHold ? [] : ["heldSince", "heldPositionId"])],
     );
-    if (changes.length > 0) await audit(context, tx, account, "updated", `Updated shared account "${account.name}"`, changes);
+    if (changes.length > 0)
+      await audit(
+        context, tx, account, "updated",
+        `Updated shared account "${account.name}"` + (existing.email === account.email ? "" : `. Email changed from ${existing.email} to ${account.email}.`),
+        changes,
+      );
     return account;
   });
 }
@@ -369,11 +385,12 @@ export async function reopenSharedAccount(context: AuditContext, id: string) {
 }
 
 /**
- * Give an account on hold to the replacement as their own: they get its
+ * Give an account on hold to one person as their own: they get its
  * licenses, and its new address becomes their primary email. The account is
- * then finished here, with a record of who has it now.
+ * then finished here, with a record of who has it now. A mailbox several
+ * people will read is taken off hold with {@link updateSharedAccount} instead.
  */
-export async function giveSharedAccount(context: AuditContext, id: string, input: { personId: string; email: string }) {
+export async function giveSharedAccount(context: AuditContext, id: string, input: { personId: string; email: string; sharedEmailOk?: boolean }) {
   const [account, person] = await Promise.all([
     findAccount(id),
     db.person.findFirst({ where: { id: input.personId, deletedAt: null } }),
@@ -394,7 +411,7 @@ export async function giveSharedAccount(context: AuditContext, id: string, input
   });
   if (already.length > 0) {
     throw new ValidationError(undefined, {
-      personId: `${fullName(person)} already has ${already.map((seat) => seat.license.name).join(", ")}. Remove that first, or add them under "Used by" instead.`,
+      personId: `${fullName(person)} already has ${already.map((seat) => seat.license.name).join(", ")}. Remove that first, or give it as a shared mailbox instead.`,
     });
   }
   const emailChanged = person.email.toLowerCase() !== input.email.toLowerCase();
@@ -405,6 +422,7 @@ export async function giveSharedAccount(context: AuditContext, id: string, input
     if (taken) {
       throw new ValidationError(undefined, { email: `This is still the primary email of ${fullName(taken)}. Change it on their profile first.` });
     }
+    await warnIfPrimaryIsShared(input.email, person.id, input.sharedEmailOk);
   }
 
   await db.$transaction(async (tx) => {

@@ -20,6 +20,7 @@ import { quickCreateDepartmentAction, quickCreatePositionAction, quickCreateLoca
 import { useToast } from "@/shared/ui/toast";
 import { Input, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
+import { SharedEmailWarning, useSharedEmailWarning } from "@/shared/ui/shared-email-warning";
 import type { ActionResult } from "@/shared/errors";
 
 function useCreateHandler() {
@@ -234,6 +235,7 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
     employmentStatus: person?.employmentStatus ?? "ACTIVE",
   });
   const [form, setForm] = useState(initial);
+  const shared = useSharedEmailWarning(fieldErrors.sharedEmail, form.email);
 
   const departments = orgData.departments.filter((d) => d.companyId === form.companyId);
   const positions = orgData.positions.filter((p) => p.companyId === form.companyId);
@@ -267,7 +269,9 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
       phone: form.phone || undefined,
       extension: form.extension || undefined,
       employmentStatus: form.employmentStatus,
+      sharedEmailOk: shared.confirmed,
     };
+    shared.submitted();
     await run(
       () => (person ? updatePersonAction(person.id, payload) : createPersonAction(payload)),
       {
@@ -446,10 +450,11 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             </Select>
           </div>
         </div>
+        <SharedEmailWarning message={shared.message} className="mt-4" />
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
           <Button onClick={submit} loading={loading}>
-            {person ? "Save changes" : form.isThirdParty ? "Create contact" : "Create employee"}
+            {shared.message ? "Save anyway" : person ? "Save changes" : form.isThirdParty ? "Create contact" : "Create employee"}
           </Button>
         </div>
       </DialogContent>
