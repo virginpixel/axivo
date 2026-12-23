@@ -2,6 +2,7 @@ import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { db } from "@/shared/db";
 import type { AuthenticatedUser } from "@/shared/auth/session";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
 import { SortableTable } from "@/shared/ui/sortable-table";
@@ -207,9 +208,12 @@ export async function DeviceRegister({
                         </Link>
                       ) : null}
                       {"services" in device && device.services.length > 0 ? (
-                        <p className="max-w-64 text-xs text-link">
+                        <p className="whitespace-nowrap text-xs text-link">
                           {device.services.length === 1 ? "Service: " : "Services: "}
-                          {device.services.map((service) => (service.ports ? `${service.name} (${service.ports})` : service.name)).join(", ")}
+                          <NameList
+                            title="Also runs"
+                            items={device.services.map((service) => (service.ports ? `${service.name} (${service.ports})` : service.name))}
+                          />
                         </p>
                       ) : null}
                     </>

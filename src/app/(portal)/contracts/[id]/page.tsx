@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
@@ -138,7 +139,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
               <Row
                 label="Renewal alerts to"
                 value={
-                  alertEmails.length > 0 ? alertEmails.join(", ") : "Default recipients (Settings)"
+                  alertEmails.length > 0 ? <NameList title="Also alerted" items={alertEmails} /> : "Default recipients (Settings)"
                 }
               />
               {contract.notes ? <Row label="Notes" value={contract.notes} /> : null}

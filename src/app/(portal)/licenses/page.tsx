@@ -1,9 +1,10 @@
 import { coversCompany, isGlobal } from "@/shared/auth/scope";
-import { isUsableAt, sharedWithLabel, usableAt } from "@/shared/auth/sharing";
+import { isUsableAt, usableAt, sharedWithNames } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getLicenseAvailability, getLicenseCoverage } from "@/modules/licenses/service";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
@@ -176,7 +177,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
                         ? license.company.name
                         : license.usedAt.length === 0
                           ? "All companies"
-                          : sharedWithLabel([license.company.name, ...license.usedAt.map((row) => row.company.name)])}{" "}
+                          : <NameList title="Also used at" items={sharedWithNames([license.company.name, ...license.usedAt.map((row) => row.company.name)])} />}{" "}
                       · {enumLabel(license.licenseType)}
                       {license.contract
                         ? ` · contract ${license.contract.contractNumber ?? license.contract.name}`

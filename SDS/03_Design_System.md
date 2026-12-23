@@ -248,6 +248,8 @@ Tables shall support:
 - Pagination
 - Responsive overflow
 
+Several names in one place (people, companies, licenses, recipients) stay on one line: the first two, then a "+N" chip that shows the rest when pointed at or tapped (`NameList`). Exports, PDFs and reports list every name.
+
 End of Chapter 3.
 
 ---

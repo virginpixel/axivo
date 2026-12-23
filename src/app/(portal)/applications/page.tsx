@@ -3,6 +3,7 @@ import { usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
@@ -220,9 +221,9 @@ export default async function ApplicationsPage({
           rows={applications.map((application) => {
             const usedAt = application.isShared
               ? application.usedAt.length > 0
-                ? application.usedAt.map((u) => u.company.name).sort().join(", ")
-                : "Every property"
-              : application.company.name;
+                ? application.usedAt.map((u) => u.company.name).sort()
+                : ["Every property"]
+              : [application.company.name];
             const cost = effectiveCost(
               {
                 costAmount: application.costAmount !== null ? Number(application.costAmount) : null,
@@ -245,11 +246,11 @@ export default async function ApplicationsPage({
                   ),
                 },
                 usedAt: {
-                  sortValue: usedAt,
-                  className: "text-xs",
+                  sortValue: usedAt.join(", "),
+                  className: "whitespace-nowrap text-xs",
                   node: (
                     <>
-                      {usedAt}
+                      <NameList title="Also used at" items={usedAt} />
                       {application.isShared ? <Badge variant="info" className="ml-1.5">Shared</Badge> : null}
                     </>
                   ),

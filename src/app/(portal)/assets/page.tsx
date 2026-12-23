@@ -9,7 +9,7 @@ import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { fullName, personHint, enumLabel, personNameMatch } from "@/shared/utils";
 import { AssetDialog, AssetRowActions } from "./asset-dialogs";
-import { HolderList } from "@/shared/ui/holder-list";
+import { NameList } from "@/shared/ui/name-list";
 import type { Prisma, AssetStatus } from "@prisma/client";
 
 export const metadata = { title: "Assets" };
@@ -303,8 +303,9 @@ export default async function AssetsPage({
                     </TD>
                     <TD>{asset.serialNumber ?? "None"}</TD>
                     <TD>
-                      <HolderList
-                        holders={asset.assignments.map((assignment) =>
+                      <NameList
+                        title="Also assigned to"
+                        items={asset.assignments.map((assignment) =>
                           assignment.department
                             ? {
                                 id: assignment.department.id,
@@ -315,9 +316,9 @@ export default async function AssetsPage({
                                   assignment.department.companyId === asset.companyId
                                     ? assignment.department.name
                                     : `${assignment.department.name} (${assignment.department.company.name})`,
-                                kind: "department" as const,
+                                tag: "Dept",
                               }
-                            : { id: assignment.person!.id, name: fullName(assignment.person!) },
+                            : { id: assignment.person!.id, name: fullName(assignment.person!), href: `/people/${assignment.person!.id}` },
                         )}
                       />
                     </TD>

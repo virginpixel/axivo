@@ -5,6 +5,7 @@ import { db } from "@/shared/db";
 import { redisConnection } from "@/shared/queue/queue";
 import { getSetting, getSmtpConfig, SETTING_KEYS } from "@/shared/settings/settings";
 import type { PasswordPolicy } from "@/shared/crypto/password";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
 import { formatDateTime, fullName, cn } from "@/shared/utils";
@@ -349,7 +350,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
               <TR key={fieldSet.id}>
                 <TD className="font-medium">{fieldSet.name}</TD>
                 <TD className="max-w-96">
-                  {fieldSet.fields.length === 0 ? "None" : fieldSet.fields.map((f) => `${f.customField.name}${f.required ? "*" : ""}`).join(", ")}
+                  <NameList title="Other fields" items={fieldSet.fields.map((f) => `${f.customField.name}${f.required ? "*" : ""}`)} />
                 </TD>
                 <TD>{fieldSet._count.models}</TD>
                 <TD>{fieldSet.isActive ? "Active" : "Inactive"}</TD>

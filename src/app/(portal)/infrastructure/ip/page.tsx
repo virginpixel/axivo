@@ -2,6 +2,7 @@ import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { TriangleAlert } from "lucide-react";
 import { requirePermission } from "@/shared/auth/guard";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
 import { SortableTable } from "@/shared/ui/sortable-table";
@@ -187,7 +188,7 @@ export default async function IpPlanPage({
                     },
                     gateway: {
                       sortValue: gateways[0] ? ipToNumber(gateways[0]) : null,
-                      node: gateways.join(", ") || "None",
+                      node: <NameList title="Other gateways" items={gateways} />,
                       className: "font-mono text-xs",
                     },
                     status: {

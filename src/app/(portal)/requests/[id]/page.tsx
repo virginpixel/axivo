@@ -5,6 +5,7 @@ import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getRequestTimeline } from "@/modules/requests/service";
 import { FileDown } from "lucide-react";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
@@ -361,7 +362,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                               if (names.length > 0) {
                                 return (
                                   <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Approver(s): {names.join(", ")}
+                                    Approver(s): <NameList title="Other approvers" items={names} />
                                   </p>
                                 );
                               }

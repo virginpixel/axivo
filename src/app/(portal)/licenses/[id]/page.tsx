@@ -1,10 +1,11 @@
 import { coversCompany, isGlobal } from "@/shared/auth/scope";
-import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
+import { isUsableAt, sharedWithNames } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { holderName } from "@/modules/licenses/shared-accounts";
 import { getLicenseAvailability, getLicenseCoverage } from "@/modules/licenses/service";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
@@ -135,18 +136,20 @@ export default async function LicenseDetailPage({
       <PageHeader
         title={license.name}
         breadcrumbs={[{ label: "Licenses", href: "/licenses" }, { label: license.name }]}
-        description={[
-          license.application?.name ?? undefined,
-          !license.isShared
-            ? license.company.name
-            : license.usedAt.length === 0
-              ? "All companies"
-              : sharedWithLabel([license.company.name, ...license.usedAt.map((row) => row.company.name)]),
-          enumLabel(license.licenseType),
-          license.purchases[0]?.vendor?.name ?? undefined,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        description={
+          <>
+            {license.application ? `${license.application.name} · ` : ""}
+            {!license.isShared ? (
+              license.company.name
+            ) : license.usedAt.length === 0 ? (
+              "All companies"
+            ) : (
+              <NameList title="Also used at" items={sharedWithNames([license.company.name, ...license.usedAt.map((row) => row.company.name)])} />
+            )}
+            {` · ${enumLabel(license.licenseType)}`}
+            {license.purchases[0]?.vendor ? ` · ${license.purchases[0].vendor.name}` : ""}
+          </>
+        }
         actions={
           <div className="flex items-center gap-2">
             <StatusBadge status={license.status} />
@@ -198,7 +201,7 @@ export default async function LicenseDetailPage({
       <p className="mb-5 text-xs text-muted-foreground">
         Expiry alerts go to{" "}
         <span className="text-foreground">
-          {alertEmails.length > 0 ? alertEmails.join(", ") : "the default recipients set in Settings"}
+          {alertEmails.length > 0 ? <NameList title="Also alerted" items={alertEmails} /> : "the default recipients set in Settings"}
         </span>
         .
       </p>

@@ -14,7 +14,7 @@ export function PageHeader({
   actions,
 }: {
   title: string;
-  description?: string;
+  description?: React.ReactNode;
   /**
    * Legacy trail. Detail pages passed a parent-then-self crumb list; we now
    * render a single "Back to {parent}" link derived from the nearest linked

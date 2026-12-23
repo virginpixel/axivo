@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, Copy, UserPlus, Undo2, Wrench, Trash2, ClipboardCheck, Ban } from "lucide-react";
+import { NameList } from "@/shared/ui/name-list";
 import { ActionMenu, ActionMenuItem } from "@/shared/ui/dropdown";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -1213,7 +1214,7 @@ function SharedAccountLeaveRow({
         <div className="min-w-0">
           <p className="font-medium">{account.name}</p>
           <p className="break-words text-xs text-muted-foreground">
-            {account.email} · {alone ? "nobody else uses it" : `also used by ${account.others.join(", ")}`}
+            {account.email} · {alone ? "nobody else uses it" : <>also used by <NameList title="Also used by" items={account.others} /></>}
           </p>
         </div>
         <span className="ml-auto">

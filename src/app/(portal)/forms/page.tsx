@@ -1,9 +1,10 @@
 import { chosenCompany, isGlobal } from "@/shared/auth/scope";
-import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
+import { mayManageShared, servesAny, sharedWithNames } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { publicBaseUrl } from "@/shared/settings/runtime";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
@@ -137,7 +138,7 @@ export default async function FormsPage({
                   ) : (
                     form.companies.length === 0
                       ? <Badge variant="info">All companies</Badge>
-                      : sharedWithLabel(form.companies.map((row) => row.company.name))
+                      : <NameList title="Also for" items={sharedWithNames(form.companies.map((row) => row.company.name))} />
                   )}
                 </TD>
                 <TD>{form.requestType.name}</TD>

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
@@ -406,12 +407,11 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
   const access = account ? await accessFor({ ...account, person: { companyId: person.companyId } }) : null;
   const showsPropertyAccess = !!account && !isStaffAccount;
   const accessNames = access?.all
-    ? "All properties"
+    ? ["All properties"]
     : allCompanies
         .filter((company) => access?.companyIds.includes(company.id))
         .sort((a, b) => (a.id === person.companyId ? -1 : b.id === person.companyId ? 1 : a.name.localeCompare(b.name)))
-        .map((company) => company.name)
-        .join(", ");
+        .map((company) => company.name);
   // An account covering a property this user does not is not theirs to change.
   const coversAccount = !access || coversEvery(user) || (!access.all && access.companyIds.every((id) => coversCompany(user, id)));
   const canTouchAccount = coversAccount && (!person.systemUser || giveable.some((role) => role.id === person.systemUser!.systemRoleId));
@@ -588,7 +588,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                       label="Property access"
                       value={
                         <span className="flex flex-wrap items-center gap-x-2">
-                          {accessNames}
+                          <NameList title="Property access" items={accessNames} />
                           {canGiveAccess ? (
                             <PropertyAccessDialog
                               systemUserId={person.systemUser.id}
@@ -808,8 +808,8 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                       <p className="text-xs text-muted-foreground">{account.email}</p>
                     </TD>
                     <TD>{account.company.name}</TD>
-                    <TD>{account.users.map((row) => fullName(row.person)).join(", ") || "Nobody"}</TD>
-                    <TD>{account.licenseAssignments.map((seat) => seat.license.name).join(", ") || "None"}</TD>
+                    <TD><NameList title="Also used by" empty="Nobody" items={account.users.map((row) => fullName(row.person))} /></TD>
+                    <TD><NameList title="Licenses" items={account.licenseAssignments.map((seat) => seat.license.name)} /></TD>
                   </TR>
                 ))}
               </TBody>

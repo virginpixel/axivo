@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { companyWhere, coversCompany, isGlobal } from "@/shared/auth/scope";
 import { isUsableAt, usableAt } from "@/shared/auth/sharing";
@@ -6,6 +5,7 @@ import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getLicenseAvailability } from "@/modules/licenses/service";
 import { daysOnHold, HOLD_REVIEW_DAYS } from "@/modules/licenses/shared-accounts";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { Badge } from "@/shared/ui/badge";
@@ -135,12 +135,9 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
   const peopleOptions = people.map((person) => ({ id: person.id, name: fullName(person), hint: person.company.name, email: person.email }));
   const options = { companies, departments, positions, people: peopleOptions };
 
-  const PersonName = ({ person }: { person: { id: string; firstName: string; lastName: string; companyId: string } }) =>
-    canOpenPeople && coversCompany(user, person.companyId) ? (
-      <Link href={`/people/${person.id}`} className="hover:underline">{fullName(person)}</Link>
-    ) : (
-      <>{fullName(person)}</>
-    );
+  // Only a person this user may open gets a link.
+  const personHref = (person: { id: string; companyId: string }) =>
+    canOpenPeople && coversCompany(user, person.companyId) ? `/people/${person.id}` : undefined;
 
   return (
     <div>
@@ -179,7 +176,11 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
           </THead>
           <TBody>
             {accounts.map((account) => {
-              const current = account.users.filter((row) => !row.endedAt);
+              // Somebody who has left comes first: they need taking off the account,
+              // so they must not end up behind the "+N".
+              const current = account.users
+                .filter((row) => !row.endedAt)
+                .sort((a, b) => Number(a.person.isActive) - Number(b.person.isActive));
               const held = account.heldSince ? daysOnHold(account.heldSince) : null;
               const seats = account.licenseAssignments.map((seat) => seat.license.name);
               return (
@@ -195,7 +196,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                   <TD>
                     {account.givenTo ? (
                       <>
-                        <span className="whitespace-nowrap"><PersonName person={account.givenTo} /></span>
+                        <NameList title="Given to" items={[{ id: account.givenTo.id, name: fullName(account.givenTo), href: personHref(account.givenTo) }]} />
                         <p className="whitespace-nowrap text-xs text-muted-foreground">Since {formatDate(account.givenAt)}</p>
                       </>
                     ) : held !== null ? (
@@ -211,39 +212,25 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                           </p>
                         ) : null}
                       </>
-                    ) : current.length === 0 ? (
-                      <span className="text-muted-foreground">Nobody</span>
                     ) : (
-                      <ul className="space-y-0.5">
-                        {current.slice(0, 3).map((row) => (
-                          <li key={row.id} className="whitespace-nowrap">
-                            <PersonName person={row.person} />
-                            {row.person.isActive ? null : <Badge variant="warning" className="ml-2">No longer here</Badge>}
-                          </li>
-                        ))}
-                        {current.length > 3 ? (
-                          <li
-                            className="text-xs text-muted-foreground"
-                            title={current.slice(3).map((row) => fullName(row.person)).join(", ")}
-                          >
-                            and {current.length - 3} more
-                          </li>
-                        ) : null}
-                      </ul>
+                      <NameList
+                        title="Also used by"
+                        empty="Nobody"
+                        items={current.map((row) => ({
+                          id: row.id,
+                          name: fullName(row.person),
+                          href: personHref(row.person),
+                          tag: row.person.isActive ? undefined : "No longer here",
+                          tagWarns: true,
+                        }))}
+                      />
                     )}
                   </TD>
                   <TD>
-                    {account.licenseAssignments.length === 0 ? (
-                      <span className="text-muted-foreground">None</span>
-                    ) : (
-                      <ul className="space-y-0.5">
-                        {account.licenseAssignments.map((seat) => (
-                          <li key={seat.id}>
-                            <Link href={`/licenses/${seat.license.id}`} className="hover:underline">{seat.license.name}</Link>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                    <NameList
+                      title="Licenses"
+                      items={account.licenseAssignments.map((seat) => ({ id: seat.id, name: seat.license.name, href: `/licenses/${seat.license.id}` }))}
+                    />
                   </TD>
                   <TD>
                     {account.givenTo ? (

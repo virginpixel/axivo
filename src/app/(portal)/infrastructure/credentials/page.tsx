@@ -1,8 +1,9 @@
 import { isGlobal } from "@/shared/auth/scope";
-import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
+import { mayManageShared, servesAny, sharedWithLabel, sharedWithNames } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
 import { SortableTable } from "@/shared/ui/sortable-table";
@@ -131,7 +132,7 @@ export default async function CredentialVaultPage({
               username: { sortValue: set.username, node: set.username ?? "None", className: "font-mono text-xs" },
               company: {
                 sortValue: set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name)),
-                node: set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name)),
+                node: <NameList title="Also for" empty="All companies" items={set.company ? [set.company.name] : sharedWithNames(set.companies.map((row) => row.company.name))} />,
               },
               devices: { sortValue: set._count.devices, node: set._count.devices, className: "tabular-nums" },
               passwordSet: {

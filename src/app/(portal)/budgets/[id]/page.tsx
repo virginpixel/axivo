@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { Badge } from "@/shared/ui/badge";
@@ -301,9 +302,10 @@ export default async function BudgetPage({
                   {companyName && l.inView !== l.amount ? <p className="text-[11px] font-normal text-muted-foreground">of {usd(l.amount, 2)}</p> : null}
                 </TD>
                 <TD className="text-xs">
-                  {l.allocations.map((a) => (
-                    <p key={a.companyId} className="whitespace-nowrap">{a.companyName}{l.allocations.length > 1 || a.percent !== 100 ? ` ${a.percent}%` : ""}</p>
-                  ))}
+                  <NameList
+                    title="Also shared with"
+                    items={l.allocations.map((a) => `${a.companyName}${l.allocations.length > 1 || a.percent !== 100 ? ` ${a.percent}%` : ""}`)}
+                  />
                 </TD>
                 <TD className="text-right">
                   <div className="flex justify-end">

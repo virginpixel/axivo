@@ -1,9 +1,10 @@
 import { isGlobal } from "@/shared/auth/scope";
-import { mayManageShared, servesAny, sharedWithLabel } from "@/shared/auth/sharing";
+import { mayManageShared, servesAny, sharedWithNames } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge } from "@/shared/ui/badge";
@@ -52,7 +53,9 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
   // The companies it serves all see it; changing it takes covering every one of them.
   const canEdit = canManage && mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, set);
   const servedIds = set.companyId ? [set.companyId] : set.companies.map((row) => row.companyId);
-  const servedLabel = set.company?.name ?? sharedWithLabel(set.companies.map((row) => row.company.name));
+  const served = (
+    <NameList title="Also for" empty="All companies" items={set.company ? [set.company.name] : sharedWithNames(set.companies.map((row) => row.company.name))} />
+  );
 
   const [companies, candidates, history] = await Promise.all([
     db.company.findMany({
@@ -88,7 +91,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
         title={set.name}
         backHref="/infrastructure/credentials"
         backLabel="Credential vault"
-        description={[set.username ? `Username ${set.username}` : "No username", servedLabel].join(" · ")}
+        description={<>{set.username ? `Username ${set.username}` : "No username"} · {served}</>}
         actions={
           canEdit ? (
             <div className="flex items-center gap-2">
@@ -127,7 +130,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
                 }
               />
               <Row label="Password set" value={set.passwordChangedAt ? formatDate(set.passwordChangedAt) : "Never"} />
-              <Row label="Company" value={servedLabel} />
+              <Row label="Company" value={served} />
               <Row label="Created" value={formatDate(set.createdAt)} />
             </dl>
             {set.notes ? (

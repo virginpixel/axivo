@@ -2,6 +2,7 @@ import { coversCompany, isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { getEmailChrome } from "@/modules/notifications/service";
+import { NameList } from "@/shared/ui/name-list";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
@@ -127,8 +128,8 @@ export default async function NotificationsPage({
                     ) : null}
                   </TD>
                   <TD className="text-xs">{notification.eventType}</TD>
-                  <TD className="max-w-52 truncate text-xs">
-                    {notification.recipients.map((recipient) => recipient.email).join(", ")}
+                  <TD className="max-w-72 text-xs">
+                    <NameList title="Also sent to" items={notification.recipients.map((recipient) => recipient.email)} />
                   </TD>
                   <TD>{notification.attempts}</TD>
                   <TD className="whitespace-nowrap text-xs">{formatDateTime(notification.createdAt)}</TD>

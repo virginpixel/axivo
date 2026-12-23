@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
@@ -186,8 +187,8 @@ export default async function ApplicationDetailPage({
         ? { name: application.vendor!.contactName, email: application.vendor!.contactEmail, phone: application.vendor!.contactPhone, from: "From the vendor record" }
         : null;
   const usedAt = application.isShared
-    ? application.usedAt.length > 0 ? application.usedAt.map((u) => u.company.name).join(", ") : "Every property"
-    : application.company.name;
+    ? application.usedAt.length > 0 ? application.usedAt.map((u) => u.company.name) : ["Every property"]
+    : [application.company.name];
 
   const showAccess = application.requestable || assignments.length > 0;
   const activeTab = tab === "access" && showAccess ? "access" : "overview";
@@ -198,7 +199,7 @@ export default async function ApplicationDetailPage({
       <PageHeader
         title={application.name}
         breadcrumbs={[{ label: "Applications", href: "/applications" }, { label: application.name }]}
-        description={application.description ?? (application.isShared ? `Shared: ${usedAt}` : application.company.name)}
+        description={application.description ?? (application.isShared ? <>Shared: <NameList title="Also used at" items={usedAt} /></> : application.company.name)}
         actions={
           <div className="flex items-center gap-2">
             {application.isShared ? <Badge variant="info">Shared</Badge> : null}
@@ -283,7 +284,7 @@ export default async function ApplicationDetailPage({
             <CardContent>
               <dl className="space-y-2 text-sm">
                 <Row label="Purpose" value={application.description ?? "Not recorded"} />
-                <Row label="Used at" value={usedAt} />
+                <Row label="Used at" value={<NameList title="Also used at" items={usedAt} />} />
                 <Row label="Hosting" value={application.hostingType ? HOSTING_LABELS[application.hostingType as HostingType] : "Not recorded"} />
                 {application.infraDevices.length > 0 ? (
                   <Row

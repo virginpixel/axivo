@@ -72,7 +72,12 @@ export function mayManageShared(covers: Coverage, record: UnownedRecord): boolea
   return record.companies.length > 0 && record.companies.every((row) => covers.companyIds.includes(row.companyId));
 }
 
+/** The companies a record is for, each once and in order. */
+export function sharedWithNames(names: string[]): string[] {
+  return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+}
+
 /** "All companies", or the names of the ones it is for. */
 export function sharedWithLabel(names: string[]): string {
-  return names.length === 0 ? "All companies" : [...new Set(names)].sort((a, b) => a.localeCompare(b)).join(", ");
+  return names.length === 0 ? "All companies" : sharedWithNames(names).join(", ");
 }

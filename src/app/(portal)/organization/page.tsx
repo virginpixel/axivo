@@ -2,6 +2,7 @@ import { isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
+import { NameList } from "@/shared/ui/name-list";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { CompanyPill } from "@/shared/ui/filter-pill";
 import { CompanyLogo } from "@/shared/ui/company-logo";
@@ -294,7 +295,7 @@ async function DepartmentsSection({
                   department.departmentHeads.length === 0 ? (
                     <span className="text-xs text-danger">None (approvals cannot resolve)</span>
                   ) : (
-                    department.departmentHeads.map((head) => fullName(head.person)).join(", ")
+                    <NameList title="Other heads" items={department.departmentHeads.map((head) => fullName(head.person))} />
                   ),
               },
               people: { sortValue: department._count.people, node: department._count.people, className: "text-right" },
