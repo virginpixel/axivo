@@ -100,9 +100,12 @@ export async function createBackup(): Promise<Buffer> {
     fileCount: Object.keys(files).length,
   };
 
-  // Prisma Decimal serializes to a string and Date to an ISO string, both of
-  // which Prisma accepts back on write, so no custom encoding is needed.
-  const payload = JSON.stringify({ manifest, data, files });
+  // Decimal serializes to a string and Date to an ISO string. BigInt has no JSON
+  // form of its own, so it is written as a string too: a number could lose
+  // digits. Prisma accepts all three back on write.
+  const payload = JSON.stringify({ manifest, data, files }, (_key, value: unknown) =>
+    typeof value === "bigint" ? value.toString() : value,
+  );
   return gzip(Buffer.from(payload, "utf8"));
 }
 

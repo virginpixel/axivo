@@ -16,25 +16,39 @@ export async function GET(): Promise<Response> {
     return NextResponse.json({ error: "Permission denied." }, { status: 403 });
   }
 
-  const archive = await createBackup();
   const requestHeaders = await headers();
-  await recordAudit(
-    {
-      actorUserId: user.userId,
-      actorPersonId: user.personId,
-      actorLabel: user.username,
-      actorName: user.displayName,
-      companyId: user.companyId,
-      ipAddress: getClientIp(requestHeaders),
-      userAgent: requestHeaders.get("user-agent")?.slice(0, 512) ?? null,
-      correlationId: crypto.randomUUID(),
-    },
-    {
+  const audit = {
+    actorUserId: user.userId,
+    actorPersonId: user.personId,
+    actorLabel: user.username,
+    actorName: user.displayName,
+    companyId: user.companyId,
+    ipAddress: getClientIp(requestHeaders),
+    userAgent: requestHeaders.get("user-agent")?.slice(0, 512) ?? null,
+    correlationId: crypto.randomUUID(),
+  };
+
+  let archive: Buffer;
+  try {
+    archive = await createBackup();
+  } catch (error) {
+    console.error("[backup] export failed", error);
+    await recordAudit(audit, {
       module: "system",
-      eventType: "backup.created",
-      action: "Downloaded a full data backup",
-    },
-  );
+      eventType: "backup.failed",
+      action: "Could not create a data backup",
+      outcome: "FAILURE",
+    });
+    return NextResponse.json(
+      { error: "The backup could not be created. Nothing was downloaded. Check the server log for the reason." },
+      { status: 500 },
+    );
+  }
+  await recordAudit(audit, {
+    module: "system",
+    eventType: "backup.created",
+    action: "Downloaded a full data backup",
+  });
 
   const stamp = new Date().toISOString().slice(0, 10);
   return new Response(new Uint8Array(archive), {

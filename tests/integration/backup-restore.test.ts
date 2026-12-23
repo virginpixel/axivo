@@ -53,6 +53,16 @@ describe("backup & restore", () => {
     const company = await db.company.create({
       data: { name: "Snapshot Co", timezone: "UTC", currency: "USD" },
     });
+    // Large whole numbers, which JSON has no form for (IP plan and Telegram).
+    const subnet = await db.subnet.create({
+      data: { companyId: company.id, network: "255.255.255.0", prefix: 24, rangeStart: 4294967040n, rangeEnd: 4294967295n },
+    });
+    const address = await db.ipAddress.create({
+      data: { companyId: company.id, address: "255.255.255.7", addressNum: 4294967047n },
+    });
+    const chat = await db.telegramChat.create({
+      data: { chatId: -9007199254740993n, title: "IT", type: "supergroup", botStatus: "administrator" },
+    });
     await fs.mkdir(path.join(STORAGE_DIR, "misc/2026/08"), { recursive: true });
     const fileKey = "misc/2026/08/sample.txt";
     await fs.writeFile(path.join(STORAGE_DIR, fileKey), "hello backup");
@@ -73,6 +83,10 @@ describe("backup & restore", () => {
     expect(companies).toHaveLength(1);
     expect(companies[0]!.name).toBe("Snapshot Co");
     expect(companies[0]!.id).toBe(company.id);
+
+    expect(await db.subnet.findMany()).toEqual([subnet]);
+    expect(await db.ipAddress.findMany()).toEqual([address]);
+    expect(await db.telegramChat.findMany()).toEqual([chat]);
 
     const restoredFile = await fs.readFile(path.join(STORAGE_DIR, fileKey), "utf8");
     expect(restoredFile).toBe("hello backup");

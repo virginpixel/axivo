@@ -20,11 +20,27 @@ export function BackupRestore({ canRestore }: { canRestore: boolean }) {
   const [restoring, setRestoring] = useState(false);
   const [done, setDone] = useState(false);
 
-  function download() {
+  async function download() {
     setDownloading(true);
-    // The response is an attachment, so this triggers a save without navigating.
-    window.location.href = "/api/backup/export";
-    setTimeout(() => setDownloading(false), 4000);
+    try {
+      const res = await fetch("/api/backup/export");
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        toast("error", data.error ?? "The backup could not be created.");
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "axivo-backup.axivo";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      toast("success", "Backup downloaded.");
+    } catch {
+      toast("error", "The backup could not be downloaded. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
   }
 
   async function restore() {
