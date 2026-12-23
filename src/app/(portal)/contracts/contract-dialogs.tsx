@@ -11,8 +11,9 @@ import {
   renewContractAction,
   attachContractPdfAction,
 } from "@/modules/contracts/actions";
-import { quickCreateVendorIdAction, quickCreateContractCategoryAction, quickCreateCurrencyAction } from "@/modules/catalogs/actions";
+import { quickCreateContractCategoryAction, quickCreateCurrencyAction } from "@/modules/catalogs/actions";
 import { pickVendor, type VendorContact } from "@/shared/vendor-contact";
+import { VendorPicker } from "@/shared/ui/vendor-picker";
 import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
@@ -144,13 +145,11 @@ export function ContractDialog({
           </div>
           <div>
             <Label htmlFor="con-vendor" required>Vendor</Label>
-            <Combobox
-              id="con-vendor" value={form.vendorId}
-              placeholder="Select vendor"
-              options={catalogs.vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
-              onChange={(value) => setForm((f) => pickVendor(f, catalogs.vendors, value))}
-              onCreate={createHandler(quickCreateVendorIdAction)}
-              createNoun="vendor"
+            <VendorPicker
+              id="con-vendor"
+              value={form.vendorId}
+              vendors={catalogs.vendors}
+              onChange={(value, known) => setForm((f) => pickVendor(f, known, value))}
             />
             <HelperText>Not listed? Type the name to add it.</HelperText>
             <FieldError message={fieldErrors.vendorId} />

@@ -10,7 +10,7 @@ import type { BudgetImportPreview } from "@/modules/budgets/service";
 import {
   CAPEX_TYPE_LABELS, MONTHS, PRIORITY_LABELS, QUARTERS, capexTotal, evenMonths, evenShares, sharesComplete, sum, usd,
 } from "@/modules/budgets/budget-math";
-import { quickCreateVendorIdAction } from "@/modules/catalogs/actions";
+import { VendorPicker } from "@/shared/ui/vendor-picker";
 import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
@@ -236,7 +236,6 @@ export function LineDialog({
   const { run, loading, fieldErrors } = useAction();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [vendors, setVendors] = useState(catalogs.vendors);
   const blank = () => ({
     reference: line?.reference ?? "",
     description: line?.description ?? "",
@@ -265,16 +264,6 @@ export function LineDialog({
       ? sum(form.months.map((m) => Number(m) || 0))
       : Number(form.amount) || 0;
   const spread = useMemo(() => evenMonths(Number(form.amount) || 0), [form.amount]);
-
-  async function createVendor(name: string) {
-    const result = await quickCreateVendorIdAction(name);
-    if (!result.ok) {
-      toast("error", result.error);
-      return null;
-    }
-    setVendors((prev) => (prev.some((v) => v.id === result.data.value) ? prev : [...prev, { id: result.data.value, name: result.data.label }]));
-    return result.data;
-  }
 
   function submit() {
     const payload = {
@@ -329,15 +318,13 @@ export function LineDialog({
           </div>
           <div className="sm:col-span-2">
             <Label htmlFor="line-vendor">Vendor</Label>
-            <Combobox
+            <VendorPicker
               id="line-vendor"
               value={form.vendorId}
-              placeholder="Select vendor"
               emptyLabel="None"
-              options={vendors.map((v) => ({ value: v.id, label: v.name }))}
+              vendors={catalogs.vendors}
+              canAdd={catalogs.canCreateVendors}
               onChange={(v) => set("vendorId", v)}
-              onCreate={catalogs.canCreateVendors ? createVendor : undefined}
-              createNoun="vendor"
             />
             <FieldError message={fieldErrors.vendorId} />
           </div>

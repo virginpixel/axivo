@@ -13,7 +13,7 @@ const FIELDS = ["contactName", "contactEmail", "contactPhone"] as const;
  */
 export function pickVendor<
   F extends { vendorId: string; contactName: string; contactEmail: string; contactPhone: string },
->(form: F, vendors: (VendorContact & { id: string })[], vendorId: string): F {
+>(form: F, vendors: (Partial<VendorContact> & { id: string })[], vendorId: string): F {
   const contactOf = (id: string) => {
     const vendor = vendors.find((entry) => entry.id === id);
     return {

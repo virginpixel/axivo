@@ -14,28 +14,13 @@ import {
   deleteLicenseAction,
   deletePurchaseAction,
 } from "@/modules/licenses/actions";
+import { VendorPicker } from "@/shared/ui/vendor-picker";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
 import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
-import { quickCreateVendorIdAction } from "@/modules/catalogs/actions";
-import { useToast } from "@/shared/ui/toast";
-import type { ActionResult } from "@/shared/errors";
-
-/** Wrap a quick-create action into the Combobox onCreate contract, toasting failures. */
-function useCreateHandler() {
-  const { toast } = useToast();
-  return function handler(fn: (label: string) => Promise<ActionResult<{ value: string; label: string }>>) {
-    return async (label: string) => {
-      const result = await fn(label);
-      if (result.ok) return result.data;
-      toast("error", result.error);
-      return null;
-    };
-  };
-}
 
 /** Who can hold a seat: the owning company alone, chosen companies too, or everyone. */
 type Availability = "OWN" | "SELECTED" | "ALL";
@@ -323,8 +308,7 @@ export function PurchaseDialog({
   vendors?: { id: string; name: string }[];
   purchase?: PurchaseRecord;
 }) {
-  const { run, loading, fieldErrors } = useAction();
-  const createHandler = useCreateHandler();
+  const { run, loading, fieldErrors, setFieldErrors } = useAction();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     purchaseType: purchase?.purchaseType ?? "NEW_PURCHASE",
@@ -399,14 +383,12 @@ export function PurchaseDialog({
             ) : null}
             <div>
               <Label htmlFor="pur-supplier">Vendor</Label>
-              <Combobox
-                id="pur-supplier" value={form.vendorId}
-                placeholder="Select vendor…"
+              <VendorPicker
+                id="pur-supplier"
+                value={form.vendorId}
                 emptyLabel="None"
-                options={vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
-                onChange={(value) => setForm({ ...form, vendorId: value })}
-                onCreate={createHandler(quickCreateVendorIdAction)}
-                createNoun="vendor"
+                vendors={vendors}
+                onChange={(value) => setForm((f) => ({ ...f, vendorId: value }))}
               />
             </div>
             <div>

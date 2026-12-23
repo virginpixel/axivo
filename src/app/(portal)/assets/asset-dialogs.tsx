@@ -24,12 +24,12 @@ import {
 } from "@/modules/assets/actions";
 import {
   quickCreateManufacturerAction,
-  quickCreateVendorIdAction,
   quickCreateAssetModelAction,
   quickCreateCategoryAction,
   quickCreateLocationAction,
   quickCreateCurrencyAction,
 } from "@/modules/catalogs/actions";
+import { VendorPicker } from "@/shared/ui/vendor-picker";
 import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
@@ -450,13 +450,12 @@ export function AssetDialog({
           </div>
           <div>
             <Label htmlFor="asset-supplier">Vendor</Label>
-            <Combobox
-              id="asset-supplier" value={form.vendorId}
-              placeholder="Select vendor" emptyLabel="None"
-              options={catalogs.vendors.map((vendor) => ({ value: vendor.id, label: vendor.name }))}
-              onChange={(value) => setForm({ ...form, vendorId: value })}
-              onCreate={createHandler(quickCreateVendorIdAction)}
-              createNoun="vendor"
+            <VendorPicker
+              id="asset-supplier"
+              value={form.vendorId}
+              emptyLabel="None"
+              vendors={catalogs.vendors}
+              onChange={(value) => setForm((f) => ({ ...f, vendorId: value }))}
             />
           </div>
           <div>

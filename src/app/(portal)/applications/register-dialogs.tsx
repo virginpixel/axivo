@@ -23,6 +23,7 @@ import {
   type HostingType,
 } from "@/modules/applications/validators";
 import { pickVendor, type VendorContact } from "@/shared/vendor-contact";
+import { VendorPicker } from "@/shared/ui/vendor-picker";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
@@ -138,13 +139,12 @@ export function ApplicationDetailsDialog({
 
           <div className="sm:col-span-2">
             <Label htmlFor="reg-vendor">Vendor</Label>
-            <Combobox
+            <VendorPicker
               id="reg-vendor"
               value={form.vendorId}
-              placeholder="Select vendor"
               emptyLabel="None"
-              options={vendors.map((v) => ({ value: v.id, label: v.name }))}
-              onChange={(value) => setForm((f) => pickVendor(f, vendors, value))}
+              vendors={vendors}
+              onChange={(value, known) => setForm((f) => pickVendor(f, known, value))}
             />
             <FieldError message={fieldErrors.vendorId} />
           </div>

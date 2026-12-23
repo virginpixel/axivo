@@ -282,3 +282,21 @@ describe("request limit", () => {
     expect(getClientIp(new Headers({ "x-forwarded-for": "10.100.1.20" }))).toBe("10.100.1.20");
   });
 });
+
+describe("vendors added from another form", () => {
+  it("adds one with its contact, once, for anybody whose form names a vendor", async () => {
+    const actions = await import("@/modules/catalogs/actions");
+    const it = await itAt("hrh");
+    it.permissions = new Set(["applications.manage"]) as User["permissions"];
+    const vendor = { name: "Island Networks", contactName: "Front desk", contactPhone: "+960 300 0000", contactEmail: "help@vendor.test" };
+    const added = await as(it, () => actions.quickAddVendorAction(vendor));
+    expect(added).toMatchObject({ ok: true, data: vendor });
+    expect(await as(it, () => actions.quickAddVendorAction({ ...vendor, name: "island networks" }))).toMatchObject({
+      ok: false,
+      fieldErrors: { name: "A vendor with this name already exists." },
+    });
+    it.permissions = new Set(["licenses.view"]) as User["permissions"];
+    expect(await as(it, () => actions.quickAddVendorAction({ ...vendor, name: "Other" }))).toMatchObject({ ok: false, kind: "authorization" });
+    expect(await db.vendor.count({ where: { name: { contains: "island", mode: "insensitive" } } })).toBe(1);
+  });
+});

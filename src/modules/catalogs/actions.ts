@@ -7,7 +7,8 @@ import { z } from "zod";
 import { db } from "@/shared/db";
 import { requirePermission } from "@/shared/auth/guard";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
-import { ok, toActionError, BusinessRuleError, type ActionResult } from "@/shared/errors";
+import { ok, toActionError, BusinessRuleError, ValidationError, type ActionResult } from "@/shared/errors";
+import type { VendorContact } from "@/shared/vendor-contact";
 import { parseInput as parse } from "@/shared/validation/common";
 import { getSetting, setSetting, SETTING_KEYS } from "@/shared/settings/settings";
 
@@ -22,6 +23,9 @@ function revalidateCatalogs(): void {
   revalidatePath("/settings", "layout");
   revalidatePath("/assets", "layout");
   revalidatePath("/contracts", "layout");
+  revalidatePath("/applications", "layout");
+  revalidatePath("/licenses", "layout");
+  revalidatePath("/budgets", "layout");
 }
 
 // ---------------------------------------------------------------------------
@@ -107,29 +111,58 @@ const vendorSchema = z
   })
   .strict();
 
+/** Whoever fills in a form that names a vendor may add one on the way. */
+const VENDOR_ADDERS = [
+  "settings.manage",
+  "assets.manage",
+  "contracts.manage",
+  "licenses.manage",
+  "budgets.manage",
+  "applications.manage",
+] as const;
+
+async function addVendor(audit: AuditContext, input: z.infer<typeof vendorSchema>) {
+  const duplicate = await db.vendor.findFirst({
+    where: { name: { equals: input.name, mode: "insensitive" }, deletedAt: null },
+  });
+  if (duplicate) {
+    throw new ValidationError("A vendor with this name already exists.", { name: "A vendor with this name already exists." });
+  }
+  const item = await db.vendor.create({
+    data: {
+      name: input.name,
+      contactName: input.contactName ?? null,
+      contactPhone: input.contactPhone ?? null,
+      contactEmail: input.contactEmail ?? null,
+      notes: input.notes ?? null,
+    },
+  });
+  await recordAudit(audit, {
+    module: "settings", eventType: "vendor.created",
+    action: `Added vendor "${input.name}"`, targetType: "vendor", targetId: item.id, targetLabel: input.name,
+  });
+  revalidateCatalogs();
+  return item;
+}
+
 export async function createVendorAction(raw: unknown): Promise<ActionResult<{ id: string }>> {
   try {
     const { audit } = await requirePermission("settings.manage");
-    const input = parse(vendorSchema, raw);
-    const duplicate = await db.vendor.findFirst({
-      where: { name: { equals: input.name, mode: "insensitive" }, deletedAt: null },
-    });
-    if (duplicate) throw new BusinessRuleError("A vendor with this name already exists.");
-    const item = await db.vendor.create({
-      data: {
-        name: input.name,
-        contactName: input.contactName ?? null,
-        contactPhone: input.contactPhone ?? null,
-        contactEmail: input.contactEmail ?? null,
-        notes: input.notes ?? null,
-      },
-    });
-    await recordAudit(audit, {
-      module: "settings", eventType: "vendor.created",
-      action: `Added vendor "${input.name}"`, targetType: "vendor", targetId: item.id, targetLabel: input.name,
-    });
-    revalidateCatalogs();
+    const item = await addVendor(audit, parse(vendorSchema, raw));
     return ok({ id: item.id });
+  } catch (error) {
+    return toActionError(error);
+  }
+}
+
+/** Add a vendor with its contact from the form that needs it. */
+export async function quickAddVendorAction(
+  raw: unknown,
+): Promise<ActionResult<{ id: string; name: string } & VendorContact>> {
+  try {
+    const { audit } = await requirePermission(...VENDOR_ADDERS);
+    const { id, name, contactName, contactPhone, contactEmail } = await addVendor(audit, parse(vendorSchema, raw));
+    return ok({ id, name, contactName, contactPhone, contactEmail });
   } catch (error) {
     return toActionError(error);
   }
@@ -653,7 +686,7 @@ export async function quickCreateVendorAction(name: string): Promise<ActionResul
  */
 export async function quickCreateVendorIdAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
-    const { audit } = await requirePermission("settings.manage", "assets.manage", "contracts.manage", "licenses.manage", "budgets.manage");
+    const { audit } = await requirePermission(...VENDOR_ADDERS);
     const item = await findOrCreateVendor(audit, name);
     return ok({ value: item.id, label: item.name });
   } catch (error) {
