@@ -831,7 +831,7 @@ Record, for every application the properties use, what it is for, where it is us
 - Hosting: Cloud / SaaS, Hosted by the vendor, On our servers, or Hybrid.
 - Servers it runs on: for On our servers and Hybrid only. These are the same links as a server's "Applications on this server" (Document 24), so each side shows the other. A company application runs on that company's servers; a shared one on any.
 - Link: the address people open (http:// or https://).
-- Vendor (from Settings, Vendors) and the vendor's support contact: name, email, phone. With no contact of its own, the page shows the first linked contract's contact, else the vendor record's, and says where it came from.
+- Vendor (from Settings, Vendors) and the vendor's support contact: name, email, phone. With no contact of its own, the page shows the first linked contract's contact, else the vendor record's, and says where it came from. Picking a vendor fills these from its record; a contact already typed for the application is kept.
 - Cost: an amount, its currency and how often it is paid (per month, per year, one-off). Left empty, the cost shown is the total of the linked contracts' cost (Document 23), per currency, each contract for its own term. An amount typed in takes the place of the contracts' cost.
 
 ### Contracts and Budget

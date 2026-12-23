@@ -126,7 +126,13 @@ export default async function ApplicationDetailPage({
         orderBy: { name: "asc" },
         include: { vendor: { select: { id: true, name: true } }, company: { select: { name: true } } },
       }),
-      canManage ? db.vendor.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }) : [],
+      canManage
+        ? db.vendor.findMany({
+            where: { deletedAt: null, isActive: true },
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, contactName: true, contactEmail: true, contactPhone: true },
+          })
+        : [],
       canManage ? db.currency.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { code: "asc" }, select: { code: true } }) : [],
       canManage && canViewInfra
         ? db.infraDevice.findMany({
