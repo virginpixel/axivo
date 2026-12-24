@@ -5,7 +5,7 @@ import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
 import { CompanyPill } from "@/shared/ui/filter-pill";
-import { formatDate, fullName } from "@/shared/utils";
+import { formatDate, fullName, todayAsPlainDate } from "@/shared/utils";
 import { DelegationDialog, DelegationToggleButton } from "./delegation-dialogs";
 
 export const metadata = { title: "Delegations" };
@@ -51,7 +51,7 @@ export default async function DelegationsPage({
         })
       : [],
   ]);
-  const now = new Date();
+  const today = todayAsPlainDate();
 
   return (
     <div>
@@ -98,9 +98,9 @@ export default async function DelegationsPage({
             {delegations.map((delegation) => {
               const status = !delegation.isActive
                 ? "CANCELLED"
-                : delegation.endDate < now
+                : delegation.endDate < today
                   ? "EXPIRED"
-                  : delegation.startDate > now
+                  : delegation.startDate > today
                     ? "PENDING"
                     : "ACTIVE";
               const { fromPerson, toPerson } = delegation;
@@ -118,8 +118,8 @@ export default async function DelegationsPage({
                     </span>
                   </TD>
                   <TD className="text-xs">
-                    <span className="whitespace-nowrap">{formatDate(delegation.startDate)} →</span>{" "}
-                    <span className="whitespace-nowrap">{formatDate(delegation.endDate)}</span>
+                    <span className="whitespace-nowrap">{formatDate(delegation.startDate, "UTC")} →</span>{" "}
+                    <span className="whitespace-nowrap">{formatDate(delegation.endDate, "UTC")}</span>
                   </TD>
                   <TD><StatusBadge status={status} /></TD>
                   {canManage ? (

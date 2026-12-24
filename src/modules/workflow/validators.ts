@@ -76,11 +76,12 @@ export const delegationSchema = z
   })
   .strict()
   .superRefine((value, ctx) => {
-    if (value.endDate <= value.startDate) {
+    // Both days count in full, so one day is a period too.
+    if (value.endDate < value.startDate) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["endDate"],
-        message: "The delegation end date must be after the start date.",
+        message: "The end date can't be before the start date.",
       });
     }
     if (value.fromPersonId === value.toPersonId) {

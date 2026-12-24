@@ -33,7 +33,7 @@ export function DelegationDialog({ people }: { people: ComboboxOption[] }) {
           <Plus className="h-4 w-4" /> New delegation
         </Button>
       </DialogTrigger>
-      <DialogContent title="New delegation" description="The delegate approves for the approver between these dates. Both names are recorded.">
+      <DialogContent title="New delegation" description="The delegate approves for the approver from the start date to the end date, both days included. Both names are recorded.">
         <div className="space-y-3">
           <div>
             <Label htmlFor="del-from" required>Delegating approver</Label>
@@ -65,7 +65,7 @@ export function DelegationDialog({ people }: { people: ComboboxOption[] }) {
             </div>
             <div>
               <Label htmlFor="del-end" required>End date</Label>
-              <Input id="del-end" type="date" value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+              <Input id="del-end" type="date" min={form.startDate || undefined} value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
               <FieldError message={fieldErrors.endDate} />
             </div>
           </div>

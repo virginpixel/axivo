@@ -455,7 +455,7 @@ Delegation allows an approved delegate to act on behalf of an approver during a 
 
 Business rules:
 
-- Delegation has a start and end date.
+- Delegation has a start and end date. Both days count in full, by the organisation time zone, so a delegation may be for one day.
 - Delegation may be enabled or disabled.
 - Original approver receives an audit record.
 - Delegated approvals record both users.

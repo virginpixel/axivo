@@ -1,4 +1,5 @@
-import { countOf } from "@/shared/utils";
+import { countOf, todayAsPlainDate } from "@/shared/utils";
+import { appTimeZone } from "@/shared/settings/runtime";
 import { db, type DbClient } from "@/shared/db";
 import { emailButton, html } from "@/shared/email/template";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
@@ -86,9 +87,9 @@ export async function resolveApprovers(
     people = assignments.map((assignment) => assignment.person);
   }
 
-  // Apply active delegations (Doc 13 Ch7).
+  // Apply active delegations (Doc 13 Ch7). Both dates count as whole days.
   const resolved: ResolvedApprover[] = [];
-  const now = new Date();
+  const today = todayAsPlainDate(await appTimeZone());
   for (const person of people) {
     if (params.allowDelegation) {
       const delegation = await client.delegation.findFirst({
@@ -96,8 +97,8 @@ export async function resolveApprovers(
           fromPersonId: person.id,
           isActive: true,
           deletedAt: null,
-          startDate: { lte: now },
-          endDate: { gte: now },
+          startDate: { lte: today },
+          endDate: { gte: today },
           toPerson: { isActive: true, deletedAt: null },
         },
         include: { toPerson: true },

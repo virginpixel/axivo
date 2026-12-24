@@ -98,6 +98,15 @@ export function startOfDayUtc(value: Date = new Date()): Date {
 }
 
 /**
+ * Today's date in the organisation timezone, in the form plain dates are
+ * stored in (midnight UTC). A range of plain dates that includes this value
+ * covers its first and last days in full, by the local clock.
+ */
+export function todayAsPlainDate(timeZone = getAppTimeZone(), now: Date = new Date()): Date {
+  return new Date(`${formatDate(now, timeZone)}T00:00:00.000Z`);
+}
+
+/**
  * Whole days from today to a date: 0 on the day itself, negative once it has
  * passed. Comparing instants instead would make "days left" depend on the time
  * of day the job happened to run.

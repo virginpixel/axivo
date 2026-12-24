@@ -369,4 +369,39 @@ describe("delegations", () => {
     expect(await as(it, () => actions.createDelegationAction({ fromPersonId: a, toPersonId: gone, ...dates }))).toMatchObject({ ok: false, fieldErrors: { toPersonId: "Pick someone who still works here." } });
     expect(await as(it, () => actions.createDelegationAction({ fromPersonId: a, toPersonId: a, ...dates }))).toMatchObject({ ok: false, fieldErrors: { toPersonId: "A person cannot delegate to themselves." } });
   }, 60_000);
+
+  it("cover the first and last days in full, by the organisation's clock", async () => {
+    const actions = await import("@/modules/workflow/actions");
+    const { resolveApprovers } = await import("@/modules/workflow/engine");
+    const { invalidateRuntimeConfig } = await import("@/shared/settings/runtime");
+    const { setSetting, getSetting, SETTING_KEYS } = await import("@/shared/settings/settings");
+    const general = await getSetting<Record<string, string>>(SETTING_KEYS.GENERAL);
+    await setSetting({ actorLabel: "Test" }, { category: "system", key: SETTING_KEYS.GENERAL, value: { ...general, defaultTimezone: "Indian/Maldives" } });
+    invalidateRuntimeConfig();
+
+    const [head, stand] = [await person("cxr", "Away"), await person("cxr", "Stand")];
+    const desk = await department("cxr", "Front Desk", [head]);
+    const it = await at("IT_ADMINISTRATOR", "cxr");
+    const make = (startDate: string, endDate: string) => as(it, () => actions.createDelegationAction({ fromPersonId: head, toPersonId: stand, startDate, endDate }));
+    expect(await make("2026-03-10", "2026-03-09")).toMatchObject({ ok: false, fieldErrors: { endDate: "The end date can't be before the start date." } });
+    expect(await make("2026-03-10", "2026-03-10")).toMatchObject({ ok: true });
+
+    const role = await db.approvalRole.findFirstOrThrow({ where: { key: "DEPARTMENT_HEAD" } });
+    const asked = async (instant: string) => {
+      vi.setSystemTime(new Date(instant));
+      return (await resolveApprovers(db, { companyId: ids.cxr!, approvalRoleId: role.id, requestedForDepartmentId: desk, allowDelegation: true })).map((row) => row.person.id);
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // Midnight in the Maldives is 19:00 UTC the evening before.
+      expect(await asked("2026-03-09T18:59:59.000Z")).toEqual([head]);
+      expect(await asked("2026-03-09T19:00:00.000Z")).toEqual([stand]);
+      expect(await asked("2026-03-10T18:59:59.000Z")).toEqual([stand]);
+      expect(await asked("2026-03-10T19:00:00.000Z")).toEqual([head]);
+    } finally {
+      vi.useRealTimers();
+      await setSetting({ actorLabel: "Test" }, { category: "system", key: SETTING_KEYS.GENERAL, value: general });
+      invalidateRuntimeConfig();
+    }
+  }, 60_000);
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { daysUntil, hasDatePassed, startOfDayUtc, enumLabel } from "@/shared/utils";
+import { daysUntil, hasDatePassed, startOfDayUtc, todayAsPlainDate, enumLabel } from "@/shared/utils";
 import { getLicenseCoverage, LICENSE_EXPIRY_WARNING_DAYS } from "@/modules/licenses/service";
 
 /**
@@ -32,6 +32,18 @@ describe("dated-through expiry", () => {
     expect(startOfDayUtc(new Date("2026-11-15T17:43:21.456Z")).toISOString()).toBe(
       "2026-11-15T00:00:00.000Z",
     );
+  });
+});
+
+describe("today as a plain date", () => {
+  const at = (zone: string, instant: string) => todayAsPlainDate(zone, new Date(instant)).toISOString().slice(0, 10);
+
+  it("turns over at local midnight, not at midnight UTC", () => {
+    expect(at("Indian/Maldives", "2026-11-14T18:59:59.000Z")).toBe("2026-11-14");
+    expect(at("Indian/Maldives", "2026-11-14T19:00:00.000Z")).toBe("2026-11-15");
+    expect(at("Indian/Maldives", "2026-11-15T18:59:59.000Z")).toBe("2026-11-15");
+    expect(at("America/New_York", "2026-11-15T04:59:59.000Z")).toBe("2026-11-14");
+    expect(at("UTC", "2026-11-15T00:00:00.000Z")).toBe("2026-11-15");
   });
 });
 
