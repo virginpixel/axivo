@@ -1,6 +1,6 @@
 import { db, type DbClient } from "@/shared/db";
 import { emailButton, html } from "@/shared/email/template";
-import { formatDate, formatDateTimeWithZone } from "@/shared/utils";
+import { countOf, formatDate, formatDateTimeWithZone } from "@/shared/utils";
 import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
 import { handoverTerms, HANDOVER_TERMS_VERSION } from "./handover-terms";
@@ -137,7 +137,7 @@ export async function deleteAssetCategory(context: AuditContext, id: string) {
   ]);
   if (assets > 0 || requestItems > 0) {
     throw new BusinessRuleError(
-      `"${category.name}" is still used by ${assets} asset(s) and ${requestItems} request item(s). Clear them before deleting it.`,
+      `"${category.name}" is still used by ${countOf(assets, "asset")} and ${countOf(requestItems, "request item")}. Clear them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -830,7 +830,7 @@ async function generateHandoverDocument(
   });
   const person = handover.person;
   // Only the assets selected for this handover belong on the form; the employee's
-  // licences are a separate record and were never part of what is handed over.
+  // licenses are a separate record and were never part of what is handed over.
   const assignments = handover.assets.map((entry) => entry.assetAssignment);
 
   return createGeneratedPdf(context, {
@@ -888,7 +888,7 @@ export async function createHandoverForAssignments(
       {
         module: MODULE,
         eventType: "handover.generated",
-        action: `Generated asset handover for ${person.firstName} ${person.lastName} (${assignments.length} asset(s))`,
+        action: `Generated asset handover for ${person.firstName} ${person.lastName} (${countOf(assignments.length, "asset")})`,
         targetType: "handover",
         targetId: created.id,
       },
@@ -1142,7 +1142,7 @@ export async function startClearance(context: AuditContext, personId: string, no
       {
         module: MODULE,
         eventType: "clearance.started",
-        action: `Started clearance for ${person.firstName} ${person.lastName} (${totalItems} item(s))`,
+        action: `Started clearance for ${person.firstName} ${person.lastName} (${countOf(totalItems, "item")})`,
         targetType: "clearance",
         targetId: clearance.id,
       },
@@ -1298,7 +1298,7 @@ export async function completeClearance(
   const unverified = clearance.items.filter((item) => item.status === "PENDING");
   if (unverified.length > 0) {
     throw new BusinessRuleError(
-      `${unverified.length} item(s) have not been verified yet. Verify every item before completing clearance.`,
+      `${countOf(unverified.length, "item")} ${unverified.length === 1 ? "has" : "have"} not been verified yet. Verify every item before completing clearance.`,
     );
   }
 
@@ -1309,7 +1309,7 @@ export async function completeClearance(
   });
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `This employee still uses ${sharedAccounts} shared account(s). Take them off each one before completing clearance.`,
+      `This employee still uses ${countOf(sharedAccounts, "shared account")}. Take them off each one before completing clearance.`,
     );
   }
 

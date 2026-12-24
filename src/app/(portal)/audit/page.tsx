@@ -6,7 +6,7 @@ import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { Badge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
-import { formatDateTime } from "@/shared/utils";
+import { countOf, formatDateTime } from "@/shared/utils";
 import { Download } from "lucide-react";
 import type { Prisma } from "@prisma/client";
 
@@ -135,7 +135,7 @@ export default async function AuditPage({
       </form>
 
       {rows.length === 0 ? (
-        <EmptyState title="No audit events" description="Events matching your filters appear here." />
+        <EmptyState noMatch={params.q || params.module || params.outcome || params.actor || params.from || params.to ? { what: "events", clearHref: "/audit" } : null} title="No events yet" description="What people and the system do in Axivo is recorded here." />
       ) : (
         <>
           <Table>
@@ -156,7 +156,7 @@ export default async function AuditPage({
                     {event.fieldChanges.length > 0 ? (
                       <details className="mt-1">
                         <summary className="cursor-pointer text-xs text-link">
-                          {event.fieldChanges.length} field change(s)
+                          {countOf(event.fieldChanges.length, "field change")}
                         </summary>
                         <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
                           {event.fieldChanges.map((change) => (

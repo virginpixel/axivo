@@ -93,7 +93,7 @@ export function AssetDiscardDialog({
         description="The approved discard form is kept in Documents and shown on every asset it covers."
         wide
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="discard-method" required>Discard method</Label>
             <Input id="discard-method" value={form.method}
@@ -133,7 +133,7 @@ export function AssetDiscardDialog({
             <option value="existing">Use a form already in Documents</option>
           </Select>
           {source === "upload" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="discard-file" required>File</Label>
                 <Input id="discard-file" type="file" accept=".pdf,.png,.jpg,.jpeg"

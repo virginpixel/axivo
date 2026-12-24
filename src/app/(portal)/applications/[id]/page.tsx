@@ -1,5 +1,6 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import { coversCompany, isGlobal } from "@/shared/auth/scope";
-import { isUsableAt } from "@/shared/auth/sharing";
+import { isUsableAt, usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -39,6 +40,11 @@ import { RequestFieldsCard } from "@/shared/ui/request-fields-card";
 import { listRequestFields } from "@/modules/request-fields/service";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("applications.view", "Application", async (user) => (await db.application.findFirst({ where: { id, deletedAt: null, ...(isGlobal(user) ? {} : usableAt(user.companyIds)) }, select: { name: true } }))?.name);
+}
 
 /**
  * One application: what it is, where it is used and hosted, who supports it,
@@ -201,7 +207,7 @@ export default async function ApplicationDetailPage({
         breadcrumbs={[{ label: "Applications", href: "/applications" }, { label: application.name }]}
         description={application.description ?? (application.isShared ? <>Shared: <NameList title="Also used at" items={usedAt} /></> : application.company.name)}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {application.isShared ? <Badge variant="info">Shared</Badge> : null}
             {application.requestable ? <Badge variant="success">Can be requested</Badge> : <Badge>Register only</Badge>}
             <StatusBadge status={application.isActive ? "ACTIVE" : "CANCELLED"} />
@@ -224,7 +230,7 @@ export default async function ApplicationDetailPage({
                     workflowId: application.workflowId,
                   }}
                 />
-                <ApplicationToggle id={application.id} isActive={application.isActive} />
+                <ApplicationToggle id={application.id} name={application.name} isActive={application.isActive} />
                 <ApplicationDeleteButton id={application.id} name={application.name} />
               </>
             ) : null}
@@ -252,7 +258,7 @@ export default async function ApplicationDetailPage({
       </nav>
 
       {activeTab === "overview" ? (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           <Card>
             <CardHeader className="flex-row items-center justify-between gap-3">
               <CardTitle>About</CardTitle>
@@ -464,7 +470,7 @@ export default async function ApplicationDetailPage({
                 />
               ) : null}
           >
-              <SortableTable emptyMessage={"No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank&apos;s SFTP server."}
+              <SortableTable emptyMessage="No integrations recorded. Add what it is connected to, such as Opera over FIAS or a bank's SFTP server."
                 pageSize={25}
                 noun="integration"
                 initialSort={{ key: "other", dir: "asc" }}
@@ -561,7 +567,7 @@ function AccessTab({
         </div>
       ) : (
         <>
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
             <Section
               title="Access roles"
               actions={canManage ? <AppRoleDialog applicationId={application.id} /> : null}
@@ -571,7 +577,7 @@ function AccessTab({
                 ) : (
                   <ul className="space-y-2">
                     {application.roles.map((role) => (
-                      <li key={role.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${role.isActive ? "" : "opacity-50"}`}>
+                      <li key={role.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${role.isActive ? "" : "opacity-70"}`}>
                         <div>
                           <p className="font-medium">{role.name}</p>
                           {role.description ? <p className="text-xs text-muted-foreground">{role.description}</p> : null}
@@ -598,7 +604,7 @@ function AccessTab({
                 ) : (
                   <ul className="space-y-2">
                     {application.credentialFields.map((field) => (
-                      <li key={field.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-50"}`}>
+                      <li key={field.id} className={`flex items-center justify-between rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-70"}`}>
                         <div>
                           <p className="font-medium">
                             {field.fieldName}{field.isRequired ? <span className="text-danger"> *</span> : null}
@@ -649,7 +655,7 @@ function AccessTab({
           {assignments.length === 0 ? (
             <EmptyState title="No assignments" description="Assignments for this application appear here." />
           ) : (
-            <Table>
+            <Table pinLast>
               <THead>
                 <TR><TH>Employee</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH>{canAssign ? <TH className="text-right">Actions</TH> : null}</TR>
               </THead>

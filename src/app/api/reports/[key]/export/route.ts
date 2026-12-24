@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import ExcelJS from "exceljs";
@@ -49,7 +50,7 @@ export async function GET(
     {
       module: "reports",
       eventType: "report.exported",
-      action: `Exported report "${report.name}" as ${format.toUpperCase()} (${result.rows.length} row(s))`,
+      action: `Exported report "${report.name}" as ${format.toUpperCase()} (${countOf(result.rows.length, "row")})`,
       targetType: "report",
       targetLabel: report.key,
     },

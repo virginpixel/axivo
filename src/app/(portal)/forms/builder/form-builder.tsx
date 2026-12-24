@@ -1,12 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useLeaveGuard } from "@/shared/ui/leave-guard";
+import { useChangeTracker } from "@/shared/ui/unsaved";
+import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { createFormAction, updateFormAction } from "@/modules/forms/actions";
 import type { VisibilityRule } from "@/modules/forms/validators";
 import { useAction } from "@/shared/ui/use-action";
-import { Button } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
 import { Combobox } from "@/shared/ui/combobox";
@@ -31,7 +34,6 @@ const FIELD_TYPES = [
   ["RADIO", "Radio"],
   ["CHECKBOX", "Checkbox"],
   ["YES_NO", "Yes / No"],
-  ["FILE_UPLOAD", "File Upload"],
 ] as const;
 
 const OPTION_TYPES = new Set(["DROPDOWN", "MULTI_SELECT", "RADIO", "CHECKBOX"]);
@@ -88,6 +90,12 @@ export function FormBuilder({
 }) {
   const router = useRouter();
   const { run, loading, fieldErrors } = useAction();
+  const tracker = useChangeTracker<HTMLDivElement>();
+  const saved = useRef(false);
+  /** Fields can be moved and removed without any of them being typed in. */
+  const [rearranged, setRearranged] = useState(false);
+  const unsaved = useCallback(() => !saved.current && (rearranged || tracker.changed()), [rearranged, tracker.changed]);
+  useLeaveGuard(unsaved);
   // A shared form resolves what it offers from the requested-for employee
   // rather than fixing it here.
   const [audience, setAudience] = useState<Audience>(
@@ -156,6 +164,7 @@ export function FormBuilder({
   }
 
   function moveField(index: number, direction: -1 | 1) {
+    setRearranged(true);
     setFields((current) => {
       const target = index + direction;
       if (target < 0 || target >= current.length) return current;
@@ -226,16 +235,19 @@ export function FormBuilder({
       () => (existing ? updateFormAction(existing.id, payload) : createFormAction(payload)),
       {
         successMessage: existing ? "Form saved." : "Form created as draft.",
-        onSuccess: () => router.push("/forms"),
+        onSuccess: () => {
+          saved.current = true;
+          router.push("/forms");
+        },
       },
     );
   }
 
   return (
-    <div className="space-y-5">
+    <div ref={tracker.ref} {...tracker.handlers} className="space-y-5">
       <Card>
         <CardHeader><CardTitle>Form settings</CardTitle></CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             {/* A saved form can be opened to more companies, but it never
                 becomes another company's own form. */}
@@ -426,7 +438,7 @@ export function FormBuilder({
                             <button
                               type="button"
                               aria-label={`Remove ${category?.name ?? "category"}`}
-                              className="rounded-full p-0.5 hover:bg-accent"
+                              className="tap-target rounded-full p-0.5 hover:bg-accent"
                               onClick={() =>
                                 setAllowedCategoryIds((current) => current.filter((id) => id !== categoryId))
                               }
@@ -466,7 +478,7 @@ export function FormBuilder({
           ) : null}
           {fields.map((field, index) => (
             <div key={index} className="rounded-md border p-4">
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <Label htmlFor={`f-label-${index}`} required>Label</Label>
                   <Input id={`f-label-${index}`} value={field.label} onChange={(e) => updateField(index, { label: e.target.value })} />
@@ -485,6 +497,8 @@ export function FormBuilder({
                     {FIELD_TYPES.map(([value, label]) => (
                       <option key={value} value={value}>{label}</option>
                     ))}
+                    {/* Saved before file questions were taken out; pick another type. */}
+                    {field.fieldType === "FILE_UPLOAD" ? <option value="FILE_UPLOAD">File upload (not shown on the form)</option> : null}
                   </Select>
                 </div>
                 <div>
@@ -552,7 +566,7 @@ export function FormBuilder({
       </Card>
 
       <div className="flex justify-end gap-2">
-        <Button variant="outline" onClick={() => router.push("/forms")}>Cancel</Button>
+        <Link href="/forms" className={buttonVariants({ variant: "outline" })}>Cancel</Link>
         <Button onClick={save} loading={loading} disabled={!name || !requestTypeId || !workflowId}>
           {existing ? "Save form" : "Create draft form"}
         </Button>
@@ -579,7 +593,7 @@ function VisibilityRuleEditor({
     return (
       <button
         type="button"
-        className="mt-3 text-xs text-link underline-offset-2 hover:underline"
+        className="mt-3 text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link"
         onClick={() =>
           onChange({
             logic: "AND",
@@ -685,7 +699,7 @@ function VisibilityRuleEditor({
         ))}
         <button
           type="button"
-          className="text-xs text-link hover:underline"
+          className="text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link"
           onClick={() =>
             onChange({
               ...rules,

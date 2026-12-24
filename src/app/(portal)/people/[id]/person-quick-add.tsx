@@ -1,5 +1,6 @@
 "use client";
 
+import { countOf } from "@/shared/utils";
 import { useState } from "react";
 import { KeyRound, Plus } from "lucide-react";
 import { addApplicationAccessWithFormAction } from "@/modules/applications/actions";
@@ -12,12 +13,12 @@ import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Input, Label, FieldError, HelperText } from "@/shared/ui/input";
 
 /**
- * Grant access, equipment or a licence seat straight from an employee's page,
+ * Grant access, equipment or a license seat straight from an employee's page,
  * instead of navigating to each module in turn to do the same job.
  *
  * Application access alone demands an attachment: it is the one of the three
  * that carries no approval trail when granted this way, so the signed form is
- * the evidence. Assets and licences are physical or countable and are already
+ * the evidence. Assets and licenses are physical or countable and are already
  * evidenced by the assignment record itself.
  */
 
@@ -246,24 +247,24 @@ export function AddLicenseAssignmentDialog({
     >
       <DialogTrigger asChild>
         {holderName ? (
-          <Button variant="ghost" size="icon" aria-label={`Assign a licence to ${holderName}`} title="Assign licence">
+          <Button variant="ghost" size="icon" aria-label={`Assign a license to ${holderName}`} title="Assign license">
             <KeyRound className="h-4 w-4" />
           </Button>
         ) : (
           <Button size="sm" variant="outline">
-            <Plus className="h-3.5 w-3.5" /> Assign licence
+            <Plus className="h-3.5 w-3.5" /> Assign license
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent title="Assign a licence seat">
+      <DialogContent title="Assign a license seat">
         {licenses.length === 0 ? (
           <p className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning">
-            No licences with seats available in this company.
+            No licenses with seats available in this company.
           </p>
         ) : (
           <div className="space-y-3">
             <div>
-              <Label htmlFor="qa-license" required>Licence</Label>
+              <Label htmlFor="qa-license" required>License</Label>
               <Combobox
                 id="qa-license"
                 value={licenseId}
@@ -272,10 +273,10 @@ export function AddLicenseAssignmentDialog({
                   value: license.id,
                   label: `${license.label} (${license.available} free)`,
                 }))}
-                placeholder="Select a licence"
+                placeholder="Select a license"
               />
               <FieldError message={fieldErrors.licenseId} />
-              {selected ? <HelperText>{selected.available} seat(s) available.</HelperText> : null}
+              {selected ? <HelperText>{countOf(selected.available, "seat")} available.</HelperText> : null}
             </div>
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
@@ -284,7 +285,7 @@ export function AddLicenseAssignmentDialog({
                 disabled={!licenseId}
                 onClick={() =>
                   run(() => assignLicenseAction({ licenseId, ...holder }), {
-                    successMessage: "Licence seat assigned.",
+                    successMessage: "License seat assigned.",
                     onSuccess: () => {
                       setLicenseId("");
                       setOpen(false);

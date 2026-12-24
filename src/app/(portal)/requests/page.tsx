@@ -140,12 +140,9 @@ export default async function RequestsPage({
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No requests found"
-          description={
-            params.q || params.status || params.company || params.form
-              ? "Nothing matches this search or filter."
-              : "Requests submitted through public forms appear here with their approval progress."
-          }
+          noMatch={params.q || params.status || params.company || params.form ? { what: "requests", clearHref: "/requests" } : null}
+          title="No requests yet"
+          description="Requests submitted through the request forms appear here with their approval progress."
         />
       ) : (
         <>

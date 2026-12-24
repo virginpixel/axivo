@@ -202,7 +202,7 @@ export function ConnectionImport() {
                 {preview.unmatched.length} name{preview.unmatched.length === 1 ? " is" : "s are"} not in the register, so their cables are left out
                 <span className="text-muted-foreground"> ({unmatchedByType.map(([type, n]) => `${n} ${type.toLowerCase()}`).join(", ")})</span>
               </summary>
-              <ul className="mt-2 grid max-h-64 gap-x-6 gap-y-1 overflow-y-auto text-xs sm:grid-cols-2">
+              <ul className="mt-2 grid grid-cols-1 max-h-64 gap-x-6 gap-y-1 overflow-y-auto text-xs sm:grid-cols-2">
                 {preview.unmatched.map((entry) => (
                   <li key={`${entry.side}|${entry.name}`} className="flex justify-between gap-2">
                     <span className="truncate font-medium">{entry.name}</span>

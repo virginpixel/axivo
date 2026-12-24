@@ -44,7 +44,7 @@ export default async function BudgetsPage() {
           {years.map((year) => (
             <section key={year}>
               <h2 className="mb-3 font-display text-2xl">{year}</h2>
-              <div className="grid gap-4 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 {(["OPEX", "CAPEX"] as const).map((kind) => {
                   const budget = budgets.find((b) => b.year === year && b.kind === kind);
                   if (!budget) {

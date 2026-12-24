@@ -7,6 +7,7 @@ import type { PublicField as PublicRequestField } from "./request-form";
 import { RequestFormPage } from "./request-form-page";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { ToastProvider } from "@/shared/ui/toast";
+import { recordTitle } from "@/shared/auth/record-title";
 import { staffPageUser } from "@/app/me/staff-page";
 import { sharedWithLabel, usableAt } from "@/shared/auth/sharing";
 import { companyLogoUrl } from "@/shared/company-logo";
@@ -14,6 +15,11 @@ import { companyLogosInUse } from "@/modules/organization/logo";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  return recordTitle("tickets.submit", "Request form", async () => (await getPublicForm(slug))?.name);
+}
 
 /**
  * Single-page request form (SDS Doc 22, Doc 09 Ch3). Behind sign-in since
@@ -170,7 +176,8 @@ export default async function PublicFormPage({
             form={{
               slug: form.slug,
               requestTypeKind: kind,
-              fields: form.currentVersion.fields.map((field) => ({
+              // No file questions: the file was never sent (see modules/requests/service.ts).
+              fields: form.currentVersion.fields.filter((field) => field.fieldType !== "FILE_UPLOAD").map((field) => ({
                 fieldKey: field.fieldKey,
                 label: field.label,
                 fieldType: field.fieldType,

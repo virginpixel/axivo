@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db } from "@/shared/db";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -212,8 +213,8 @@ export async function deleteWorkflow(context: AuditContext, id: string) {
     }),
   ]);
   const users: string[] = [];
-  if (forms > 0) users.push(`${forms} form(s)`);
-  if (applications > 0) users.push(`${applications} application(s)`);
+  if (forms > 0) users.push(countOf(forms, "form"));
+  if (applications > 0) users.push(countOf(applications, "application"));
   if (categories > 0) users.push(`${categories} asset category/categories`);
   if (users.length > 0) {
     throw new BusinessRuleError(
@@ -222,7 +223,7 @@ export async function deleteWorkflow(context: AuditContext, id: string) {
   }
   if (running > 0) {
     throw new BusinessRuleError(
-      `"${workflow.name}" has ${running} request(s) still in progress. Wait for them to finish.`,
+      `"${workflow.name}" has ${countOf(running, "request")} still in progress. Wait for them to finish.`,
     );
   }
 

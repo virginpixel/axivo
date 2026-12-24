@@ -1,6 +1,8 @@
 import * as React from "react";
 import { cn } from "@/shared/utils";
 
+export { FieldError } from "./field-error";
+
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -10,7 +12,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
       ref={ref}
       className={cn(
         "flex h-9 w-full rounded-full border border-input bg-card px-4 text-sm transition-colors",
-        "placeholder:text-muted-foreground/80 hover:border-input/70",
+        "placeholder:text-muted-foreground hover:border-input/70",
         "focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
         "disabled:cursor-not-allowed disabled:opacity-50 read-only:bg-muted",
         className,
@@ -29,7 +31,7 @@ export const Textarea = React.forwardRef<
     ref={ref}
     className={cn(
       "flex min-h-[76px] w-full rounded-2xl border border-input bg-card px-4 py-2.5 text-sm transition-colors",
-      "placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
+      "placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25",
       "disabled:cursor-not-allowed disabled:opacity-50",
       className,
     )}
@@ -75,15 +77,6 @@ export function Label({
         </span>
       ) : null}
     </label>
-  );
-}
-
-export function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return (
-    <p role="alert" className="mt-1 text-xs text-danger">
-      {message}
-    </p>
   );
 }
 

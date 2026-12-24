@@ -137,7 +137,7 @@ export default async function OrganizationPage({
             ))}
           </nav>
         ) : null}
-        <LiveSearch placeholder="Search by name" className="w-full sm:w-64" />
+        <LiveSearch placeholder="Search name" className="w-full sm:w-64" />
         {/* Only Departments and Positions can be disabled, so the toggle is
             only meaningful there (Companies and Approval Roles have no toggle). */}
         {tab === "departments" || tab === "positions" ? <ShowInactiveToggle /> : null}
@@ -149,7 +149,7 @@ export default async function OrganizationPage({
             {canManageCompanies ? <CompanyDialog /> : null}
           </div>
           {companies.length === 0 ? (
-            <EmptyState title="No companies" description="Create the first company to begin structuring the organization." />
+            <EmptyState title="No companies yet" description="Create the first company to begin structuring the organization." />
           ) : (
             <SortableTable
               initialSort={{ key: "name", dir: "asc" }}
@@ -188,7 +188,7 @@ export default async function OrganizationPage({
                               logoUrl: companyLogoUrl(company),
                             }}
                           />
-                          <ToggleActiveButton entity="company" id={company.id} isActive={company.isActive} />
+                          <ToggleActiveButton entity="company" name={company.name} id={company.id} isActive={company.isActive} />
                           <DeleteButton action={deleteCompanyAction} id={company.id} entityLabel={company.name} successMessage="Company deleted." />
                         </div>
                       ) : null,
@@ -270,7 +270,8 @@ async function DepartmentsSection({
       </div>
       {departments.length === 0 ? (
         <EmptyState
-          title="No departments"
+          noMatch={Object.keys(nameFilter).length > 0 || companyIds.length < companies.length ? { what: "departments", clearHref: "/organization?tab=departments" } : null}
+          title="No departments yet"
           description="Create departments and assign their Department Heads; approvals route to them automatically."
         />
       ) : (
@@ -279,7 +280,7 @@ async function DepartmentsSection({
           columns={[
             { key: "name", label: "Name" },
             { key: "company", label: "Company" },
-            { key: "heads", label: "Department Head(s)" },
+            { key: "heads", label: "Department heads" },
             { key: "people", label: "People", align: "right" },
             { key: "status", label: "Status" },
             { key: "actions", label: "Actions", sortable: false, align: "right" },
@@ -355,7 +356,7 @@ async function PositionsSection({
         {canManage ? <OrgEntityDialog entity="position" companies={companies} /> : null}
       </div>
       {positions.length === 0 ? (
-        <EmptyState title="No positions" description="Create positions to classify employees." />
+        <EmptyState noMatch={Object.keys(nameFilter).length > 0 || companyIds.length < companies.length ? { what: "positions", clearHref: "/organization?tab=positions" } : null} title="No positions yet" description="Create positions to classify employees." />
       ) : (
         <SortableTable
           initialSort={{ key: "name", dir: "asc" }}

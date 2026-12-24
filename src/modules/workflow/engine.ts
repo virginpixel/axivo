@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db, type DbClient } from "@/shared/db";
 import { emailButton, html } from "@/shared/email/template";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
@@ -484,7 +485,7 @@ export async function activateStep(
       {
         module: MODULE,
         eventType: "workflow.step_assigned",
-        action: `Step "${stepInstance.stepName}" activated for "${ic.requestItem.label}" on ${ic.request.requestNumber} (${approvers.length} approver(s))`,
+        action: `Step "${stepInstance.stepName}" activated for "${ic.requestItem.label}" on ${ic.request.requestNumber} (${countOf(approvers.length, "approver")})`,
         targetType: "workflow_step_instance",
         targetId: stepInstance.id,
         targetLabel: stepInstance.stepName,

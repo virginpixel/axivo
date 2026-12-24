@@ -67,7 +67,7 @@ export default async function LoginPage({
             IT service management, end to end.
           </h2>
           <p className="mt-4 text-sm leading-relaxed text-rail-muted">
-            Requests, approvals, applications, licences and assets in one place.
+            Requests, approvals, applications, licenses and assets in one place.
           </p>
         </div>
 

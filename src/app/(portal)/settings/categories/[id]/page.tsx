@@ -1,3 +1,5 @@
+import { countOf } from "@/shared/utils";
+import { recordTitle } from "@/shared/auth/record-title";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -8,6 +10,11 @@ import { listRequestFields } from "@/modules/request-fields/service";
 import { AssetListCard } from "../../asset-list-card";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("settings.view", "Asset category", async () => (await db.assetCategory.findFirst({ where: { id, deletedAt: null }, select: { name: true } }))?.name);
+}
 
 /** Asset category detail: its request fields and all assets in the category. */
 export default async function CategoryDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -32,7 +39,7 @@ export default async function CategoryDetailPage({ params }: { params: Promise<{
       <PageHeader
         title={category.name}
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=asset-categories" }, { label: "Asset Categories", href: "/settings?tab=asset-categories" }, { label: category.name }]}
-        description={`${assets.length} asset(s)`}
+        description={countOf(assets.length, "asset")}
       />
       <div className="mb-5">
         <RequestFieldsCard

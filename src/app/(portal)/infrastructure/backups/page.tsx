@@ -128,8 +128,9 @@ export default async function ConfigBackupsPage({ searchParams }: { searchParams
 
       {shown.length === 0 ? (
         <EmptyState
+          noMatch={rows.length > 0 && q ? { what: "devices", clearHref: "/infrastructure/backups" } : null}
           title={rows.length === 0 ? "No active network devices" : "Nothing here"}
-          description={rows.length === 0 ? "Add switches under Network devices first." : q ? "No device matches the search." : "No device is in this group right now."}
+          description={rows.length === 0 ? "Add switches under Network devices first." : "No device is in this group right now."}
         />
       ) : (
         <SortableTable

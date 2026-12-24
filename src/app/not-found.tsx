@@ -31,11 +31,11 @@ export default async function NotFound() {
         <div className="mt-6 flex flex-col items-center gap-3">
           <Link
             href="/r"
-            className="inline-flex h-10 items-center justify-center rounded-md bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
+            className="inline-flex h-10 items-center justify-center rounded-full bg-primary px-6 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90"
           >
             Submit a request
           </Link>
-          <Link href="/login" className="text-xs text-muted-foreground hover:underline">
+          <Link href="/login" className="text-xs text-muted-foreground underline underline-offset-4">
             Staff sign in
           </Link>
         </div>

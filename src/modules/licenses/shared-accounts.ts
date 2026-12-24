@@ -3,7 +3,7 @@ import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, ConflictError, NotFoundError, ValidationError } from "@/shared/errors";
 import { isUsableAt } from "@/shared/auth/sharing";
-import { formatDate, fullName } from "@/shared/utils";
+import { countOf, formatDate, fullName } from "@/shared/utils";
 import { removeLicenseAssignment } from "./service";
 import { warnIfAccountIsPrimary, warnIfPrimaryIsShared } from "./shared-email";
 import type { AccountChecks, LeaveSharedAccountInput, SharedAccountInput } from "./validators";
@@ -465,7 +465,7 @@ export async function deleteSharedAccount(context: AuditContext, id: string) {
   const account = await findAccount(id);
   const seats = account.licenseAssignments.length;
   if (seats > 0) {
-    throw new BusinessRuleError(`"${account.name}" still holds ${seats} license(s). Close it or remove them before deleting it.`);
+    throw new BusinessRuleError(`"${account.name}" still holds ${countOf(seats, "license")}. Close it or remove the licenses before deleting it.`);
   }
   await db.$transaction(async (tx) => {
     await tx.sharedAccountUser.updateMany({

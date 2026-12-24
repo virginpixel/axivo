@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db, type DbClient } from "@/shared/db";
 import { emailButton, html } from "@/shared/email/template";
 import { recordAudit, type AuditContext } from "@/shared/audit/audit";
@@ -59,7 +60,7 @@ export async function prepareDelivery(
     });
   if (missing.length > 0) {
     throw new BusinessRuleError(
-      `Required credential field(s) missing: ${missing.map((f) => f.fieldName).join(", ")}.`,
+      `Required credential fields missing: ${missing.map((f) => f.fieldName).join(", ")}.`,
     );
   }
 

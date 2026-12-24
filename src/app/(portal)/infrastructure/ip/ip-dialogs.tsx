@@ -73,7 +73,7 @@ export function VlanDialog({
     <Dialog open={open} onOpenChange={(next) => { if (next) setForm(blank()); setOpen(next); }}>
       <DialogTrigger asChild><span><Trigger editing={!!vlan} noun="VLAN" label={vlan ? `Edit VLAN ${vlan.number}` : undefined} /></span></DialogTrigger>
       <DialogContent title={vlan ? `Edit VLAN ${vlan.number}` : "Add VLAN"}>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <CompanyField catalogs={catalogs} value={form.companyId} disabled={!!vlan} onChange={(v) => set("companyId", v)} error={fieldErrors.companyId} />
           </div>
@@ -151,7 +151,7 @@ export function SubnetDialog({
         <span><Trigger editing={!!subnet} noun="subnet" /></span>
       </DialogTrigger>
       <DialogContent title={subnet ? `Edit ${subnet.cidr}` : "Add subnet"} wide>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <CompanyField
               catalogs={catalogs}
@@ -271,7 +271,7 @@ export function AddressDialog({
         </span>
       </DialogTrigger>
       <DialogContent title={record ? `Edit ${record.address}` : "Record an address"}>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="ip-address" required>IP address</Label>
             <Input id="ip-address" value={form.address} onChange={(e) => set("address", e.target.value)} />

@@ -139,7 +139,7 @@ export function MobileNav({ permissions, systemName }: { permissions: string[]; 
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          className="-ml-2 mr-auto rounded-md border border-input bg-card p-2 shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
+          className="-ml-2 mr-auto inline-flex h-10 w-10 items-center justify-center rounded-full border border-input bg-card shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           aria-label="Open navigation"
         >
           <Menu className="h-5 w-5" />

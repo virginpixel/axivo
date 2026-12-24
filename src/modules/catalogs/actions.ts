@@ -1,5 +1,6 @@
 "use server";
 
+import { countOf } from "@/shared/utils";
 import { pictureExtension } from "@/shared/images";
 import { assertInCompany } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
@@ -682,7 +683,7 @@ export async function quickCreateVendorAction(name: string): Promise<ActionResul
 
 /**
  * Inline vendor creation for pickers that REFERENCE the vendor - contracts and
- * licence purchases - so the value handed back is the id their field stores.
+ * license purchases - so the value handed back is the id their field stores.
  */
 export async function quickCreateVendorIdAction(name: string): Promise<ActionResult<{ value: string; label: string }>> {
   try {
@@ -832,7 +833,7 @@ export async function deleteManufacturerAction(id: string): Promise<ActionResult
       db.asset.count({ where: { manufacturer: item.name, deletedAt: null } }),
     ]);
     if (models > 0 || assets > 0) {
-      throw new BusinessRuleError(`"${item.name}" is still used by ${models} model(s) and ${assets} asset(s). Clear them before deleting it.`);
+      throw new BusinessRuleError(`"${item.name}" is still used by ${countOf(models, "model")} and ${countOf(assets, "asset")}. Clear them before deleting it.`);
     }
     await db.manufacturer.update({ where: { id }, data: { isActive: false, deletedAt: new Date(), name: `${item.name} (deleted ${id.slice(0, 8)})` } });
     await recordAudit(audit, { module: "settings", eventType: "manufacturer.deleted", action: `Deleted manufacturer "${item.name}"`, targetType: "manufacturer", targetId: id, targetLabel: item.name });
@@ -855,9 +856,9 @@ export async function deleteVendorAction(id: string): Promise<ActionResult<undef
     ]);
     if (assets > 0 || contracts > 0 || purchases > 0) {
       const used = [
-        assets > 0 ? `${assets} asset(s)` : null,
-        contracts > 0 ? `${contracts} contract(s)` : null,
-        purchases > 0 ? `${purchases} licence purchase(s)` : null,
+        assets > 0 ? countOf(assets, "asset") : null,
+        contracts > 0 ? countOf(contracts, "contract") : null,
+        purchases > 0 ? countOf(purchases, "license purchase") : null,
       ].filter(Boolean);
       throw new BusinessRuleError(
         `"${item.name}" is still used by ${used.join(" and ")}. Clear them before deleting it.`,
@@ -879,7 +880,7 @@ export async function deleteAssetModelAction(id: string): Promise<ActionResult<u
     if (!item) throw new BusinessRuleError("Asset model not found.");
     const assets = await db.asset.count({ where: { model: item.name, deletedAt: null } });
     if (assets > 0) {
-      throw new BusinessRuleError(`"${item.name}" is still used by ${assets} asset(s). Clear them before deleting it.`);
+      throw new BusinessRuleError(`"${item.name}" is still used by ${countOf(assets, "asset")}. Clear them before deleting it.`);
     }
     await db.assetModel.update({ where: { id }, data: { isActive: false, deletedAt: new Date(), name: `${item.name} (deleted ${id.slice(0, 8)})` } });
     await recordAudit(audit, { module: "settings", eventType: "asset_model.deleted", action: `Deleted asset model "${item.name}"`, targetType: "asset_model", targetId: id, targetLabel: item.name });
@@ -897,7 +898,7 @@ export async function deleteCustomFieldAction(id: string): Promise<ActionResult<
     if (!item) throw new BusinessRuleError("Custom field not found.");
     const used = await db.fieldSetField.count({ where: { customFieldId: id } });
     if (used > 0) {
-      throw new BusinessRuleError(`"${item.name}" is used in ${used} fieldset(s). Remove it from them before deleting it.`);
+      throw new BusinessRuleError(`"${item.name}" is used in ${countOf(used, "fieldset")}. Remove it from them before deleting it.`);
     }
     await db.customField.update({ where: { id }, data: { isActive: false, deletedAt: new Date(), name: `${item.name} (deleted ${id.slice(0, 8)})` } });
     await recordAudit(audit, { module: "settings", eventType: "custom_field.deleted", action: `Deleted custom field "${item.name}"`, targetType: "custom_field", targetId: id, targetLabel: item.name });
@@ -915,7 +916,7 @@ export async function deleteFieldSetAction(id: string): Promise<ActionResult<und
     if (!item) throw new BusinessRuleError("Fieldset not found.");
     const models = await db.assetModel.count({ where: { fieldSetId: id, deletedAt: null } });
     if (models > 0) {
-      throw new BusinessRuleError(`"${item.name}" is attached to ${models} asset model(s). Detach it before deleting it.`);
+      throw new BusinessRuleError(`"${item.name}" is attached to ${countOf(models, "asset model")}. Detach it before deleting it.`);
     }
     await db.$transaction(async (tx) => {
       await tx.fieldSetField.deleteMany({ where: { fieldSetId: id } });
@@ -939,7 +940,7 @@ export async function deleteCurrencyAction(id: string): Promise<ActionResult<und
       db.company.count({ where: { currency: item.code, deletedAt: null } }),
     ]);
     if (contracts > 0 || companies > 0) {
-      throw new BusinessRuleError(`${item.code} is still used by ${contracts} contract(s) and ${companies} company default(s). Change those before deleting it.`);
+      throw new BusinessRuleError(`${item.code} is still used by ${countOf(contracts, "contract")} and ${countOf(companies, "company default")}. Change those before deleting it.`);
     }
     await db.currency.update({ where: { id }, data: { isActive: false, deletedAt: new Date(), code: `${item.code}-DEL-${id.slice(0, 4)}` } });
     await recordAudit(audit, { module: "settings", eventType: "currency.deleted", action: `Deleted currency ${item.code}`, targetType: "currency", targetId: id, targetLabel: item.code });

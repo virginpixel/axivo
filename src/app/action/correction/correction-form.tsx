@@ -1,5 +1,7 @@
 "use client";
 
+import { unexpectedErrorMessage } from "@/shared/ui/use-action";
+import { focusFirstError } from "@/shared/ui/field-error";
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
@@ -113,9 +115,10 @@ export function CorrectionForm({
       } else {
         setErrors(result.fieldErrors ?? {});
         toast("error", result.error);
+        if (result.fieldErrors) setTimeout(() => focusFirstError(), 60);
       }
     } catch {
-      toast("error", "An unexpected error occurred. Please try again.");
+      toast("error", unexpectedErrorMessage());
     } finally {
       setLoading(false);
     }
@@ -153,7 +156,7 @@ export function CorrectionForm({
           <CardTitle>{showRequestedFor ? "Requester" : "Your details"}</CardTitle>
           <CardDescription>Correct any details that were entered wrong, such as a misspelled name.</CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <ParticipantInputs prefix="requester" departments={requesterDepartments} participant={participant} setField={setField} errors={errors} />
         </CardContent>
       </Card>
@@ -163,7 +166,7 @@ export function CorrectionForm({
           <CardHeader>
             <CardTitle>Requested for</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <ParticipantInputs prefix="requestedFor" departments={requestedForDepartments} participant={participant} setField={setField} errors={errors} />
           </CardContent>
         </Card>
@@ -174,7 +177,7 @@ export function CorrectionForm({
           <CardHeader>
             <CardTitle>Request details</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FieldGroup fields={fields} values={values} onChange={setValues} errors={errors} />
           </CardContent>
         </Card>
@@ -188,7 +191,7 @@ export function CorrectionForm({
               What was asked for. If the approver objected to one of these, change it here.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <FieldGroup
               fields={itemFields}
               values={itemValues}
@@ -349,7 +352,7 @@ function FieldGroup({
                 field.fieldType === "PARAGRAPH" || isMulti ? "sm:col-span-2" : undefined
               }
             >
-              <Label htmlFor={id} required={field.isRequired}>
+              <Label id={`${id}-label`} htmlFor={isMulti ? undefined : id} required={field.isRequired}>
                 {field.label}
               </Label>
               {field.fieldType === "PARAGRAPH" ? (
@@ -357,7 +360,7 @@ function FieldGroup({
               ) : isMulti ? (
                 // Multi-value answers (several outlets, several cost centres)
                 // need every option visible, not a single-choice dropdown.
-                <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+                <div role="group" aria-labelledby={`${id}-label`} className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {field.options.map((option) => {
                     const selected = Array.isArray(value) ? value : [];
                     return (

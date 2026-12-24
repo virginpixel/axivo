@@ -109,14 +109,15 @@ export default async function FormsPage({
 
       {forms.length === 0 ? (
         <EmptyState
-          title="No forms"
+          noMatch={params.company || params.kind ? { what: "forms", clearHref: "/forms" } : null}
+          title="No forms yet"
           description="Build a form and publish it to receive requests through its public link."
         />
       ) : (
-        <Table>
+        <Table pinLast>
           <THead>
             <TR>
-              <TH>Form</TH><TH>Company</TH><TH>Request type</TH><TH>Workflow</TH><TH>Version</TH><TH>Requests</TH><TH>Status</TH>
+              <TH>Form</TH><TH>Company</TH><TH>Request type / workflow</TH><TH>Requests</TH><TH>Status</TH>
               <TH className="text-right">Actions</TH>
             </TR>
           </THead>
@@ -126,7 +127,7 @@ export default async function FormsPage({
                 <TD>
                   <span className="font-medium">{form.name}</span>
                   {form.status === "PUBLISHED" ? (
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                    <p className="mt-0.5 flex max-w-72 items-center gap-1 text-xs text-muted-foreground">
                       <span className="truncate">{`${baseUrl}/r/${form.slug}`}</span>
                       <CopyLinkButton url={`${baseUrl}/r/${form.slug}`} />
                     </p>
@@ -141,15 +142,22 @@ export default async function FormsPage({
                       : <NameList title="Also for" items={sharedWithNames(form.companies.map((row) => row.company.name))} />
                   )}
                 </TD>
-                <TD>{form.requestType.name}</TD>
-                <TD>{form.workflow.name}</TD>
-                <TD>v{form.currentVersion?.versionNumber ?? "None"}</TD>
+                <TD>
+                  {form.requestType.name}
+                  <p className="text-xs text-muted-foreground">{form.workflow.name}</p>
+                </TD>
                 <TD>{form._count.requests}</TD>
-                <TD><StatusBadge status={form.status} /></TD>
+                <TD>
+                  <StatusBadge status={form.status} />
+                  {form.currentVersion ? (
+                    <p className="mt-1 text-xs text-muted-foreground">Version {form.currentVersion.versionNumber}</p>
+                  ) : null}
+                </TD>
                 <TD className="text-right">
                   {canManage && mayManageShared({ all: isGlobalAdmin, companyIds: user.companyIds }, form) ? (
                     <FormRowActions
                       formId={form.id}
+                      formName={form.name}
                       status={form.status}
                       hasUnpublishedChanges={!!form.currentVersion && !form.currentVersion.publishedAt}
                     />

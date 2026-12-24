@@ -58,7 +58,7 @@ export function PersonAssets({
             onClick={() => setView(key)}
             aria-pressed={view === key}
             className={cn(
-              "rounded-full px-3 py-1 transition-colors",
+              "coarse:min-h-11 rounded-full px-3 py-1 transition-colors",
               view === key ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -106,7 +106,7 @@ export function PersonAssets({
                     {row.acknowledged ? null : (
                       <CancelAssignmentButton assignmentId={row.assignmentId} assetName={row.name} />
                     )}
-                    <ReturnAssetButton assignmentId={row.assignmentId} />
+                    <ReturnAssetButton assignmentId={row.assignmentId} assetName={row.name} />
                   </span>
                 </TD>
               ) : null}

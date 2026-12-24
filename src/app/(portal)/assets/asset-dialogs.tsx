@@ -418,7 +418,7 @@ export function AssetDialog({
         title={asset ? `Edit asset: ${asset.name}` : cloneFrom ? `New asset (cloned from ${cloneFrom.name})` : "New asset"}
         wide
       >
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="asset-company" required>Company</Label>
             <Combobox
@@ -607,7 +607,7 @@ export function AssetDialog({
               <p className="mb-2 label-caps text-muted-foreground">
                 {selectedModel?.name} details
               </p>
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {modelFields.map((field) => (
                   <div key={field.customFieldId}>
                     <Label htmlFor={`cf-${field.customFieldId}`} required={field.required}>{field.name}</Label>
@@ -730,7 +730,10 @@ export function AssetRowActions({
         {permissions.canAssign && activeAssignmentId ? (
           <ActionMenuItem
             icon={<Undo2 className="h-4 w-4" />}
-            onClick={() => run(() => returnAssetAction(activeAssignmentId), { successMessage: "Asset returned." })}
+            onClick={() => run(() => returnAssetAction(activeAssignmentId), {
+              successMessage: "Asset returned.",
+              confirm: { title: `Return ${asset.name}?`, message: "It is marked as handed back and becomes available again.", confirmLabel: "Return" },
+            })}
           >
             Return
           </ActionMenuItem>
@@ -1117,7 +1120,15 @@ export function ClearancePanel({
               size="sm"
               loading={cancelling}
               onClick={() =>
-                runCancel(() => cancelClearanceAction(clearanceId), { successMessage: "Clearance cancelled." })
+                runCancel(() => cancelClearanceAction(clearanceId), {
+                  successMessage: "Clearance cancelled.",
+                  confirm: {
+                    title: `Cancel the clearance for ${personName}?`,
+                    message: "What has been checked off so far no longer counts. A new clearance starts from the beginning.",
+                    confirmLabel: "Cancel clearance",
+                    cancelLabel: "Keep it",
+                  },
+                })
               }
             >
               Cancel clearance

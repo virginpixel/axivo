@@ -187,7 +187,7 @@ export function ImportWizard({ companies, types, canImportLogins }: Props) {
         <CardContent className="space-y-5">
           <fieldset>
             <legend className="mb-2 text-sm font-medium">What is in it?</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {(["NETWORK", "SERVER"] as const).map((value) => (
                 <label
                   key={value}
@@ -273,7 +273,7 @@ export function ImportWizard({ companies, types, canImportLogins }: Props) {
         </CardContent>
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Companies</CardTitle>

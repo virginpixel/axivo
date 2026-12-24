@@ -164,12 +164,12 @@ export default async function ContractsPage({
       </div>
 
       {contracts.length === 0 ? (
-        <EmptyState title="No contracts" description="Record vendor contracts to track costs, expiry and renewals." />
+        <EmptyState noMatch={q || params.status || params.category || params.company ? { what: "contracts", clearHref: "/contracts" } : null} title="No contracts yet" description="Record vendor contracts to track costs, expiry and renewals." />
       ) : (
-        <Table>
+        <Table pinLast>
           <THead>
             <TR>
-              <TH>Contract</TH><TH>Vendor</TH><TH>Category</TH><TH>Company</TH><TH>Period</TH><TH>Renewal</TH><TH>Cost</TH><TH>Contact</TH><TH>Status</TH>
+              <TH>Contract</TH><TH>Vendor / category</TH><TH>Company</TH><TH>Period / renewal</TH><TH>Cost</TH><TH>Contact</TH><TH>Status</TH>
               {canManage ? <TH className="text-right">Actions</TH> : null}
             </TR>
           </THead>
@@ -184,15 +184,17 @@ export default async function ContractsPage({
                     <p className="max-w-48 truncate text-xs text-muted-foreground">{contract.contractNumber}</p>
                   ) : null}
                 </TD>
-                <TD><VendorLink vendor={contract.vendor} /></TD>
-                <TD>{contract.category}</TD>
+                <TD>
+                  <VendorLink vendor={contract.vendor} />
+                  <p className="text-xs text-muted-foreground">{contract.category}</p>
+                </TD>
                 <TD>{contract.company.name}</TD>
                 <TD className="whitespace-nowrap text-xs">
                   {contract.startDate ? formatDate(contract.startDate) : "None"} → {contract.endDate ? formatDate(contract.endDate) : "None"}
-                </TD>
-                <TD className="text-xs">
-                  {contract.renewalDate ? formatDate(contract.renewalDate) : "None"}
-                  <p className="text-muted-foreground">{enumLabel(contract.renewalType)}</p>
+                  <p className="text-muted-foreground">
+                    {contract.renewalDate ? `Renews ${formatDate(contract.renewalDate)} · ` : ""}
+                    {enumLabel(contract.renewalType)} renewal
+                  </p>
                 </TD>
                 <TD>{contract.cost ? `${Number(contract.cost).toLocaleString()} ${contract.currency ?? ""}` : "None"}</TD>
                 <TD>

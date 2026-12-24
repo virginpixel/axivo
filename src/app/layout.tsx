@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Figtree, IBM_Plex_Mono } from "next/font/google";
+import { OfflineNotice } from "@/shared/ui/offline-notice";
 import "./globals.css";
 
 /*
@@ -50,7 +51,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh font-sans">{children}</body>
+      <body className="min-h-dvh font-sans">
+        {children}
+        <OfflineNotice />
+      </body>
     </html>
   );
 }

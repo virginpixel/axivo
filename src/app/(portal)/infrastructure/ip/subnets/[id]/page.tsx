@@ -120,7 +120,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
         </p>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5">
         <Card>
           <CardHeader><CardTitle>Range</CardTitle></CardHeader>
@@ -222,7 +222,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
                 const device = a.device && !a.device.deletedAt ? a.device : null;
                 return {
                   key: a.id,
-                  className: stale(a) ? "opacity-55" : undefined,
+                  className: stale(a) ? "text-muted-foreground" : undefined,
                   cells: {
                     address: {
                       sortValue: a.addressNum,

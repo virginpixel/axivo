@@ -4,6 +4,7 @@ import * as React from "react";
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { ConfirmProvider } from "./confirm";
 
 /** Toast notifications per SDS Doc 03 Ch8: success/info/warning/error, auto-dismiss. */
 
@@ -53,8 +54,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastContext.Provider value={{ toast }}>
-      {children}
+      <ConfirmProvider>{children}</ConfirmProvider>
       <div
+        data-toasts
         className="pointer-events-none fixed left-1/2 top-4 z-[100] flex w-full max-w-md -translate-x-1/2 flex-col items-center gap-2 px-4"
         role="region"
         aria-label="Notifications"

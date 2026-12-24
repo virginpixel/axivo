@@ -110,7 +110,7 @@ export default async function DashboardPage() {
       <section className="mb-6 mt-2">
         <div className="flex items-baseline gap-3">
           <h2 className="font-display text-2xl">Waiting on you</h2>
-          <Link href="/requests" className="text-sm font-medium text-link hover:underline">
+          <Link href="/requests" className="text-sm font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
             Open the queue
           </Link>
         </div>
@@ -152,11 +152,11 @@ export default async function DashboardPage() {
         <Card className="mt-6">
           <CardHeader className="flex-row items-center justify-between space-y-0">
             <CardTitle>Tickets</CardTitle>
-            <Link href="/reports?report=tickets-by" className="text-xs font-medium text-link hover:underline">
+            <Link href="/reports?report=tickets-by" className="text-xs font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
               Ticket reports
             </Link>
           </CardHeader>
-          <CardContent className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <CardContent className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <dl className="grid grid-cols-2 gap-x-6 gap-y-4 self-start">
               {[
                 { label: "Open now", value: tickets.open, href: "/tickets?view=open" },
@@ -179,7 +179,7 @@ export default async function DashboardPage() {
         </Card>
       ) : null}
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-3">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader>
             <CardTitle>Assets by status</CardTitle>
@@ -221,7 +221,7 @@ export default async function DashboardPage() {
       <Card className="mt-6">
         <CardHeader className="flex-row items-center justify-between space-y-0">
           <CardTitle>Recent requests</CardTitle>
-          <Link href="/requests" className="text-xs font-medium text-link hover:underline">
+          <Link href="/requests" className="text-xs font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
             View all
           </Link>
         </CardHeader>

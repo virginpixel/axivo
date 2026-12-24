@@ -8,7 +8,7 @@ import type { PasswordPolicy } from "@/shared/crypto/password";
 import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, StatCard } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
-import { formatDateTime, fullName, cn } from "@/shared/utils";
+import { countOf, formatDateTime, fullName, cn } from "@/shared/utils";
 import {
   SecuritySettingsForm,
   SmtpSettingsForm,
@@ -155,7 +155,7 @@ async function ManufacturersTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Click a manufacturer to see its assets.</p>
         {canManage ? <ManufacturerDialog /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead><TR><TH>Name</TH><TH>Models</TH><TH>Assets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {manufacturers.map((manufacturer) => (
@@ -204,7 +204,7 @@ async function ModelsTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Click a model to see its assets.</p>
         {canManage ? <AssetModelDialog manufacturers={manufacturers} fieldSets={fieldSets} /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead><TR><TH>Model</TH><TH>Manufacturer</TH><TH>Fieldset</TH><TH>Assets</TH><TH>Image</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {models.map((model) => (
@@ -252,7 +252,7 @@ async function VendorsTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Suppliers of assets and contracts.</p>
         {canManage ? <VendorDialog /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead><TR><TH>Name</TH><TH>Logo</TH><TH>Contact</TH><TH>Assets</TH><TH>Contracts</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {vendors.map((vendor) => (
@@ -312,7 +312,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <CustomFieldDialog /> : null}
         </div>
-        <Table>
+        <Table pinLast>
           <THead><TR><TH>Name</TH><TH>Format</TH><TH>Help text</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fields.map((field) => (
@@ -343,7 +343,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <FieldSetDialog customFields={activeFields} /> : null}
         </div>
-        <Table>
+        <Table pinLast>
           <THead><TR><TH>Fieldset</TH><TH>Fields</TH><TH>Models</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fieldSets.map((fieldSet) => (
@@ -427,7 +427,7 @@ async function TicketsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <TicketCategoryDialog /> : null}
         </div>
-        <Table>
+        <Table pinLast>
           <THead><TR><TH>Category</TH><TH>Tickets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {categories.map((category, index) => (
@@ -523,7 +523,7 @@ async function DeviceTypesTab({ canManage }: { canManage: boolean }) {
         </div>
         {canManage ? <DeviceTypeDialog /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead><TR><TH>Type</TH><TH>Listed under</TH><TH>Devices</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {types.map((type) => (
@@ -573,7 +573,7 @@ async function CurrenciesTab({ canManage }: { canManage: boolean }) {
           <BaseCurrencyForm current={base} currencies={currencies.filter((c) => c.isActive).map((c) => ({ code: c.code, name: c.name }))} />
         </div>
       ) : null}
-      <Table>
+      <Table pinLast>
         <THead><TR><TH>Code</TH><TH>Name</TH><TH>Rate to base</TH><TH>Base</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {currencies.map((currency) => (
@@ -618,7 +618,7 @@ async function AssetCategoriesTab({ canManage }: { canManage: boolean }) {
       <div className="mb-3 flex justify-end">
         {canManage ? <CategoryDialog workflows={workflows} /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead>
           <TR>
             <TH>Category</TH><TH>Approval chain</TH><TH>Handover ack.</TH><TH>Clearance</TH><TH>Assets</TH><TH>Status</TH>
@@ -705,7 +705,7 @@ async function LocationsTab({
       <div className="mb-3 flex justify-end">
         {canManage ? <OrgEntityDialog entity="location" companies={companies} parents={parentOptions} /> : null}
       </div>
-      <Table>
+      <Table pinLast>
         <THead>
           <TR>
             <TH>Location</TH><TH>Company</TH><TH>Assets</TH><TH>Status</TH>
@@ -766,7 +766,7 @@ async function GeneralTab({ canManage }: { canManage: boolean }) {
   const timezones: string[] = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] })
     .supportedValuesOf?.("timeZone") ?? ["UTC"];
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
       <div className="space-y-5">
         {canManage ? <LogoUploadForm hasLogo={!!branding.logoStorageKey} /> : null}
         {canManage ? (
@@ -959,7 +959,7 @@ async function HealthTab({ canBackup, canRestore }: { canBackup: boolean; canRes
         <StatCard
           label="Document storage"
           value={`${(((storageDocs._sum.fileSize ?? 0) / 1024 / 1024)).toFixed(1)} MB`}
-          hint={`${storageDocs._count} stored file version(s)`}
+          hint={countOf(storageDocs._count, "stored file version")}
         />
       </div>
       {canBackup ? (
@@ -979,7 +979,7 @@ async function SessionsTab({ canManage, currentSessionId }: { canManage: boolean
     take: 100,
   });
   return (
-    <Table>
+    <Table pinLast>
       <THead>
         <TR>
           <TH>User</TH><TH>IP address</TH><TH>Signed in</TH><TH>Last activity</TH><TH>Expires</TH>
@@ -1006,7 +1006,7 @@ async function SessionsTab({ canManage, currentSessionId }: { canManage: boolean
                 {session.id === currentSessionId ? (
                   <span className="text-xs text-muted-foreground">Current session</span>
                 ) : (
-                  <ForceLogoutButton sessionId={session.id} />
+                  <ForceLogoutButton sessionId={session.id} name={fullName(session.systemUser.person)} />
                 )}
               </TD>
             ) : null}

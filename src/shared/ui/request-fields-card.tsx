@@ -85,7 +85,7 @@ export function RequestFieldsCard({
             {fields.map((field) => (
               <li
                 key={field.id}
-                className={`flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-50"}`}
+                className={`flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm ${field.isActive ? "" : "opacity-70"}`}
               >
                 <div className="min-w-0">
                   <p className="font-medium">
@@ -127,6 +127,11 @@ export function RequestFieldsCard({
                       onClick={() =>
                         run(() => deleteRequestFieldAction(field.id, owner), {
                           successMessage: "Field removed.",
+                          confirm: {
+                            title: `Remove "${field.label}"?`,
+                            message: "Request forms stop asking this. Answers on requests already sent are kept.",
+                            confirmLabel: "Remove",
+                          },
                         })
                       }
                     >
@@ -206,7 +211,7 @@ function RequestFieldDialog({ owner, field }: { owner: RequestFieldOwner; field?
             />
             <FieldError message={fieldErrors.label} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="rf-type" required>Answer type</Label>
               <Select
@@ -264,7 +269,7 @@ function RequestFieldDialog({ owner, field }: { owner: RequestFieldOwner; field?
                       <button
                         type="button"
                         aria-label={`Remove ${option}`}
-                        className="rounded-full p-0.5 hover:bg-accent"
+                        className="tap-target rounded-full p-0.5 hover:bg-accent"
                         onClick={() => setOptions((current) => current.filter((entry) => entry !== option))}
                       >
                         <X className="h-3 w-3" />

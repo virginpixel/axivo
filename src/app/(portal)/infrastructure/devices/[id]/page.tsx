@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { recordTitle } from "@/shared/auth/record-title";
+import { companyWhere, isGlobal } from "@/shared/auth/scope";
 import { servesAny } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -25,8 +26,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const device = await db.infraDevice.findFirst({ where: { id, deletedAt: null }, select: { name: true } });
-  return { title: device?.name ?? "Device" };
+  return recordTitle("infrastructure.view", "Device", async (user) => (await db.infraDevice.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { name: true } }))?.name);
 }
 
 /** One network device or server: details, logins, what runs on it (SDS Doc 24). */
@@ -178,7 +178,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle>Details</CardTitle></CardHeader>
           <CardContent>

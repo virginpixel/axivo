@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -126,12 +127,12 @@ export async function deleteCompany(context: AuditContext, id: string) {
   ]);
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `"${company.name}" still has ${sharedAccounts} shared account(s). Delete them before deleting the company.`,
+      `"${company.name}" still has ${countOf(sharedAccounts, "shared account")}. Delete them before deleting the company.`,
     );
   }
   if (people > 0 || assets > 0) {
     throw new BusinessRuleError(
-      `"${company.name}" still has ${people} employee(s) and ${assets} asset(s). Remove them before deleting the company.`,
+      `"${company.name}" still has ${countOf(people, "employee")} and ${countOf(assets, "asset")}. Remove them before deleting the company.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -158,13 +159,13 @@ export async function deleteDepartment(context: AuditContext, id: string) {
   const people = await db.person.count({ where: { departmentId: id, deletedAt: null } });
   if (people > 0) {
     throw new BusinessRuleError(
-      `"${department.name}" still has ${people} employee(s). Reassign them before deleting it.`,
+      `"${department.name}" still has ${countOf(people, "employee")}. Reassign them before deleting it.`,
     );
   }
   const sharedAccounts = await db.sharedAccount.count({ where: { departmentId: id, deletedAt: null, isActive: true } });
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `"${department.name}" still has ${sharedAccounts} shared account(s). Move them before deleting it.`,
+      `"${department.name}" still has ${countOf(sharedAccounts, "shared account")}. Move them before deleting it.`,
     );
   }
   // A department can hold equipment of its own; that has to go back before the
@@ -174,7 +175,7 @@ export async function deleteDepartment(context: AuditContext, id: string) {
   });
   if (heldAssets > 0) {
     throw new BusinessRuleError(
-      `"${department.name}" still holds ${heldAssets} asset(s). Return them before deleting it.`,
+      `"${department.name}" still holds ${countOf(heldAssets, "asset")}. Return them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -201,7 +202,7 @@ export async function deletePosition(context: AuditContext, id: string) {
   const people = await db.person.count({ where: { positionId: id, deletedAt: null } });
   if (people > 0) {
     throw new BusinessRuleError(
-      `"${position.name}" still has ${people} employee(s). Reassign them before deleting it.`,
+      `"${position.name}" still has ${countOf(people, "employee")}. Reassign them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -234,7 +235,7 @@ export async function deleteLocation(context: AuditContext, id: string) {
   ]);
   if (people > 0 || assets > 0 || children > 0) {
     throw new BusinessRuleError(
-      `"${location.name}" is still in use (${people} employee(s), ${assets} asset(s), ${children} sub-location(s)). Clear them before deleting it.`,
+      `"${location.name}" is still in use (${countOf(people, "employee")}, ${countOf(assets, "asset")}, ${countOf(children, "sub-location")}). Clear them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -332,7 +333,7 @@ export async function createDepartment(context: AuditContext, input: DepartmentI
       {
         module: MODULE,
         eventType: "department.created",
-        action: `Created department "${department.name}" (${input.headPersonIds.length} head(s))`,
+        action: `Created department "${department.name}" (${countOf(input.headPersonIds.length, "head")})`,
         targetType: "department",
         targetId: department.id,
         targetLabel: department.name,

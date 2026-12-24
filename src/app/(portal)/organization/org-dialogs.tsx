@@ -143,7 +143,7 @@ export function CompanyDialog({
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md border border-input bg-card px-3 py-2 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border border-input bg-card px-3 py-2 text-sm font-medium transition-colors focus-within:ring-2 focus-within:ring-ring hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
                   <Upload className="h-4 w-4" aria-hidden /> {shownLogo ? "Replace" : "Upload"}
                   <input type="file" accept={COMPANY_LOGO_ACCEPT} aria-label="Company logo" className="sr-only" onChange={pickLogo} disabled={loading} />
                 </label>
@@ -271,14 +271,14 @@ export function DepartmentDialog({
             <Textarea id="dept-description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
           <div>
-            <Label htmlFor="dept-heads">Department Head(s)</Label>
+            <Label htmlFor="dept-heads">Department heads</Label>
             <MultiSelect
               id="dept-heads"
               options={headOptions}
               values={form.headPersonIds}
               onChange={(values) => setForm((current) => ({ ...current, headPersonIds: values }))}
-              placeholder="Search employees..."
-              searchPlaceholder="Search by name or company..."
+              placeholder="Search employees…"
+              searchPlaceholder="Search by name or company…"
               emptyMessage="No matching employees."
             />
             <HelperText>
@@ -444,10 +444,13 @@ const TOGGLE_ACTIONS = {
 
 export function ToggleActiveButton({
   entity,
+  name,
   id,
   isActive,
 }: {
   entity: keyof typeof TOGGLE_ACTIONS;
+  /** Given for a company, where disabling reaches the request forms and so asks first. */
+  name?: string;
   id: string;
   isActive: boolean;
 }) {
@@ -462,6 +465,14 @@ export function ToggleActiveButton({
       onClick={() =>
         run(() => TOGGLE_ACTIONS[entity](id, !isActive), {
           successMessage: isActive ? "Disabled." : "Enabled.",
+          confirm:
+            isActive && name
+              ? {
+                  title: `Disable ${name}?`,
+                  message: "Nobody can choose it on the request forms until it is enabled again. Its records are kept.",
+                  confirmLabel: "Disable",
+                }
+              : undefined,
         })
       }
     >
@@ -621,7 +632,7 @@ export function AssignRoleDialog({
                       <button
                         type="button"
                         aria-label={`Remove ${person?.name ?? "person"}`}
-                        className="rounded-full p-0.5 hover:bg-accent"
+                        className="tap-target rounded-full p-0.5 hover:bg-accent"
                         onClick={() => setPersonIds((current) => current.filter((entry) => entry !== id))}
                       >
                         <X className="h-3 w-3" />
@@ -656,7 +667,7 @@ export function AssignRoleDialog({
   );
 }
 
-export function RemoveAssignmentButton({ assignmentId }: { assignmentId: string }) {
+export function RemoveAssignmentButton({ assignmentId, personName, roleName }: { assignmentId: string; personName: string; roleName: string }) {
   const { run, loading } = useAction();
   return (
     <Button
@@ -666,7 +677,14 @@ export function RemoveAssignmentButton({ assignmentId }: { assignmentId: string 
       aria-label="Remove assignment"
       title="Remove assignment"
       onClick={() =>
-        run(() => removeApprovalRoleAssignmentAction(assignmentId), { successMessage: "Assignment removed." })
+        run(() => removeApprovalRoleAssignmentAction(assignmentId), {
+          successMessage: "Assignment removed.",
+          confirm: {
+            title: `Remove ${personName} as ${roleName}?`,
+            message: "New requests are no longer sent to them for this approval step.",
+            confirmLabel: "Remove",
+          },
+        })
       }
     >
       <Trash2 className="h-4 w-4 text-danger" />
@@ -760,7 +778,15 @@ export function AssignHeadDialog({
   );
 }
 
-export function RemoveHeadButton({ assignmentId }: { assignmentId: string }) {
+export function RemoveHeadButton({
+  assignmentId,
+  personName,
+  departmentName,
+}: {
+  assignmentId: string;
+  personName: string;
+  departmentName: string;
+}) {
   const { run, loading } = useAction();
   return (
     <Button
@@ -769,7 +795,16 @@ export function RemoveHeadButton({ assignmentId }: { assignmentId: string }) {
       loading={loading}
       aria-label="Remove Department Head"
       title="Remove Department Head"
-      onClick={() => run(() => removeDepartmentHeadAction(assignmentId), { successMessage: "Assignment removed." })}
+      onClick={() =>
+        run(() => removeDepartmentHeadAction(assignmentId), {
+          successMessage: "Assignment removed.",
+          confirm: {
+            title: `Remove ${personName} as head of ${departmentName}?`,
+            message: "New requests from this department are no longer sent to them for approval.",
+            confirmLabel: "Remove",
+          },
+        })
+      }
     >
       <Trash2 className="h-4 w-4 text-danger" />
     </Button>

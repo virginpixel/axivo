@@ -110,7 +110,7 @@ export function ChangeAccessDialog({
               <div key={field.fieldKey}>
                 <Label htmlFor={`ca-${field.fieldKey}`}>{field.label}</Label>
                 {isMulti ? (
-                  <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+                  <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {field.options.map((option) => {
                       const selected = Array.isArray(value) ? value : [];
                       return (

@@ -106,7 +106,7 @@ export function NameList({
                 if (hovering.current) event.preventDefault();
               }}
               aria-label={`Show ${rest.length} more`}
-              className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="tap-target shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               +{rest.length}
             </button>

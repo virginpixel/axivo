@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { recordTitle } from "@/shared/auth/record-title";
+import { companyWhere, isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -17,6 +18,11 @@ import { AssetImageControl } from "./asset-image-control";
 import { DocumentDelete } from "../../documents/document-delete";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("assets.view", "Asset", async (user) => (await db.asset.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { name: true } }))?.name);
+}
 
 /** Asset detail: overview, status control, assignment/maintenance history (SDS Doc 11). */
 export default async function AssetDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -163,7 +169,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const canOpenCatalog = user.permissions.has("settings.view");
   const catalogLink = (href: string, label: string) =>
     canOpenCatalog ? (
-      <Link href={href} className="text-link underline-offset-4 hover:underline">{label}</Link>
+      <Link href={href} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">{label}</Link>
     ) : (
       label
     );
@@ -292,7 +298,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader><CardTitle>Details</CardTitle></CardHeader>
           <CardContent>
@@ -318,7 +324,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               {asset.infraDevice && !asset.infraDevice.deletedAt ? (
                 <Row
                   label={asset.infraDevice.kind === "NETWORK" ? "Network device" : "Server"}
-                  value={<Link href={`/infrastructure/devices/${asset.infraDevice.id}`} className="text-link underline-offset-4 hover:underline">{asset.infraDevice.name}</Link>}
+                  value={<Link href={`/infrastructure/devices/${asset.infraDevice.id}`} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">{asset.infraDevice.name}</Link>}
                 />
               ) : null}
               <Row label="Purchase date" value={asset.purchaseDate ? formatDate(asset.purchaseDate) : "None"} />
@@ -388,7 +394,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                   <TD className="font-medium">{link.document.name}</TD>
                   <TD>{formatDate(link.createdAt)}</TD>
                   <TD className="text-right">
-                    <a href={`/api/documents/${link.document.id}/download`} className="text-link hover:underline">
+                    <a href={`/api/documents/${link.document.id}/download`} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
                       Open
                     </a>
                   </TD>

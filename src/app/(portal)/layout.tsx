@@ -70,7 +70,7 @@ export default async function PortalLayout({ children }: { children: React.React
             maintenanceEnabled={maintenance.enabled}
           />
           {/* scroll-pt matches the padding, so a new page opens at its very top. */}
-          <main className="relative flex-1 scroll-pt-6 overflow-y-auto px-5 py-6 md:scroll-pt-9 md:px-11 md:py-9">
+          <main className="relative flex-1 scroll-pt-14 overflow-y-auto px-5 py-6 [--page-pad-top:-1.5rem] md:px-11 md:py-9 md:[--page-pad-top:-2.25rem]">
             <PendingArea>{children}</PendingArea>
             <Suspense>
               <NavigationMemory scrolls="main" />

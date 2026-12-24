@@ -1,5 +1,6 @@
 "use client";
 
+import { unexpectedErrorMessage } from "@/shared/ui/use-action";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { acknowledgeHandoverAction } from "@/modules/requests/actions";
@@ -23,7 +24,7 @@ export function HandoverAcknowledge({ token, signerName }: { token: string; sign
       if (result.ok) setDone(true);
       else setError(result.error);
     } catch {
-      setError("An unexpected error occurred. Please try again.");
+      setError(unexpectedErrorMessage());
     } finally {
       setLoading(false);
     }

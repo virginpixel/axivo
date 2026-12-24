@@ -107,7 +107,7 @@ export function ApplicationDetailsDialog({
         <Button size="sm" variant="outline"><Pencil className="h-4 w-4" /> Edit details</Button>
       </DialogTrigger>
       <DialogContent title="Application details" description="How it is hosted, who supports it and what it costs." wide>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="reg-hosting">Hosting</Label>
             <Select id="reg-hosting" value={form.hostingType} onChange={(e) => set({ hostingType: e.target.value })}>
@@ -162,7 +162,7 @@ export function ApplicationDetailsDialog({
             <FieldError message={fieldErrors.contactEmail} />
           </div>
 
-          <div className="sm:col-span-2 grid gap-3 sm:grid-cols-[1fr_7rem_9rem]">
+          <div className="sm:col-span-2 grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem_9rem]">
             <div>
               <Label htmlFor="reg-cost">Cost</Label>
               <Input
@@ -434,7 +434,7 @@ export function IntegrationDialog({
             )}
             <FieldError message={fieldErrors.targetApplicationId ?? fieldErrors.targetName} />
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="int-type" required>Kind</Label>
               <Select id="int-type" value={form.typeId} onChange={(e) => set({ typeId: e.target.value })}>

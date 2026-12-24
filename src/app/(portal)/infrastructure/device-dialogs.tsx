@@ -154,7 +154,7 @@ export function DeviceDialog({
         )}
       </DialogTrigger>
       <DialogContent title={device ? `Edit ${device.name}` : `Add ${noun}`} wide>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="dev-company" required>Company</Label>
             <Combobox
@@ -346,7 +346,7 @@ function AssetChoice({
         ))}
       </div>
       {mode === "create" ? (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="dev-asset-category" required>Asset category</Label>
             <Select id="dev-asset-category" value={form.assetCategoryId} onChange={(e) => set("assetCategoryId", e.target.value)}>

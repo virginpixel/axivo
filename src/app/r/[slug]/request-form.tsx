@@ -1,5 +1,9 @@
 "use client";
 
+import { useLeaveGuard } from "@/shared/ui/leave-guard";
+import { useChangeTracker } from "@/shared/ui/unsaved";
+import { unexpectedErrorMessage } from "@/shared/ui/use-action";
+import { focusFirstError } from "@/shared/ui/field-error";
 import Link from "next/link";
 
 import { useMemo, useState, useEffect } from "react";
@@ -84,6 +88,13 @@ const EMPTY_PARTICIPANT: ParticipantDraft = {
   employeeId: "",
   departmentId: "",
   positionTitle: "",
+};
+
+/** Where the search for what an employee holds stands. */
+type Lookup = "waiting" | "looking" | "found" | "none" | "failed";
+const LOOKUP_TEXT: Partial<Record<Lookup, string>> = {
+  looking: "Looking this up…",
+  failed: "This could not be looked up just now. Check your connection, then change the employee ID to try again.",
 };
 
 export function PublicRequestForm({
@@ -189,8 +200,10 @@ export function PublicRequestForm({
     }[]
   >([]);
   const [checkout, setCheckout] = useState({ assetId: "", leaveType: "", start: "", end: "" });
+  const [assetLookup, setAssetLookup] = useState<Lookup>("waiting");
   const selectedAsset = myAssets.find((asset) => asset.id === checkout.assetId);
   const [myAccess, setMyAccess] = useState<AccessEntry[]>([]);
+  const [accessLookup, setAccessLookup] = useState<Lookup>("waiting");
   const [roleChange, setRoleChange] = useState({
     assignmentId: "",
     roleId: "",
@@ -207,17 +220,28 @@ export function PublicRequestForm({
     const email = requester.email.trim();
     if (!isCheckout || !requesterCompanyId || (!employeeId && !email)) {
       setMyAssets([]);
+      setAssetLookup("waiting");
       return;
     }
+    setAssetLookup("looking");
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const query = new URLSearchParams({ companyId: requesterCompanyId });
       if (employeeId) query.set("employeeId", employeeId);
       if (email) query.set("email", email);
       fetch(`/api/public/my-assets?${query.toString()}`, { signal: controller.signal })
-        .then((response) => response.json())
-        .then((data) => setMyAssets(data.assets ?? []))
-        .catch(() => undefined);
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`Lookup answered ${response.status}`);
+          const found = (await response.json()).assets ?? [];
+          setMyAssets(found);
+          setAssetLookup(found.length > 0 ? "found" : "none");
+        })
+        .catch(() => {
+          // Typing on starts a new lookup and stops this one; that is no failure.
+          if (controller.signal.aborted) return;
+          setMyAssets([]);
+          setAssetLookup("failed");
+        });
     }, 400);
     return () => {
       controller.abort();
@@ -233,17 +257,28 @@ export function PublicRequestForm({
     const email = requestedFor.email.trim();
     if (!isRoleChange || !requestedForCompanyId || (!employeeId && !email)) {
       setMyAccess([]);
+      setAccessLookup("waiting");
       return;
     }
+    setAccessLookup("looking");
     const controller = new AbortController();
     const timer = setTimeout(() => {
       const query = new URLSearchParams({ companyId: requestedForCompanyId });
       if (employeeId) query.set("employeeId", employeeId);
       if (email) query.set("email", email);
       fetch(`/api/public/my-access?${query.toString()}`, { signal: controller.signal })
-        .then((response) => response.json())
-        .then((data) => setMyAccess(data.access ?? []))
-        .catch(() => undefined);
+        .then(async (response) => {
+          if (!response.ok) throw new Error(`Lookup answered ${response.status}`);
+          const found = (await response.json()).access ?? [];
+          setMyAccess(found);
+          setAccessLookup(found.length > 0 ? "found" : "none");
+        })
+        .catch(() => {
+          // Typing on starts a new lookup and stops this one; that is no failure.
+          if (controller.signal.aborted) return;
+          setMyAccess([]);
+          setAccessLookup("failed");
+        });
     }, 400);
     return () => {
       controller.abort();
@@ -273,6 +308,9 @@ export function PublicRequestForm({
   const [isThirdParty, setIsThirdParty] = useState(false);
   const [externalCompany, setExternalCompany] = useState("");
   const [loading, setLoading] = useState(false);
+  const tracker = useChangeTracker<HTMLFormElement>();
+  // The form is gone once it is sent, and with it anything to lose.
+  useLeaveGuard(tracker.changed);
   const [done, setDone] = useState<{ id: string; requestNumber: string; message: string | null } | null>(null);
 
   const itemMode = useMemo(() => {
@@ -292,6 +330,11 @@ export function PublicRequestForm({
       delete next[key];
       return next;
     });
+  }
+
+  /** Once the messages are on the page: the first field with one (Doc 03 Ch5). */
+  function goToFirstError() {
+    setTimeout(() => focusFirstError(tracker.ref.current ?? document), 60);
   }
 
   function validateClient(): boolean {
@@ -349,7 +392,7 @@ export function PublicRequestForm({
     for (const field of visibleFields) {
       const value = values[field.fieldKey];
       const empty = value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
-      if (field.isRequired && field.fieldType !== "FILE_UPLOAD" && empty) {
+      if (field.isRequired && empty) {
         nextErrors[field.fieldKey] = `${field.label} is required.`;
       }
       if (field.fieldType === "EMAIL" && !empty && !EMAIL_PATTERN.test(String(value))) {
@@ -389,9 +432,7 @@ export function PublicRequestForm({
     });
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      // Autofocus first invalid field (Doc 03 Ch5).
-      const firstKey = Object.keys(nextErrors)[0];
-      document.getElementById(`field-${firstKey}`)?.focus();
+      goToFirstError();
       return false;
     }
     return true;
@@ -466,9 +507,10 @@ export function PublicRequestForm({
       } else {
         setErrors(result.fieldErrors ?? {});
         toast("error", result.error);
+        if (result.fieldErrors) goToFirstError();
       }
     } catch {
-      toast("error", "An unexpected error occurred. Please try again.");
+      toast("error", unexpectedErrorMessage());
     } finally {
       setLoading(false);
     }
@@ -509,7 +551,7 @@ export function PublicRequestForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form ref={tracker.ref} {...tracker.handlers} onSubmit={handleSubmit} noValidate className="space-y-5">
       {/* Honeypot (Doc 05 Ch7): hidden from humans, filled only by bots. */}
       <div className="absolute -left-[9999px] top-auto" aria-hidden>
         <label htmlFor="website">Website</label>
@@ -622,13 +664,15 @@ export function PublicRequestForm({
               are filled in from our records.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-3 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="checkout-asset" required>Asset</Label>
               {myAssets.length === 0 ? (
-                <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
-                  Enter your company and employee ID above and your assigned equipment will appear
-                  here.
+                <p role="status" className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
+                  {assetLookup === "none"
+                    ? "No equipment found for this employee. Check the company and ID above."
+                    : LOOKUP_TEXT[assetLookup] ??
+                      "Enter your company and employee ID above and your assigned equipment will appear here."}
                 </p>
               ) : (
                 <Combobox
@@ -646,7 +690,7 @@ export function PublicRequestForm({
             </div>
 
             {selectedAsset ? (
-              <div className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:col-span-2 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:col-span-2 sm:grid-cols-3">
                 <div>
                   <p className="label-caps text-muted-foreground">Category</p>
                   <p>{selectedAsset.category ?? "None"}</p>
@@ -720,9 +764,11 @@ export function PublicRequestForm({
             <div>
               <Label htmlFor="role-change-access" required>Application access</Label>
               {myAccess.length === 0 ? (
-                <p className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
-                  Enter the employee&apos;s company and ID above and the access they hold will
-                  appear here.
+                <p role="status" className="rounded-md border border-dashed border-input px-3 py-2 text-sm text-muted-foreground">
+                  {accessLookup === "none"
+                    ? "No access found for this employee. Check the company and ID above."
+                    : LOOKUP_TEXT[accessLookup] ??
+                      "Enter the employee's company and ID above and the access they hold will appear here."}
                 </p>
               ) : (
                 <Combobox
@@ -789,7 +835,7 @@ export function PublicRequestForm({
                         {field.label}
                       </Label>
                       {isMulti ? (
-                        <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+                        <div className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                           {field.options.map((option) => {
                             const selected = Array.isArray(value) ? value : [];
                             return (
@@ -851,7 +897,7 @@ export function PublicRequestForm({
           {items.map((item, index) => (
             <div key={item.key} className="rounded-md border p-3">
               <div className="flex items-start gap-3">
-                <div className="grid flex-1 gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 flex-1 gap-3 sm:grid-cols-2">
                   {/* An all-in-one row picks its own kind first. */}
                   {allowsMixedItems ? (
                     <div className="sm:col-span-2">
@@ -1000,7 +1046,7 @@ export function PublicRequestForm({
                   <button
                     type="button"
                     onClick={() => setItems((current) => current.filter((_, i) => i !== index))}
-                    className="mt-6 text-muted-foreground hover:text-danger"
+                    className="tap-target mt-6 rounded-full text-muted-foreground hover:text-danger"
                     aria-label={`Remove item ${index + 1}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -1014,7 +1060,7 @@ export function PublicRequestForm({
                 const targetFields = targetId ? requestFieldsByTarget[targetId] ?? [] : [];
                 if (targetFields.length === 0) return null;
                 return (
-                  <div className="mt-3 grid gap-4 border-t pt-3 sm:grid-cols-2">
+                  <div className="mt-3 grid grid-cols-1 gap-4 border-t pt-3 sm:grid-cols-2">
                     {targetFields.map((field) => (
                       <DynamicField
                         key={field.fieldKey}
@@ -1036,7 +1082,12 @@ export function PublicRequestForm({
                   </div>
                 );
               })()}
-              <FieldError message={errors[`item-${index}`]} />
+              <FieldError
+                message={errors[`item-${index}`]}
+                controlId={
+                  item.applicationId && !item.applicationRoleId ? `field-item-role-${index}` : `field-item-${index}`
+                }
+              />
             </div>
           ))}
           {fixedApplicationId || fixedAssetCategoryId ? null : (
@@ -1067,7 +1118,7 @@ export function PublicRequestForm({
           <CardHeader>
             <CardTitle>Request details</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {visibleFields.map((field) => (
               <DynamicField
                 key={field.fieldKey}
@@ -1160,7 +1211,7 @@ function ParticipantFields({
   hideDepartment?: boolean;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
         <Label htmlFor={`field-${prefix}Name`} required>Employee name</Label>
         <Input
@@ -1247,10 +1298,12 @@ function DynamicField({
 }) {
   const id = `${idPrefix}-${field.fieldKey}`;
   const wide = ["PARAGRAPH", "MULTI_SELECT", "CHECKBOX"].includes(field.fieldType);
+  /** Several boxes to tick share one question, which names the whole group. */
+  const isGroup = ["RADIO", "MULTI_SELECT", "CHECKBOX"].includes(field.fieldType);
 
   return (
     <div className={wide ? "sm:col-span-2" : undefined}>
-      <Label htmlFor={id} required={field.isRequired}>
+      <Label id={`${id}-label`} htmlFor={isGroup ? undefined : id} required={field.isRequired}>
         {field.label}
       </Label>
       {field.fieldType === "PARAGRAPH" ? (
@@ -1271,7 +1324,7 @@ function DynamicField({
           ))}
         </Select>
       ) : field.fieldType === "RADIO" ? (
-        <div role="radiogroup" aria-labelledby={id} className="mt-1 space-y-1.5">
+        <div role="radiogroup" aria-labelledby={`${id}-label`} className="mt-1 space-y-1.5">
           {field.options.map((option) => (
             <label key={option} className="flex items-center gap-2 text-sm">
               <input
@@ -1287,7 +1340,7 @@ function DynamicField({
           ))}
         </div>
       ) : field.fieldType === "MULTI_SELECT" || field.fieldType === "CHECKBOX" ? (
-        <div className="mt-1 grid gap-1.5 sm:grid-cols-2">
+        <div role="group" aria-labelledby={`${id}-label`} className="mt-1 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {field.options.map((option) => {
             const selected = Array.isArray(value) ? value : [];
             return (
@@ -1315,8 +1368,6 @@ function DynamicField({
           <option value="yes">Yes</option>
           <option value="no">No</option>
         </Select>
-      ) : field.fieldType === "FILE_UPLOAD" ? (
-        <Input id={id} type="file" onChange={(event) => onChange(event.target.value)} aria-invalid={!!error} />
       ) : (
         <Input
           id={id}

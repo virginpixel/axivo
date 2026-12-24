@@ -2,11 +2,11 @@ import { cn } from "@/shared/utils";
 
 /**
  * Seat utilisation meter (SDS Doc 10 Ch5). A number alone makes you do the
- * arithmetic; the bar answers "is this licence nearly full?" at a glance, and
+ * arithmetic; the bar answers "is this license nearly full?" at a glance, and
  * the tone answers "do I need to buy more?" without reading anything at all.
  *
- * Tone is driven by seats left rather than by percentage: a 40-seat licence
- * with two seats free is the same problem as a 400-seat licence with two free,
+ * Tone is driven by seats left rather than by percentage: a 40-seat license
+ * with two seats free is the same problem as a 400-seat license with two free,
  * even though the percentages look nothing alike.
  */
 export function UtilizationBar({
@@ -19,7 +19,7 @@ export function UtilizationBar({
   className?: string;
 }) {
   if (total <= 0) {
-    // Nothing paid for, but seats can still be held: a lapsed licence keeps its
+    // Nothing paid for, but seats can still be held: a lapsed license keeps its
     // assignments until somebody takes them off. Saying only "no seats
     // purchased" would hide the people still holding one.
     const stranded = used > 0;

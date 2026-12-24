@@ -29,7 +29,7 @@ export function PersonPicker({
   onChange,
   people,
   companyId,
-  placeholder = "Select person...",
+  placeholder = "Select person…",
   emptyLabel,
 }: {
   id?: string;

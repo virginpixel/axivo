@@ -1,5 +1,6 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import { coversCompany, isGlobal } from "@/shared/auth/scope";
-import { isUsableAt, sharedWithNames } from "@/shared/auth/sharing";
+import { isUsableAt, sharedWithNames, usableAt } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -10,7 +11,7 @@ import { PageHeader, StatCard, Pagination } from "@/shared/ui/page";
 import { Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
-import { formatDate, fullName, enumLabel } from "@/shared/utils";
+import { countOf, formatDate, fullName, enumLabel } from "@/shared/utils";
 import { UtilizationBar } from "@/shared/ui/utilization-bar";
 import { VendorLink } from "@/shared/ui/vendor-link";
 import {
@@ -21,6 +22,11 @@ import {
 } from "../license-dialogs";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("licenses.view", "License", async (user) => (await db.license.findFirst({ where: { id, deletedAt: null, ...(isGlobal(user) ? {} : usableAt(user.companyIds)) }, select: { name: true } }))?.name);
+}
 
 /** License detail: availability, full assignment history and purchases (SDS Doc 10). */
 export default async function LicenseDetailPage({
@@ -151,7 +157,7 @@ export default async function LicenseDetailPage({
           </>
         }
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={license.status} />
             {coverage.expiresAt ? (
               <Badge
@@ -181,7 +187,7 @@ export default async function LicenseDetailPage({
 
       {availability.over > 0 ? (
         <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-danger">
-          <strong>{availability.over} seat(s) over.</strong> {availability.assigned} assigned against{" "}
+          <strong>{countOf(availability.over, "seat")} over.</strong> {availability.assigned} assigned against{" "}
           {availability.purchased} currently paid for. This can happen without anybody doing
           anything - a term ends and the seats it covered stop counting. Release seats or record a
           purchase; nothing is revoked automatically.
@@ -305,7 +311,7 @@ export default async function LicenseDetailPage({
                         />
                         <DeletePurchaseButton
                           purchaseId={purchase.id}
-                          summary={`${enumLabel(purchase.purchaseType)} of ${purchase.quantity} seat(s)${
+                          summary={`${enumLabel(purchase.purchaseType)} of ${countOf(purchase.quantity, "seat")}${
                             purchase.expiryDate ? `, expiring ${formatDate(purchase.expiryDate)}` : ""
                           }`}
                         />

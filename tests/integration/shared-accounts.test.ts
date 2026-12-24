@@ -268,8 +268,8 @@ describe("shared accounts", () => {
 
   it("keep people from being deleted while they use one", async () => {
     const people = await import("@/modules/people/service");
-    await expect(people.deletePerson({ actorLabel: "Test" }, ids.cxrA!)).rejects.toThrow("still uses 1 shared account(s)");
-    expect(await (await licenses()).remove(ids.account!)).toMatchObject({ ok: false, error: expect.stringContaining("still holds 1 license(s)") });
+    await expect(people.deletePerson({ actorLabel: "Test" }, ids.cxrA!)).rejects.toThrow("still uses 1 shared account");
+    expect(await (await licenses()).remove(ids.account!)).toMatchObject({ ok: false, error: expect.stringContaining("still holds 1 license.") });
   });
 });
 
@@ -279,7 +279,7 @@ describe("somebody on a shared account leaves", () => {
     const [seat] = await c.items();
     expect((await c.items()).map((item) => item.kind)).toEqual(["LICENSE"]);
     expect(await c.verify(seat!.id)).toMatchObject({ ok: true });
-    expect(await c.complete()).toMatchObject({ ok: false, error: expect.stringContaining("still uses 1 shared account(s)") });
+    expect(await c.complete()).toMatchObject({ ok: false, error: expect.stringContaining("still uses 1 shared account") });
     expect(await c.leave(ids.account!, { checks: { passwordReset: true, mfaReset: true } })).toMatchObject({ ok: false, fieldErrors: { checks: expect.any(String) } });
     // Nora still uses it, so it can be neither closed nor put on hold.
     for (const outcome of ["ON_HOLD", "CLOSED"]) {

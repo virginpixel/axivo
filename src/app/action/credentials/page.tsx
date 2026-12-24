@@ -5,6 +5,7 @@ import { ActionShell, InvalidTokenNotice } from "../shell";
 import { CredentialsReveal } from "./credentials-reveal";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Your sign-in details" };
 
 /** Secure credential acknowledgement page (SDS Doc 08 Ch6). */
 export default async function CredentialsActionPage({

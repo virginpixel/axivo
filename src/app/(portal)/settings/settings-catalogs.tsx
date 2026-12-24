@@ -130,7 +130,7 @@ export function CatalogSection({
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
-        <Table empty={items.length === 0 ? "Nothing added yet." : null}>
+        <Table pinLast empty={items.length === 0 ? "Nothing added yet." : null}>
           <THead>
             <TR>
               {manufacturers ? <TH>Manufacturer</TH> : null}
@@ -143,7 +143,7 @@ export function CatalogSection({
             {items.map((item) => {
               const parent = manufacturers?.find((manufacturer) => manufacturer.id === item.parentId);
               return (
-                <TR key={item.id} className={item.isActive ? "" : "opacity-60"}>
+                <TR key={item.id} className={item.isActive ? "" : "opacity-75"}>
                   {manufacturers ? <TD>{parent?.name ?? "None"}</TD> : null}
                   <TD className="font-medium">{item.name}</TD>
                   <TD>{item.isActive ? "Active" : "Inactive"}</TD>
@@ -181,8 +181,10 @@ export function CatalogSection({
                         aria-label={`Delete ${item.name}`}
                         title="Delete"
                         onClick={() => {
-                          if (!window.confirm(`Delete "${item.name}"? Entries still in use cannot be deleted.`)) return;
-                          run(() => deleteCatalogItemAction(item.id), { successMessage: "Deleted." });
+                          run(() => deleteCatalogItemAction(item.id), {
+                            successMessage: "Deleted.",
+                            confirm: { title: `Delete ${item.name}?`, message: "Entries still in use cannot be deleted.", confirmLabel: "Delete" },
+                          });
                         }}
                       >
                         <Trash2 className="h-4 w-4 text-danger" />
@@ -285,17 +287,17 @@ function LogoSlot({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt={`${label ?? position} logo`} className="max-h-14 max-w-full object-contain p-1" />
         ) : (
-          <span className="text-xs text-muted-foreground">No logo</span>
+          <span className="text-xs text-neutral-500">No logo</span>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-input bg-card px-2.5 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground">
+        <label className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-input bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-within:ring-2 focus-within:ring-ring coarse:min-h-11">
           <Upload className="h-3.5 w-3.5" /> {hasLogo ? "Replace" : "Upload"}
           <input type="file" accept={accept} className="hidden" onChange={onFile} disabled={loading} />
         </label>
         {hasLogo && onRemove ? (
           <Button variant="ghost" size="icon" loading={loading} aria-label="Remove logo" title="Remove"
-            onClick={() => run(() => onRemove(), { successMessage: "Logo removed." })}>
+            onClick={() => run(() => onRemove(), { successMessage: "Logo removed.", confirm: { title: "Remove the logo?", message: "The logo is deleted. You can upload it again later.", confirmLabel: "Remove" } })}>
             <Trash2 className="h-4 w-4 text-danger" />
           </Button>
         ) : null}

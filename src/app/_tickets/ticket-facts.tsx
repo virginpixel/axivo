@@ -20,7 +20,7 @@ export function TicketFacts({ ticket, forIt }: { ticket: TicketDetail; forIt: bo
   if (ticket.relatedTicket) {
     rows.push([
       "Follows",
-      <Link key="rel" href={`${forIt ? "/tickets" : "/me/tickets"}/${ticket.relatedTicket.id}`} className="text-link underline-offset-4 hover:underline">
+      <Link key="rel" href={`${forIt ? "/tickets" : "/me/tickets"}/${ticket.relatedTicket.id}`} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
         {ticket.relatedTicket.number}
       </Link>,
     ]);
@@ -30,7 +30,7 @@ export function TicketFacts({ ticket, forIt }: { ticket: TicketDetail; forIt: bo
       "Followed by",
       <span key="fu" className="flex flex-wrap gap-x-2">
         {ticket.followUps.map((followUp) => (
-          <Link key={followUp.id} href={`${forIt ? "/tickets" : "/me/tickets"}/${followUp.id}`} className="text-link underline-offset-4 hover:underline">
+          <Link key={followUp.id} href={`${forIt ? "/tickets" : "/me/tickets"}/${followUp.id}`} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
             {followUp.number}
           </Link>
         ))}

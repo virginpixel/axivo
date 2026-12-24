@@ -1,3 +1,4 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -38,6 +39,14 @@ import { heldForPosition } from "@/modules/licenses/shared-accounts";
 import { GiveAccountButton } from "../../licenses/shared-accounts/shared-account-dialogs";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("people.view", "Employee", async (user) => {
+    const person = await db.person.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { firstName: true, lastName: true } });
+    return person && fullName(person);
+  });
+}
 
 /** Employee profile with full operational history (SDS Doc 07). */
 export default async function PersonDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -370,7 +379,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       : Promise.resolve([]),
   ]);
 
-  // Seat counts decide which licences are even offerable.
+  // Seat counts decide which licenses are even offerable.
   const licenseOptions = (
     await Promise.all(
       companyLicenses.map(async (license) => {
@@ -529,7 +538,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
         </div>
       ))}
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader><CardTitle>Profile</CardTitle></CardHeader>
           <CardContent>
@@ -785,7 +794,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                     <TD><StatusBadge status={assignment.status} /></TD>
                     {canManageLicenseAssignments ? (
                       <TD className="text-right">
-                        <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} />
+                        <LicenseAssignmentActions assignmentId={assignment.id} status={assignment.status} holderName={fullName(person)} />
                       </TD>
                     ) : null}
                   </TR>
@@ -897,7 +906,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                             rel="noopener"
                             aria-label={`View ${document!.name}`}
                             title="View in browser"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent"
                           >
                             <Eye className="h-4 w-4" />
                           </a>
@@ -905,7 +914,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                             href={`/api/documents/${document!.id}/download`}
                             aria-label={`Download ${document!.name}`}
                             title="Download"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent"
                           >
                             <Download className="h-4 w-4" />
                           </a>

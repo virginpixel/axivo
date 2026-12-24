@@ -2,7 +2,7 @@ import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import type { LicenseStatus } from "@prisma/client";
-import { hasDatePassed, startOfDayUtc } from "@/shared/utils";
+import { countOf, hasDatePassed, startOfDayUtc } from "@/shared/utils";
 import { findCompanies } from "@/shared/auth/scope";
 import { isUsableAt, sharedWithLabel } from "@/shared/auth/sharing";
 import { holderName } from "./shared-accounts";
@@ -32,7 +32,7 @@ export async function getLicenseAvailability(
   client: DbClient = db,
 ): Promise<LicenseAvailability> {
   // Only purchases in force today count. Summing every purchase ever recorded
-  // made a renewal ADD to the seats it replaced - a licence cut from 300 seats
+  // made a renewal ADD to the seats it replaced - a license cut from 300 seats
   // to 240 read as 540, and grew again every year it was renewed. A term that
   // has ended is history, not capacity.
   //
@@ -67,7 +67,7 @@ export async function getLicenseAvailability(
   };
 }
 
-/** How a licence's cover reads once every purchase is taken into account. */
+/** How a license's cover reads once every purchase is taken into account. */
 export type LicenseCoverageState = "none" | "valid" | "expiring" | "expired";
 
 export interface LicenseCoverage {
@@ -76,14 +76,14 @@ export interface LicenseCoverage {
   state: LicenseCoverageState;
 }
 
-/** Days before expiry at which a licence starts being called out as expiring. */
+/** Days before expiry at which a license starts being called out as expiring. */
 export const LICENSE_EXPIRY_WARNING_DAYS = 60;
 
 /**
- * Resolve licence cover from its purchases (SDS Doc 10 Ch4). A licence renewed
+ * Resolve license cover from its purchases (SDS Doc 10 Ch4). A license renewed
  * every year carries several purchases, and it is the latest one that says
  * whether cover has actually lapsed - the earlier ones are meant to be expired.
- * Perpetual licences carry no expiry at all, which is "none", not "expired".
+ * Perpetual licenses carry no expiry at all, which is "none", not "expired".
  */
 export function getLicenseCoverage(
   purchases: { expiryDate: Date | null }[],
@@ -95,7 +95,7 @@ export function getLicenseCoverage(
   if (dates.length === 0) return { expiresAt: null, state: "none" };
 
   const expiresAt = dates.reduce((latest, date) => (date > latest ? date : latest));
-  // Dated through: a licence expiring today is covered for the whole of today.
+  // Dated through: a license expiring today is covered for the whole of today.
   if (hasDatePassed(expiresAt, now)) return { expiresAt, state: "expired" };
   const warnFrom = new Date(now.getTime() + LICENSE_EXPIRY_WARNING_DAYS * 86_400_000);
   return { expiresAt, state: expiresAt <= warnFrom ? "expiring" : "valid" };
@@ -291,7 +291,7 @@ export async function deleteLicense(context: AuditContext, id: string) {
   if (!license) throw new NotFoundError("License not found.");
   if (license._count.assignments > 0) {
     throw new BusinessRuleError(
-      `"${license.name}" still has ${license._count.assignments} active assignment(s). Remove them before deleting it.`,
+      `"${license.name}" still has ${countOf(license._count.assignments, "active assignment")}. Remove them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -355,11 +355,11 @@ export async function setLicenseStatus(context: AuditContext, id: string, status
 // ---------------------------------------------------------------------------
 
 /**
- * Keep a subscription licence's status in step with the cover its purchases
+ * Keep a subscription license's status in step with the cover its purchases
  * actually provide, in both directions.
  *
- * Expiry used to be a one-way door: the nightly job marked a licence expired
- * and nothing brought it back, so a licence renewed afterwards sat marked
+ * Expiry used to be a one-way door: the nightly job marked a license expired
+ * and nothing brought it back, so a license renewed afterwards sat marked
  * Expired beside its own future cover date. Correcting a mistyped expiry has
  * the same problem in reverse. Draft, Suspended and Retired are left alone -
  * somebody chose those, and a date must not override a decision.
@@ -437,7 +437,7 @@ export async function recordPurchase(context: AuditContext, input: LicensePurcha
       {
         module: MODULE,
         eventType: input.purchaseType === "RENEWAL" ? "license.renewal_recorded" : "license.purchase_created",
-        action: `Recorded ${input.purchaseType.toLowerCase().replace("_", " ")} of ${input.quantity} seat(s) for "${license.name}"`,
+        action: `Recorded ${input.purchaseType.toLowerCase().replace("_", " ")} of ${countOf(input.quantity, "seat")} for "${license.name}"`,
         targetType: "license_purchase",
         targetId: purchase.id,
         targetLabel: license.name,
@@ -455,7 +455,7 @@ export async function recordPurchase(context: AuditContext, input: LicensePurcha
  * fixed - and the record is the evidence of what was actually bought, so the
  * change is diffed into the audit trail rather than quietly overwritten.
  *
- * A corrected date can end cover or restore it, so the licence's status is
+ * A corrected date can end cover or restore it, so the license's status is
  * re-derived afterwards. Reducing a quantity below what is already assigned is
  * allowed: that is a real situation, shown as an over-allocation, and refusing
  * the edit would leave the wrong number on screen instead.
@@ -471,7 +471,7 @@ export async function updatePurchase(
   });
   if (!existing) throw new NotFoundError("Purchase not found.");
   if (existing.licenseId !== input.licenseId) {
-    throw new BusinessRuleError("A purchase cannot be moved to another licence.");
+    throw new BusinessRuleError("A purchase cannot be moved to another license.");
   }
   const license = existing.license;
   if (license.deletedAt) throw new NotFoundError("License not found.");
@@ -529,11 +529,11 @@ export async function updatePurchase(
 }
 
 /**
- * Remove a purchase recorded in error - the wrong licence, or entered twice.
+ * Remove a purchase recorded in error - the wrong license, or entered twice.
  *
  * Soft-deleted, not erased: what was bought and when is the evidence behind a
  * seat count, and a deletion is itself worth being able to account for. The
- * seats it contributed stop counting immediately, which can leave the licence
+ * seats it contributed stop counting immediately, which can leave the license
  * over-allocated; that is shown rather than prevented, because the alternative
  * is leaving a purchase on the record that never happened.
  */
@@ -556,7 +556,7 @@ export async function deletePurchase(context: AuditContext, id: string) {
         eventType: "license.purchase_deleted",
         action:
           `Deleted a ${existing.purchaseType.toLowerCase().replace("_", " ")} of ` +
-          `${existing.quantity} seat(s) from "${license.name}"` +
+          `${countOf(existing.quantity, "seat")} from "${license.name}"` +
           (existing.expiryDate ? ` (expiring ${existing.expiryDate.toISOString().slice(0, 10)})` : ""),
         targetType: "license_purchase",
         targetId: id,
@@ -619,7 +619,7 @@ export async function assignLicense(
     if (availability.available <= 0) {
       throw new BusinessRuleError(
         availability.over > 0
-          ? `"${license.name}" has ${availability.purchased} seat(s) with ${availability.assigned} assigned - ` +
+          ? `"${license.name}" has ${countOf(availability.purchased, "seat")} with ${availability.assigned} assigned - ` +
             `${availability.over} over. Release seats or record a purchase before assigning more.`
           : `No available seats for "${license.name}" (${availability.assigned}/${availability.purchased} assigned).`,
       );

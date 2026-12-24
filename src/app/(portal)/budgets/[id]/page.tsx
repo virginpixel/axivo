@@ -117,7 +117,7 @@ export default async function BudgetPage({
         title={`${budget.year} ${capex ? "CAPEX" : "OPEX"} budget`}
         backHref="/budgets"
         backLabel="Budgets"
-        description={capex ? "Purchases: equipment, licences bought outright and projects." : "Running costs: subscriptions, maintenance, connectivity and services."}
+        description={capex ? "Purchases: equipment, licenses bought outright and projects." : "Running costs: subscriptions, maintenance, connectivity and services."}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={STATUS_BADGE[budget.status]}>{STATUS_LABELS[budget.status]}</Badge>
@@ -215,11 +215,10 @@ export default async function BudgetPage({
 
       {lines.length === 0 ? (
         <EmptyState
-          title={query.q ? "Nothing matches" : "No lines"}
+          noMatch={query.q ? { what: "lines", clearHref: `/budgets/${id}` } : null}
+          title="No lines yet"
           description={
-            query.q
-              ? `No line matches "${query.q}".`
-              : editable
+            editable
                 ? "Add lines one by one, or import them from your spreadsheet."
                 : companyName
                   ? `No line is paid by ${companyName}.`
@@ -254,7 +253,7 @@ export default async function BudgetPage({
           </TBody>
         </Table>
       ) : (
-        <Table>
+        <Table pinLast>
           <THead>
             <TR>
               {capex ? <TH>Ref</TH> : null}
@@ -273,7 +272,7 @@ export default async function BudgetPage({
                 <TD className="max-w-96">
                   <span className="text-sm font-medium">{l.description}</span>
                   {l.application ? (
-                    <Link href={`/applications/${l.application.id}`} className="ml-2 text-xs text-link hover:underline">{l.application.name}</Link>
+                    <Link href={`/applications/${l.application.id}`} className="ml-2 text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">{l.application.name}</Link>
                   ) : null}
                   <p className="text-xs text-muted-foreground">
                     {[

@@ -7,6 +7,7 @@ import { CorrectionForm } from "./correction-form";
 import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Correct a request" };
 
 /** Secure correction resubmission page (SDS Doc 09 Ch6). */
 export default async function CorrectionActionPage({

@@ -205,7 +205,7 @@ export default async function WorkflowsPage({
             description="Let someone approve for an approver between two dates."
           />
         ) : (
-          <Table>
+          <Table pinLast>
             <THead>
               <TR>
                 <TH>Company</TH><TH>From</TH><TH>To</TH><TH>Period</TH><TH>Status</TH>

@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { isGlobal } from "@/shared/auth/scope";
 import { servesCompany, sharedWithLabel, usableAt } from "@/shared/auth/sharing";
 import { db, type DbClient } from "@/shared/db";
@@ -37,6 +38,14 @@ const MODULE = "requests";
 // Public submission (Doc 09 Ch3-5)
 // ---------------------------------------------------------------------------
 
+/**
+ * The questions a form can ask today. The builder once offered a file question
+ * that never sent its file; a form saved with one goes on without it.
+ */
+function answerable<T extends { fieldType: string }>(fields: T[]): T[] {
+  return fields.filter((field) => field.fieldType !== "FILE_UPLOAD");
+}
+
 export async function submitPublicRequest(
   context: AuditContext,
   input: PublicSubmissionInput,
@@ -71,7 +80,7 @@ export async function submitPublicRequest(
 
   // Server-side validation of dynamic fields (Doc 22).
   const { values, fieldErrors } = validateSubmissionValues(
-    form.currentVersion.fields,
+    answerable(form.currentVersion.fields),
     input.fieldValues as Record<string, string | string[]>,
     {},
   );
@@ -432,7 +441,7 @@ export async function submitPublicRequest(
       {
         module: MODULE,
         eventType: "request.submitted",
-        action: `Request ${number} submitted via form "${form.name}" (${input.items.length} item(s))`,
+        action: `Request ${number} submitted via form "${form.name}" (${countOf(input.items.length, "item")})`,
         targetType: "request",
         targetId: request.id,
         targetLabel: number,
@@ -740,7 +749,7 @@ export async function submitCorrection(
   let cleanedValues: Record<string, unknown> | undefined;
   if (input.fieldValues && Object.keys(input.fieldValues).length > 0) {
     const { values, fieldErrors } = validateSubmissionValues(
-      item.request.formVersion.fields,
+      answerable(item.request.formVersion.fields),
       input.fieldValues as Record<string, string | string[]>,
       {},
     );

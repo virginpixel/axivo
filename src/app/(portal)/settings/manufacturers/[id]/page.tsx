@@ -1,3 +1,5 @@
+import { countOf } from "@/shared/utils";
+import { recordTitle } from "@/shared/auth/record-title";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -8,6 +10,11 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { AssetListCard } from "../../asset-list-card";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("settings.view", "Manufacturer", async () => (await db.manufacturer.findFirst({ where: { id, deletedAt: null }, select: { name: true } }))?.name);
+}
 
 /** Manufacturer detail: its models and all assets of that manufacturer. */
 export default async function ManufacturerDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -30,7 +37,7 @@ export default async function ManufacturerDetailPage({ params }: { params: Promi
       <PageHeader
         title={manufacturer.name}
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=manufacturers" }, { label: "Manufacturers", href: "/settings?tab=manufacturers" }, { label: manufacturer.name }]}
-        description={`${manufacturer.models.length} model(s) · ${assets.length} asset(s)`}
+        description={`${countOf(manufacturer.models.length, "model")} · ${countOf(assets.length, "asset")}`}
       />
       <div className="space-y-8">
         <Section title="Models">

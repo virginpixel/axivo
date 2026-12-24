@@ -16,7 +16,7 @@ export const licenseSchema = z
     usedAtCompanyIds: z.array(uuidSchema).max(200).nullish(),
     licenseKey: optionalText(500),
     contractId: nullableUuid(),
-    /** Who hears about this licence expiring; empty falls back to Settings. */
+    /** Who hears about this license expiring; empty falls back to Settings. */
     alertEmails: emailListSchema(),
     notes: optionalText(),
   })

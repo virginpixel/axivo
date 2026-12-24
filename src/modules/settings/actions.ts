@@ -1,5 +1,6 @@
 "use server";
 
+import { countOf } from "@/shared/utils";
 import { pictureExtension } from "@/shared/images";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -340,14 +341,14 @@ export async function deleteCatalogItemAction(id: string): Promise<ActionResult<
     if (item.kind === "INTEGRATION_TYPE") {
       const inUse = await db.applicationIntegration.count({ where: { typeId: item.id, application: { deletedAt: null } } });
       if (inUse > 0) {
-        throw new BusinessRuleError(`"${item.name}" is used by ${inUse} integration(s). Disable it instead.`);
+        throw new BusinessRuleError(`"${item.name}" is used by ${countOf(inUse, "integration")}. Disable it instead.`);
       }
     }
     if (item.kind === "CONTRACT_CATEGORY") {
       const inUse = await db.contract.count({ where: { category: item.name, deletedAt: null } });
       if (inUse > 0) {
         throw new BusinessRuleError(
-          `"${item.name}" is used by ${inUse} contract(s). Disable it instead, or move those contracts to another category first.`,
+          `"${item.name}" is used by ${countOf(inUse, "contract")}. Disable it instead, or move those contracts to another category first.`,
         );
       }
     }
@@ -442,7 +443,7 @@ export async function revokeTargetTokensAction(
     await recordAudit(audit, {
       module: "security",
       eventType: "tokens.revoked",
-      action: `Revoked ${count} outstanding token(s) for ${targetType}`,
+      action: `Revoked ${countOf(count, "outstanding token")} for ${targetType}`,
       targetType,
       targetId,
     });

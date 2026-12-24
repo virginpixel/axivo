@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { recordAudit } from "@/shared/audit/audit";
 import { STANDARD_REPORTS, getReport, buildReportView, canSeeReport, scopeReportFilters } from "@/modules/reports/definitions";
-import { formatDateTimeWithZone } from "@/shared/utils";
+import { countOf, formatDateTimeWithZone } from "@/shared/utils";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/ui/card";
 import { EmptyState } from "@/shared/ui/table";
@@ -37,7 +37,7 @@ export default async function ReportsPage({
           {categories.map((category) => (
             <section key={category} aria-label={category}>
               <h2 className="mb-3 text-base font-semibold">{category}</h2>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleReports.filter((report) => report.category === category).map((report) => (
                   <Link key={report.key} href={`/reports?report=${report.key}`}>
                     <Card className="h-full transition-colors hover:border-primary/60">
@@ -71,7 +71,7 @@ export default async function ReportsPage({
   await recordAudit(audit, {
     module: "reports",
     eventType: "report.executed",
-    action: `Executed report "${selected.name}" (${result.rows.length} row(s))`,
+    action: `Executed report "${selected.name}" (${countOf(result.rows.length, "row")})`,
     targetType: "report",
     targetLabel: selected.key,
   });
@@ -81,7 +81,7 @@ export default async function ReportsPage({
       <PageHeader
         title={selected.name}
         breadcrumbs={[{ label: "Reports", href: "/reports" }, { label: selected.name }]}
-        description={`${selected.description} · ${view.total} row(s) · generated ${formatDateTimeWithZone(new Date())}`}
+        description={`${selected.description} · ${countOf(view.total, "row")} · generated ${formatDateTimeWithZone(new Date())}`}
         actions={
           canExport ? (
             <div className="flex gap-2">
@@ -113,7 +113,7 @@ export default async function ReportsPage({
               type="search"
               defaultValue={activeFilters.q ?? ""}
               placeholder={selected.searchPlaceholder ?? "Search this report"}
-              className="h-9 w-72 rounded-md border border-input bg-card px-2.5 text-sm transition-colors placeholder:text-muted-foreground/80 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+              className="h-9 w-72 rounded-full border border-input bg-card px-4 text-sm transition-colors placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
             />
           </div>
           {view.companyOptions.length > 1 ? (
@@ -125,7 +125,7 @@ export default async function ReportsPage({
                 id="filter-company"
                 name="company"
                 defaultValue={activeFilters.company ?? ""}
-                className="select-chevron h-9 rounded-md border border-input bg-card pl-2.5 pr-9 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="select-chevron h-9 rounded-full border border-input bg-card pl-4 pr-10 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               >
                 <option value="">All companies</option>
                 {view.companyOptions.map((option) => (
@@ -145,7 +145,7 @@ export default async function ReportsPage({
                   name="from"
                   type="date"
                   defaultValue={activeFilters.from ?? ""}
-                  className="h-9 rounded-md border border-input bg-card px-2.5 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="h-9 rounded-full border border-input bg-card px-4 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 />
               </div>
               <div>
@@ -157,7 +157,7 @@ export default async function ReportsPage({
                   name="to"
                   type="date"
                   defaultValue={activeFilters.to ?? ""}
-                  className="h-9 rounded-md border border-input bg-card px-2.5 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                  className="h-9 rounded-full border border-input bg-card px-4 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                 />
               </div>
             </>
@@ -171,7 +171,7 @@ export default async function ReportsPage({
                 id={`filter-${filter.key}`}
                 name={filter.key}
                 defaultValue={activeFilters[filter.key] ?? ""}
-                className="select-chevron h-9 rounded-md border border-input bg-card pl-2.5 pr-9 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
+                className="select-chevron h-9 rounded-full border border-input bg-card pl-4 pr-10 text-sm transition-colors focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
               >
                 <option value="">{filter.emptyLabel ?? "All"}</option>
                 {filter.options.map((option) => (
@@ -182,21 +182,25 @@ export default async function ReportsPage({
           ))}
           <button
             type="submit"
-            className="h-9 rounded-md bg-primary px-3.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            className="h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
             Apply
           </button>
           {exportSuffix ? (
             <Link
               href={`/reports?report=${selected.key}`}
-              className="inline-flex h-9 items-center rounded-md border border-input px-3 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-9 items-center rounded-full border border-input px-4 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground"
             >
               Clear
             </Link>
           ) : null}
       </form>
       {view.total === 0 ? (
-        <EmptyState title="No data" description="No records match these filters." />
+        <EmptyState
+          noMatch={exportSuffix ? { what: "records", clearHref: `/reports?report=${selected.key}` } : null}
+          title="Nothing to report yet"
+          description="This report fills up as records are added."
+        />
       ) : (
         <>
           <ReportTable

@@ -9,6 +9,7 @@ import { ActionShell, InvalidTokenNotice } from "../shell";
 import { loadRuntimeConfig } from "@/shared/settings/runtime";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Approve a request" };
 
 /** Secure email approval page (SDS Doc 09 Ch6, Doc 05 Ch8). */
 export default async function ApprovalActionPage({
@@ -122,7 +123,7 @@ export default async function ApprovalActionPage({
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
               <Detail label="Request number" value={request.requestNumber} />
               <Detail label="Submitted" value={formatDateTime(request.submittedAt)} />
               <Detail label="Requested by" value={describeParty(request.requesterName, request.requesterEmployeeId, requesterCompanyName, request.requesterEmail)} />
@@ -137,7 +138,7 @@ export default async function ApprovalActionPage({
                 <h3 className="mb-2 label-caps text-muted-foreground">
                   What was requested
                 </h3>
-                <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
                   {itemDetails.map(([key, value]) => (
                     <Detail
                       key={key}
@@ -154,7 +155,7 @@ export default async function ApprovalActionPage({
                 <h3 className="mb-2 label-caps text-muted-foreground">
                   Submitted details
                 </h3>
-                <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
                   {Object.entries(fieldData).map(([key, value]) => (
                     <Detail
                       key={key}

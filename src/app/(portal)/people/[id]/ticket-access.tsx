@@ -48,7 +48,7 @@ export function TicketAccessSwitch({
       aria-label="Ticket access"
       disabled={loading}
       onClick={toggle}
-      className="group inline-flex items-center gap-2.5 rounded-full text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+      className="group inline-flex items-center gap-2.5 rounded-full coarse:min-h-11 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
     >
       <span
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors ${

@@ -231,13 +231,13 @@ export function VendorLogoControl({ vendorId, hasLogo }: { vendorId: string; has
   }
   return (
     <div className="flex items-center gap-2">
-      <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent">
+      <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-input bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-within:ring-2 focus-within:ring-ring coarse:min-h-11">
         <Upload className="h-3.5 w-3.5" /> {hasLogo ? "Replace" : "Upload"} logo
         <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={onFile} disabled={loading} />
       </label>
       {hasLogo ? (
         <Button variant="ghost" size="icon" loading={loading} aria-label="Remove logo" title="Remove logo"
-          onClick={() => run(() => removeVendorLogoAction(vendorId), { successMessage: "Logo removed." })}>
+          onClick={() => run(() => removeVendorLogoAction(vendorId), { successMessage: "Logo removed.", confirm: { title: "Remove the logo?", message: "The logo is deleted. You can upload it again later.", confirmLabel: "Remove" } })}>
           <Trash2 className="h-4 w-4 text-danger" />
         </Button>
       ) : null}
@@ -368,14 +368,14 @@ export function ModelImageControl({ modelId, hasImage }: { modelId: string; hasI
   }
   return (
     <div className="flex items-center gap-2">
-      <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent">
+      <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-input bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-within:ring-2 focus-within:ring-ring coarse:min-h-11">
         <Upload className="h-3.5 w-3.5" /> {hasImage ? "Replace" : "Upload"} image
         <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFile} disabled={loading} />
       </label>
       {hasImage ? (
         <Button
           variant="ghost" size="icon" loading={loading} aria-label="Remove image" title="Remove image"
-          onClick={() => run(() => removeAssetModelImageAction(modelId), { successMessage: "Image removed." })}
+          onClick={() => run(() => removeAssetModelImageAction(modelId), { successMessage: "Image removed.", confirm: { title: "Remove the image?", message: "Assets of this model go back to having no picture, unless they have their own.", confirmLabel: "Remove" } })}
         >
           <Trash2 className="h-4 w-4 text-danger" />
         </Button>
@@ -706,7 +706,15 @@ export function BaseCurrencyForm({ current, currencies }: { current: string; cur
         size="sm"
         loading={loading}
         disabled={code === current}
-        onClick={() => run(() => setBaseCurrencyAction(code), { successMessage: "Base currency updated." })}
+        onClick={() => run(() => setBaseCurrencyAction(code), {
+            successMessage: "Base currency updated.",
+            confirm: {
+              title: `Change the base currency to ${code}?`,
+              message: `Totals and reports switch from ${current} to ${code}.`,
+              confirmLabel: "Change currency",
+              destructive: false,
+            },
+          })}
       >
         Set base
       </Button>

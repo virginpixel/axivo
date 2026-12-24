@@ -59,7 +59,7 @@ export function AssetLinkDialog({ kind, categories }: { kind: DeviceKind; catego
         description="For each device without an asset: the asset with the same serial number, or else the same name. Only the same company's assets are used."
         wide
       >
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <div>
             <Label htmlFor="asset-link-category">When no asset matches</Label>
             <Select

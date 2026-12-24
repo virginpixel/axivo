@@ -108,7 +108,7 @@ export function daysUntil(target: Date, now: Date = new Date()): number {
 
 /**
  * Has a dated-through value passed? Cover runs to the END of the date entered,
- * so a licence or contract dated the 15th is still live all through the 15th
+ * so a license or contract dated the 15th is still live all through the 15th
  * and lapses on the 16th. Comparing the stored midnight against "now" directly
  * retired it a day early, at one minute past midnight on the day it covered.
  *
@@ -129,6 +129,11 @@ export function hasDatePassed(value: Date, now: Date = new Date()): boolean {
 export function enumLabel(value: string): string {
   const words = value.replace(/_/g, " ").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A count with its noun: "1 record", "2 records", "3 switches". */
+export function countOf(count: number, noun: string, plural = `${noun}s`): string {
+  return `${count} ${count === 1 ? noun : plural}`;
 }
 
 export function fullName(person: { firstName: string; lastName: string }): string {

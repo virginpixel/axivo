@@ -55,7 +55,7 @@ export function NewBudgetDialog({ earlier }: { earlier: { id: string; kind: Kind
         <Button size="sm"><Plus className="h-4 w-4" /> New budget</Button>
       </DialogTrigger>
       <DialogContent title="New budget" description="One OPEX and one CAPEX budget per year, in USD.">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="budget-kind" required>Kind</Label>
             <Select
@@ -184,7 +184,7 @@ function SplitEditor({
       </div>
       <div className="mt-1.5 flex items-center justify-between text-xs">
         {unused.length > 0 ? (
-          <button type="button" className="font-medium text-link hover:underline" onClick={() => onChange([...value, { companyId: unused[0]!.id, percent: "" }])}>
+          <button type="button" className="font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link" onClick={() => onChange([...value, { companyId: unused[0]!.id, percent: "" }])}>
             + Add a company
           </button>
         ) : <span />}
@@ -300,7 +300,7 @@ export function LineDialog({
       </DialogTrigger>
       <DialogContent title={line ? "Edit line" : `Add ${kind} line`} wide>
         <datalist id="budget-used-by">{catalogs.usedBy.map((d) => <option key={d} value={d} />)}</datalist>
-        <div className="grid gap-3 sm:grid-cols-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
           <div className="sm:col-span-4">
             <Label htmlFor="line-description" required>{capex ? "Item" : "Product or service"}</Label>
             <Input id="line-description" value={form.description} onChange={(e) => set("description", e.target.value)} />

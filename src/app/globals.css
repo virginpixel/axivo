@@ -42,9 +42,14 @@
 
     /* State, each off the accent hue so it reads as meaning, not chrome. */
     --destructive: 4 68% 48%;
-    /* Red as text: the same red, 5.1:1 on white. */
-    --danger: 4 68% 48%;
+    /* Red as text: a little darker than the fill, 4.6:1 on a tinted chip. */
+    --danger: 4 68% 42%;
     --destructive-foreground: 228 40% 98%;
+    /* State as text. Darker than the fills, to stay readable on the tinted
+       ground of a status chip: 4.6:1 or better. */
+    --success-ink: 154 48% 26%;
+    --warning-ink: 35 84% 26%;
+    --info-ink: 191 70% 26%;
     --success: 154 48% 32%;
     --success-foreground: 228 40% 98%;
     --warning: 35 84% 38%;
@@ -67,6 +72,8 @@
 
   /* Dark theme (toggled via the .dark class on <html>). */
   .dark {
+    /* Scroll bars and date pickers follow the theme too. */
+    color-scheme: dark;
     /* The page sits a step above the rail (5%), so the rail still reads as
        the frame it is in light mode; the rail also gets an edge (rail-border). */
     --background: 240 8% 10%;
@@ -89,10 +96,14 @@
     --accent: 231 30% 22%;
     --accent-foreground: 231 70% 82%;
 
-    --destructive: 4 62% 55%;
+    /* Dark enough for its light label to reach 4.7:1. */
+    --destructive: 4 62% 48%;
     /* Red as text on the dark ground: lighter than the filled red, 5.5:1 on cards. */
     --danger: 4 72% 70%;
     --destructive-foreground: 240 20% 96%;
+    --success-ink: 154 40% 52%;
+    --warning-ink: 35 74% 58%;
+    --info-ink: 191 55% 55%;
     --success: 154 40% 52%;
     --success-foreground: 200 40% 10%;
     --warning: 35 74% 58%;
@@ -227,5 +238,72 @@
   }
   .dark .select-chevron {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239f9fa8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  }
+}
+
+/*
+ * Fields the form was sent back for: a red edge, whichever kind of field it is.
+ * FieldError marks the field (src/shared/ui/field-error.tsx).
+ */
+:is(input, select, textarea, button)[aria-invalid="true"] {
+  border-color: hsl(var(--danger));
+}
+:is(input, select, textarea, button)[aria-invalid="true"]:focus-visible {
+  --tw-ring-color: hsl(var(--danger) / 0.35);
+}
+input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] {
+  outline: 2px solid hsl(var(--danger));
+  outline-offset: 2px;
+}
+
+/* Table header band, opaque so rows can pass under it. */
+.table-head {
+  background-color: color-mix(in srgb, hsl(var(--muted)) 70%, hsl(var(--card)));
+}
+
+/*
+ * A table wider than the screen keeps its last column, the actions, at the
+ * right edge while the rest scrolls. Not on phones, where it would cover half
+ * of what is being read.
+ */
+@media (min-width: 768px) {
+  .pin-last tr > :last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background-color: hsl(var(--card));
+    box-shadow: -1px 0 0 hsl(var(--border));
+  }
+  .pin-last thead tr > :last-child {
+    background-color: color-mix(in srgb, hsl(var(--muted)) 70%, hsl(var(--card)));
+  }
+  .pin-last tbody tr:hover > :last-child {
+    background-color: color-mix(in srgb, hsl(var(--accent)) 50%, hsl(var(--card)));
+  }
+}
+
+/*
+ * Fingers need more room than a mouse pointer. On touch screens every button,
+ * picker and field is at least 44px high; icons that sit inside a line keep
+ * their size and get a larger area around them instead (.tap-target).
+ */
+@media (pointer: coarse) {
+  :is(button, a, label, select, input):is(.h-7, .h-8, .h-9, .h-10, .min-h-9) {
+    min-height: 44px;
+  }
+  :is(button, a):is(.w-7, .w-8, .w-9, .w-10) {
+    min-width: 44px;
+  }
+  .tap-target:not(.absolute) {
+    position: relative;
+  }
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
   }
 }

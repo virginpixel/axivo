@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { getCurrentUser, getClientIp } from "@/shared/auth/session";
@@ -65,7 +66,7 @@ export async function GET(
   await recordAudit(context, {
     module: "reports",
     eventType: "report.exported",
-    action: `Downloaded ${files.length} document(s) from report "${report.name}" as a ZIP`,
+    action: `Downloaded ${countOf(files.length, "document")} from report "${report.name}" as a ZIP`,
     targetType: "report",
     targetLabel: report.key,
   });

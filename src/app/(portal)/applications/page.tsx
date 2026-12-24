@@ -194,8 +194,9 @@ export default async function ApplicationsPage({
 
       {applications.length === 0 ? (
         <EmptyState
-          title={q || params.company || hosting || params.access ? "Nothing matches" : "No applications"}
-          description={q || params.company || hosting || params.access ? "Try another search or filter." : "Add the applications each property uses."}
+          noMatch={q || params.company || hosting || params.access ? { what: "applications", clearHref: "/applications" } : null}
+          title="No applications yet"
+          description="Add the applications each property uses."
         />
       ) : (
         <SortableTable
@@ -295,7 +296,7 @@ export default async function ApplicationsPage({
                             workflowId: application.workflowId,
                           }}
                         />
-                        <ApplicationToggle id={application.id} isActive={application.isActive} />
+                        <ApplicationToggle id={application.id} name={application.name} isActive={application.isActive} />
                         <ApplicationDeleteButton id={application.id} name={application.name} />
                       </div>
                     ) : null,
@@ -333,9 +334,9 @@ export default async function ApplicationsPage({
           </div>
         </div>
         {assignments.length === 0 ? (
-          <EmptyState title="No assignments" description="Application assignments appear here, including those created by request implementations." />
+          <EmptyState noMatch={aq ? { what: "assignments", clearHref: "/applications" } : null} title="No assignments yet" description="Application assignments appear here, including those created by request implementations." />
         ) : (
-          <Table>
+          <Table pinLast>
             <THead>
               <TR>
                 <TH>Employee</TH><TH>Application</TH><TH>Role</TH><TH>Username</TH><TH>Status</TH>

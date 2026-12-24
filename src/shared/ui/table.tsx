@@ -1,22 +1,26 @@
 import * as React from "react";
 import { cn } from "@/shared/utils";
+import { buttonVariants } from "./button";
+import { TableFrame } from "./table-frame";
 
 /** Data table primitives per SDS Doc 03 Ch6: sticky headers, responsive overflow. */
 
 /**
  * A table keeps its header and frame when it has no rows: pass `empty` and the
- * message shows inside the frame, under the header.
+ * message shows inside the frame, under the header. `pinLast` keeps the last
+ * column (the actions) in view when the others have to scroll sideways.
  */
 export function Table({
   className,
   empty,
+  pinLast,
   ...props
-}: React.HTMLAttributes<HTMLTableElement> & { empty?: React.ReactNode }) {
+}: React.HTMLAttributes<HTMLTableElement> & { empty?: React.ReactNode; pinLast?: boolean }) {
   return (
-    <div className="relative w-full overflow-x-auto rounded-2xl border bg-card">
+    <TableFrame pinLast={pinLast}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
       {empty ? <p className="px-5 py-8 text-center text-sm text-muted-foreground">{empty}</p> : null}
-    </div>
+    </TableFrame>
   );
 }
 
@@ -25,8 +29,9 @@ export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSec
     <thead
       className={cn(
         // A firm rule under the header is what separates the key from the data;
-        // the band behind it stays almost invisible.
-        "sticky top-0 z-10 bg-muted/70 backdrop-blur [&_tr]:border-b-[1.5px] [&_tr]:border-border",
+        // the band behind it stays almost invisible. It is opaque, because rows
+        // pass under it while it stays in view.
+        "table-head sticky top-[var(--page-pad-top,0px)] z-10 [&_tr]:border-b-[1.5px] [&_tr]:border-border",
         className,
       )}
       {...props}
@@ -54,7 +59,7 @@ export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   return (
     <th
       className={cn(
-        "h-11 whitespace-nowrap px-5 text-left align-middle text-micro font-semibold uppercase tracking-[0.07em] text-muted-foreground",
+        "h-11 whitespace-nowrap px-5 text-left max-2xl:px-3.5 max-2xl:first:pl-5 align-middle text-micro font-semibold uppercase tracking-[0.07em] text-muted-foreground",
         className,
       )}
       {...props}
@@ -63,18 +68,36 @@ export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
 }
 
 export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-5 py-3.5 align-middle", className)} {...props} />;
+  return <td className={cn("px-5 py-3.5 align-middle max-2xl:px-3.5 max-2xl:first:pl-5", className)} {...props} />;
 }
 
+/**
+ * Stands in for a list with nothing in it. An empty list and a search that
+ * found nothing are different things: pass `noMatch` when the reader has
+ * narrowed the list, and it says so and offers the way back.
+ */
 export function EmptyState({
-  title,
-  description,
-  action,
+  noMatch,
+  ...own
 }: {
   title: string;
   description?: string;
   action?: React.ReactNode;
+  noMatch?: { what: string; clearHref: string } | null;
 }) {
+  const { title, description, action } = noMatch
+    ? {
+        title: `No ${noMatch.what} match`,
+        description: "Nothing fits the search and filters in use.",
+        // A plain link on purpose: loading the page afresh also empties the
+        // search box and puts every filter back to its first choice.
+        action: (
+          <a href={noMatch.clearHref} className={buttonVariants({ variant: "outline" })}>
+            Clear filters
+          </a>
+        ),
+      }
+    : own;
   return (
     <div className="flex flex-col items-center justify-center gap-2 rounded-3xl border border-dashed border-input bg-card px-6 py-16 text-center">
       <div className="rounded-full bg-muted p-3 text-muted-foreground">

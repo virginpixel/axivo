@@ -104,7 +104,7 @@ export default async function DocumentsPage({
       />
 
       <form method="get" className="mb-4 flex flex-wrap items-end gap-2">
-        <LiveSearch placeholder="Search documents" className="w-full sm:w-64" />
+        <LiveSearch placeholder="Search document name" className="w-full sm:w-64" />
         <input type="hidden" name="q" value={q} />
         <Select name="category" defaultValue={params.category ?? ""} className="w-full sm:w-48" aria-label="Filter by category">
           <option value="">All categories</option>
@@ -130,7 +130,8 @@ export default async function DocumentsPage({
 
       {documents.length === 0 ? (
         <EmptyState
-          title={showDeleted ? "No deleted documents" : "No documents"}
+          noMatch={q || params.category || params.kind ? { what: "documents", clearHref: "/documents" } : null}
+          title={showDeleted ? "No deleted documents" : "No documents yet"}
           description={
             showDeleted
               ? "Documents you delete appear here and can be restored."
@@ -139,7 +140,7 @@ export default async function DocumentsPage({
         />
       ) : (
         <>
-          <Table>
+          <Table pinLast>
             <THead>
               <TR>
                 <TH>Document</TH><TH>Category</TH><TH>Company</TH><TH>Type</TH><TH>Version</TH><TH>Links</TH><TH>Created</TH>
@@ -177,7 +178,7 @@ export default async function DocumentsPage({
                           href={`/api/documents/${document.id}/download?inline=1`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent"
                           aria-label={`View ${document.name}`}
                           title="View in browser"
                         >
@@ -185,7 +186,7 @@ export default async function DocumentsPage({
                         </a>
                         <a
                           href={`/api/documents/${document.id}/download`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent"
                           aria-label={`Download ${document.name}`}
                           title="Download current version"
                         >

@@ -1,3 +1,4 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -13,7 +14,10 @@ import { TicketFacts } from "../../../_tickets/ticket-facts";
 import { CommentBox } from "../../../_tickets/ticket-actions";
 import { ItTicketActions, PrioritySelect } from "./it-ticket-actions";
 
-export const metadata = { title: "Ticket" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("tickets.view", "Ticket", async (user) => (await getTicketForIt(user, id))?.title);
+}
 export const dynamic = "force-dynamic";
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
@@ -62,7 +66,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
         </div>
       ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-5">
           <Card>
             <CardHeader>
@@ -91,7 +95,7 @@ export default async function TicketPage({ params }: { params: Promise<{ id: str
                 <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
                   {[ticket.requester.email, ticket.requester.extension ? `Ext. ${ticket.requester.extension}` : null].filter(Boolean).join(" · ")}
                   {" · "}
-                  <Link href={`/people/${ticket.requester.id}`} className="text-link underline-offset-4 hover:underline">
+                  <Link href={`/people/${ticket.requester.id}`} className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
                     Profile
                   </Link>
                 </p>

@@ -102,7 +102,7 @@ export default async function ConfigVersionPage({
               Changes since the copy before
             </Link>
           ) : (
-            <span className="px-3 py-1 text-muted-foreground/60">First copy: nothing to compare</span>
+            <span className="px-3 py-1 text-muted-foreground">First copy: nothing to compare</span>
           )}
         </div>
         <div className="flex items-center gap-1 text-sm">
@@ -126,7 +126,7 @@ export default async function ConfigVersionPage({
           <pre className="max-h-[calc(100dvh-16rem)] min-h-64 overflow-auto py-3 font-mono text-[12px] leading-[1.55]">
             {lines.map((line, index) => (
               <div key={index} className="flex hover:bg-muted/50">
-                <span className="w-14 shrink-0 select-none pr-3 text-right text-muted-foreground/60 tabular-nums">{index + 1}</span>
+                <span className="w-14 shrink-0 select-none pr-3 text-right text-muted-foreground tabular-nums">{index + 1}</span>
                 <span className="whitespace-pre pr-4">{line || " "}</span>
               </div>
             ))}
@@ -193,8 +193,8 @@ function DiffView({ diff }: { diff: DiffLine[] }) {
                 block.line.kind === "removed" && "bg-destructive/10",
               )}
             >
-              <span className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground/60 tabular-nums">{block.line.oldNo ?? ""}</span>
-              <span className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground/60 tabular-nums">{block.line.newNo ?? ""}</span>
+              <span className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground tabular-nums">{block.line.oldNo ?? ""}</span>
+              <span className="w-12 shrink-0 select-none pr-2 text-right text-muted-foreground tabular-nums">{block.line.newNo ?? ""}</span>
               <span
                 className={cn(
                   "w-5 shrink-0 select-none text-center",

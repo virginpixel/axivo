@@ -142,13 +142,13 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
       </div>
 
       <div className="mb-4">
-        <LiveSearch placeholder="Search licenses" />
+        <LiveSearch placeholder="Search license name" />
       </div>
 
       {licenses.length === 0 ? (
-        <EmptyState title="No licenses" description="Record license definitions and purchases to track seat availability." />
+        <EmptyState noMatch={q ? { what: "licenses", clearHref: "/licenses" } : null} title="No licenses yet" description="Record license definitions and purchases to track seat availability." />
       ) : (
-        <Table>
+        <Table pinLast>
           <THead>
             <TR>
               <TH>License</TH>
@@ -263,7 +263,7 @@ export default async function LicensesPage({ searchParams }: { searchParams: Pro
 }
 
 /**
- * One status column, not two. While a licence is Active its cover is the thing
+ * One status column, not two. While a license is Active its cover is the thing
  * worth reading, so the chip carries that; Draft, Suspended and Retired are
  * states an operator set deliberately and must not be hidden behind a date.
  */

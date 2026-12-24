@@ -1,3 +1,4 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import { isGlobal } from "@/shared/auth/scope";
 import { mayManageShared, servesAny, sharedWithNames } from "@/shared/auth/sharing";
 import Link from "next/link";
@@ -18,7 +19,10 @@ import {
 } from "../../credential-dialogs";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Credential set" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("infrastructure.view", "Credential set", async (user) => (await db.credentialSet.findFirst({ where: { id, deletedAt: null, ...(isGlobal(user) ? {} : servesAny(user.companyIds)) }, select: { name: true } }))?.name);
+}
 
 /** One credential set: who uses it, its reveal history, and the controls. */
 export default async function CredentialSetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -94,7 +98,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
         description={<>{set.username ? `Username ${set.username}` : "No username"} · {served}</>}
         actions={
           canEdit ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <CredentialSetDialog
                 companies={companies}
                 canShare={isGlobalAdmin}
@@ -115,7 +119,7 @@ export default async function CredentialSetPage({ params }: { params: Promise<{ 
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle>Login</CardTitle></CardHeader>
           <CardContent>

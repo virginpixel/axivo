@@ -9,6 +9,7 @@ import { handoverTerms } from "@/modules/assets/handover-terms";
 import { loadRuntimeConfig } from "@/shared/settings/runtime";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Equipment handover" };
 
 /** Secure asset handover acknowledgement page (SDS Doc 11 Ch6). */
 export default async function HandoverActionPage({

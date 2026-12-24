@@ -245,13 +245,13 @@ export default async function AssetsPage({
       </div>
 
       {assets.length === 0 ? (
-        <EmptyState title="No assets found" description="Register company assets to track assignment, maintenance and disposal." />
+        <EmptyState noMatch={q || params.status || params.category ? { what: "assets", clearHref: "/assets" } : null} title="No assets yet" description="Register company assets to track assignment, maintenance and disposal." />
       ) : (
         <>
-          <Table>
+          <Table pinLast>
             <THead>
               <TR>
-                <TH>Asset</TH>{manyCompanies ? <TH>Company</TH> : null}<TH>Category</TH><TH>Manufacturer / model</TH><TH>Serial</TH><TH>Assigned to</TH><TH>Location</TH><TH>Status</TH>
+                <TH>Asset</TH>{manyCompanies ? <TH>Company</TH> : null}<TH>Category</TH><TH>Model / serial</TH><TH>Assigned to</TH><TH>Location</TH><TH>Status</TH>
                 <TH className="text-right">Actions</TH>
               </TR>
             </THead>
@@ -288,7 +288,7 @@ export default async function AssetsPage({
                     <TD>
                       {(() => {
                         const modelId = asset.model ? modelIdByName.get(asset.model.toLowerCase()) : undefined;
-                        if (!asset.manufacturer && !asset.model) return "None";
+                        if (!asset.manufacturer && !asset.model) return asset.serialNumber ? null : "None";
                         return (
                           <>
                             {asset.manufacturer ? `${asset.manufacturer} ` : ""}
@@ -300,8 +300,10 @@ export default async function AssetsPage({
                           </>
                         );
                       })()}
+                      {asset.serialNumber ? (
+                        <p className="font-register text-xs text-muted-foreground">{asset.serialNumber}</p>
+                      ) : null}
                     </TD>
-                    <TD>{asset.serialNumber ?? "None"}</TD>
                     <TD>
                       <NameList
                         title="Also assigned to"

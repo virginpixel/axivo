@@ -148,7 +148,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
       />
       <LicenseTabs active="shared-accounts" user={user} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <LiveSearch placeholder="Search shared accounts" />
+        <LiveSearch placeholder="Search name, email, person" />
         <QuerySelect
           param="show"
           label="Show"
@@ -159,11 +159,12 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
 
       {accounts.length === 0 ? (
         <EmptyState
-          title={q || show.value ? "No shared accounts match" : "No shared accounts"}
-          description={q || show.value ? "Try another search or list." : "Add a team mailbox or shared sign-in so it can hold a license of its own."}
+          noMatch={q || show.value ? { what: "shared accounts", clearHref: "/licenses/shared-accounts" } : null}
+          title="No shared accounts yet"
+          description="Add a team mailbox or shared sign-in so it can hold a license of its own."
         />
       ) : (
-        <Table className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
+        <Table pinLast className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
           <THead>
             <TR>
               <TH>Account</TH>

@@ -392,7 +392,7 @@ function PurposeField({ value, onChange }: { value: string; onChange: (value: st
           {CREDENTIAL_PURPOSES.map((purpose) => (
             <option key={purpose} value={purpose}>{purpose}</option>
           ))}
-          <option value="__other__">Something else...</option>
+          <option value="__other__">Something else…</option>
         </Select>
       )}
     </div>

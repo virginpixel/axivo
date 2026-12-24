@@ -1,5 +1,6 @@
 "use client";
 
+import { unexpectedErrorMessage } from "@/shared/ui/use-action";
 import { useState } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { tokenApprovalAction } from "@/modules/workflow/actions";
@@ -37,7 +38,7 @@ export function ApprovalActionForm({ token }: { token: string }) {
         setError(result.fieldErrors?.comments);
       }
     } catch {
-      toast("error", "An unexpected error occurred. Please try again.");
+      toast("error", unexpectedErrorMessage());
     } finally {
       setLoading(false);
     }
@@ -61,7 +62,7 @@ export function ApprovalActionForm({ token }: { token: string }) {
 
   return (
     <div className="space-y-4 border-t pt-4">
-      <div role="radiogroup" aria-label="Decision" className="grid gap-2 sm:grid-cols-3">
+      <div role="radiogroup" aria-label="Decision" className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <DecisionButton
           current={decision}
           value="APPROVED"

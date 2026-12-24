@@ -218,7 +218,7 @@ export function ApplicationDialog({
   );
 }
 
-export function ApplicationToggle({ id, isActive }: { id: string; isActive: boolean }) {
+export function ApplicationToggle({ id, name, isActive }: { id: string; name: string; isActive: boolean }) {
   const { run, loading } = useAction();
   return (
     <Button
@@ -229,6 +229,13 @@ export function ApplicationToggle({ id, isActive }: { id: string; isActive: bool
       onClick={() =>
         run(() => setApplicationActiveAction(id, !isActive), {
           successMessage: isActive ? "Application disabled." : "Application enabled.",
+          confirm: isActive
+            ? {
+                title: `Disable ${name}?`,
+                message: "Nobody can ask for it on the request forms until it is enabled again. Access people already have is kept.",
+                confirmLabel: "Disable",
+              }
+            : undefined,
         })
       }
     >
@@ -303,12 +310,12 @@ export function AppRoleDialog({
     >
       <DialogTrigger asChild>
         {role ? (
-          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${role.name}`}>
-            <Pencil className="h-3 w-3" />
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Edit ${role.name}`}>
+            <Pencil className="h-4 w-4" />
           </Button>
         ) : (
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs">
-            <Plus className="h-3 w-3" /> Add role
+            <Plus className="h-4 w-4" /> Add role
           </Button>
         )}
       </DialogTrigger>
@@ -364,7 +371,7 @@ export function RoleToggle({ id, isActive }: { id: string; isActive: boolean }) 
         })
       }
     >
-      <Power className={`h-3 w-3 ${isActive ? "text-success" : ""}`} />
+      <Power className={`h-4 w-4 ${isActive ? "text-success" : ""}`} />
     </button>
   );
 }
@@ -382,7 +389,7 @@ export function RoleDeleteButton({ id, name }: { id: string; name: string }) {
         className="text-muted-foreground hover:text-danger"
         onClick={() => setOpen(true)}
       >
-        <Trash2 className="h-3 w-3" />
+        <Trash2 className="h-4 w-4" />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -452,12 +459,12 @@ export function CredentialFieldDialog({
     >
       <DialogTrigger asChild>
         {field ? (
-          <Button variant="ghost" size="icon" className="h-6 w-6" aria-label={`Edit ${field.fieldName}`}>
-            <Pencil className="h-3 w-3" />
+          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Edit ${field.fieldName}`}>
+            <Pencil className="h-4 w-4" />
           </Button>
         ) : (
           <Button variant="ghost" size="sm" className="h-6 px-2 text-xs">
-            <Plus className="h-3 w-3" /> Add field
+            <Plus className="h-4 w-4" /> Add field
           </Button>
         )}
       </DialogTrigger>
@@ -538,7 +545,7 @@ export function CredentialFieldToggle({ id, isActive }: { id: string; isActive: 
         })
       }
     >
-      <Power className={`h-3 w-3 ${isActive ? "text-success" : ""}`} />
+      <Power className={`h-4 w-4 ${isActive ? "text-success" : ""}`} />
     </button>
   );
 }

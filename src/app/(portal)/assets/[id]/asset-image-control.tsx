@@ -31,14 +31,14 @@ export function AssetImageControl({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border bg-card px-2.5 py-1.5 text-xs hover:bg-accent">
+      <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-input bg-card px-3 py-1.5 text-xs font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-within:ring-2 focus-within:ring-ring coarse:min-h-11">
         <Upload className="h-3.5 w-3.5" /> {hasOverride ? "Replace image" : "Upload image"}
         <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFile} disabled={loading} />
       </label>
       {hasOverride ? (
         <Button
           variant="ghost" size="icon" loading={loading} aria-label="Remove override" title="Remove override image"
-          onClick={() => run(() => removeAssetImageAction(assetId), { successMessage: "Override removed." })}
+          onClick={() => run(() => removeAssetImageAction(assetId), { successMessage: "Override removed.", confirm: { title: "Remove this picture?", message: "The asset goes back to its model's picture, if there is one.", confirmLabel: "Remove" } })}
         >
           <Trash2 className="h-4 w-4 text-danger" />
         </Button>

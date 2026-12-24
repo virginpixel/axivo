@@ -63,7 +63,7 @@ export function SetupForm({ timezones }: { timezones: string[] }) {
         <FieldError message={fieldErrors.organizationName} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="firstName" required>First name</Label>
           <Input id="firstName" value={values.firstName} onChange={set("firstName")} aria-invalid={!!fieldErrors.firstName} />
@@ -88,7 +88,7 @@ export function SetupForm({ timezones }: { timezones: string[] }) {
         <FieldError message={fieldErrors.username} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="employeeId" required>Employee ID</Label>
           <Input id="employeeId" value={values.employeeId} onChange={set("employeeId")} aria-invalid={!!fieldErrors.employeeId} />
@@ -105,7 +105,7 @@ export function SetupForm({ timezones }: { timezones: string[] }) {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="password" required>Password</Label>
           <Input id="password" type="password" autoComplete="new-password" value={values.password} onChange={set("password")} aria-invalid={!!fieldErrors.password} />

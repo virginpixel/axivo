@@ -145,7 +145,7 @@ async function sample(kind: SampleKind): Promise<Sample> {
         sheet: "OPEX",
         headings: ["#", "Product Name", "Used by", "Vendor", ...MONTHS, "Total Amount per Year", "Remark"],
         rows: [
-          [1, "Microsoft 365", "IT", "Pacific Technologies", ...Array(12).fill(916.67), 11000, "Business Standard licences"],
+          [1, "Microsoft 365", "IT", "Pacific Technologies", ...Array(12).fill(916.67), 11000, "Business Standard licenses"],
           [2, "Internet", "IT", "Dhiraagu", ...Array(11).fill(15000), 20000, 185000, ""],
         ],
         help: [

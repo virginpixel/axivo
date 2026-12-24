@@ -1,3 +1,4 @@
+import { recordTitle } from "@/shared/auth/record-title";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -7,10 +8,15 @@ import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { StatusBadge } from "@/shared/ui/badge";
-import { formatDate, cn } from "@/shared/utils";
+import { countOf, formatDate, cn } from "@/shared/utils";
 import { AssetListCard } from "../../asset-list-card";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("settings.view", "Vendor", async () => (await db.vendor.findFirst({ where: { id, deletedAt: null }, select: { name: true } }))?.name);
+}
 
 /** Vendor detail: contact info + assets and contracts tabs. */
 export default async function VendorDetailPage({
@@ -44,9 +50,9 @@ export default async function VendorDetailPage({
       <PageHeader
         title={vendor.name}
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=vendors" }, { label: "Vendors", href: "/settings?tab=vendors" }, { label: vendor.name }]}
-        description={`${assets.length} asset(s) · ${contracts.length} contract(s)`}
+        description={`${countOf(assets.length, "asset")} · ${countOf(contracts.length, "contract")}`}
       />
-      <div className="mb-5 grid gap-5 lg:grid-cols-3">
+      <div className="mb-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle>Contact</CardTitle></CardHeader>
           <CardContent className="space-y-3">

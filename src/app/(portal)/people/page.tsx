@@ -184,7 +184,8 @@ export default async function PeoplePage({
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No people found"
+          noMatch={params.q || params.company || params.department || params.status ? { what: "people", clearHref: "/people" } : null}
+          title="No people yet"
           description="Add employees to the directory so they can receive applications, assets and licenses."
           action={canManage ? <PersonDialog orgData={orgData} /> : undefined}
         />

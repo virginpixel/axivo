@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -375,7 +376,7 @@ export async function deleteApplicationRole(context: AuditContext, id: string) {
   if (!role) throw new NotFoundError("Role not found.");
   if (role._count.assignments > 0) {
     throw new BusinessRuleError(
-      `This role has ${role._count.assignments} active assignment(s). Change or remove them before deleting it.`,
+      `This role has ${countOf(role._count.assignments, "active assignment")}. Change or remove them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {
@@ -416,13 +417,13 @@ export async function deleteApplication(context: AuditContext, id: string) {
   if (!application) throw new NotFoundError("Application not found.");
   if (application._count.assignments > 0) {
     throw new BusinessRuleError(
-      `"${application.name}" still has ${application._count.assignments} active assignment(s). Remove them before deleting it.`,
+      `"${application.name}" still has ${countOf(application._count.assignments, "active assignment")}. Remove them before deleting it.`,
     );
   }
   const formCount = await db.form.count({ where: { applicationId: id, deletedAt: null } });
   if (formCount > 0) {
     throw new BusinessRuleError(
-      `${formCount} request form(s) are dedicated to "${application.name}". Delete or repoint them first.`,
+      `${countOf(formCount, "request form")} ${formCount === 1 ? "is" : "are"} dedicated to "${application.name}". Delete or repoint ${formCount === 1 ? "it" : "them"} first.`,
     );
   }
   return db.$transaction(async (tx) => {

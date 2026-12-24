@@ -5,6 +5,7 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Check, ChevronsUpDown, Plus, Search } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { useIsMobile, useKeepOptionInView } from "./picker";
 
 /**
  * Searchable single-select dropdown (SDS Doc 03: consistent, accessible form
@@ -53,25 +54,12 @@ export interface ComboboxProps {
   createNoun?: string;
 }
 
-/** True on phone-width viewports, where the full-screen sheet is used. */
-function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
-    const update = () => setMobile(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return mobile;
-}
-
 export function Combobox({
   options,
   value,
   onChange,
   id,
-  placeholder = "Select...",
+  placeholder = "Select…",
   disabled,
   emptyLabel,
   className,
@@ -86,6 +74,8 @@ export function Combobox({
   // Locally-added options (created inline) so the label shows before a refresh.
   const [extra, setExtra] = useState<ComboboxOption[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** The pointer moved the highlight, so the list must not scroll under it. */
+  const byPointer = useRef(false);
   const listId = useId();
   const isMobile = useIsMobile();
 
@@ -111,12 +101,19 @@ export function Combobox({
     trimmedQuery.length > 0 &&
     !allOptions.some((option) => option.label.toLowerCase() === trimmedQuery.toLowerCase());
 
+  // Opens on what is already chosen, so the arrow keys carry on from there.
   useEffect(() => {
-    if (open) {
-      setQuery("");
-      setActive(0);
-    }
+    if (!open) return;
+    byPointer.current = false;
+    setQuery("");
+    const chosen = value ? allOptions.findIndex((option) => option.value === value) + (emptyLabel ? 1 : 0) : 0;
+    setActive(Math.max(chosen, 0));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  const lastIndex = filtered.length - 1 + (canCreate ? 1 : 0);
+  const optionId = (index: number) => `${listId}-${index}`;
+  useKeepOptionInView(open, optionId(active), byPointer);
 
   function choose(optionValue: string) {
     onChange(optionValue);
@@ -166,12 +163,14 @@ export function Combobox({
       value={query}
       onChange={(event) => {
         setQuery(event.target.value);
+        byPointer.current = false;
         setActive(0);
       }}
       onKeyDown={(event) => {
+        byPointer.current = false;
         if (event.key === "ArrowDown") {
           event.preventDefault();
-          setActive((current) => Math.min(current + 1, filtered.length - 1));
+          setActive((current) => Math.min(current + 1, Math.max(lastIndex, 0)));
         } else if (event.key === "ArrowUp") {
           event.preventDefault();
           setActive((current) => Math.max(current - 1, 0));
@@ -182,10 +181,14 @@ export function Combobox({
           else if (canCreate) void create();
         }
       }}
-      placeholder="Type to search..."
+      placeholder="Type to search…"
       className={cn("w-full bg-transparent text-sm outline-none", isMobile ? "h-11" : "h-9")}
+      role="combobox"
+      aria-label={placeholder}
+      aria-expanded={open}
       aria-controls={listId}
       aria-autocomplete="list"
+      aria-activedescendant={lastIndex >= 0 ? optionId(active) : undefined}
     />
   );
 
@@ -193,52 +196,63 @@ export function Combobox({
     <ul
       id={listId}
       role="listbox"
+      aria-label={placeholder}
       className={cn("overflow-y-auto p-1 scrollbar-thin", isMobile ? "min-h-0 flex-1" : "max-h-60")}
     >
       {filtered.length === 0 && !canCreate ? (
-        <li className="px-3 py-2 text-sm text-muted-foreground">No matches.</li>
+        <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">No matches.</li>
       ) : (
         filtered.map((option, index) => (
-          <li key={option.value || "__none__"} role="option" aria-selected={option.value === value}>
-            <button
-              type="button"
-              onMouseEnter={() => setActive(index)}
-              onClick={() => choose(option.value)}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 rounded px-3 text-left text-sm",
-                isMobile ? "py-3" : "py-2",
-                index === active ? "bg-accent text-accent-foreground" : "",
-              )}
-            >
-              <span className="min-w-0">
-                <span className={cn("block truncate", !option.value && "text-muted-foreground")}>
-                  {option.label}
-                </span>
-                {option.hint ? (
-                  <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>
-                ) : null}
+          <li
+            key={option.value || "__none__"}
+            id={optionId(index)}
+            role="option"
+            aria-selected={option.value === value}
+            onMouseMove={() => {
+              byPointer.current = true;
+              setActive(index);
+            }}
+            onClick={() => choose(option.value)}
+            className={cn(
+              "flex w-full cursor-pointer items-center justify-between gap-2 rounded px-3 text-left text-sm",
+              isMobile ? "py-3" : "py-2",
+              index === active ? "bg-accent text-accent-foreground" : "",
+            )}
+          >
+            <span className="min-w-0">
+              <span className={cn("block truncate", !option.value && "text-muted-foreground")}>
+                {option.label}
               </span>
-              {option.value === value ? <Check className="h-4 w-4 shrink-0 text-link" aria-hidden /> : null}
-            </button>
+              {option.hint ? (
+                <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>
+              ) : null}
+            </span>
+            {option.value === value ? <Check className="h-4 w-4 shrink-0 text-link" aria-hidden /> : null}
           </li>
         ))
       )}
       {canCreate ? (
-        <li>
-          <button
-            type="button"
-            onClick={() => void create()}
-            disabled={creating}
-            className={cn(
-              "flex w-full items-center gap-2 rounded px-3 text-left text-sm text-link hover:bg-accent",
-              isMobile ? "py-3" : "py-2",
-            )}
-          >
-            <Plus className="h-4 w-4 shrink-0" aria-hidden />
-            <span className="truncate">
-              {creating ? "Adding..." : `Add "${trimmedQuery}"${createNoun ? ` as a new ${createNoun}` : ""}`}
-            </span>
-          </button>
+        <li
+          id={optionId(filtered.length)}
+          role="option"
+          aria-selected={false}
+          aria-disabled={creating}
+          onMouseMove={() => {
+            byPointer.current = true;
+            setActive(filtered.length);
+          }}
+          onClick={() => void create()}
+          className={cn(
+            "flex w-full cursor-pointer items-center gap-2 rounded px-3 text-left text-sm text-link",
+            isMobile ? "py-3" : "py-2",
+            active === filtered.length ? "bg-accent" : "",
+            creating && "opacity-50",
+          )}
+        >
+          <Plus className="h-4 w-4 shrink-0" aria-hidden />
+          <span className="truncate">
+            {creating ? "Adding…" : `Add "${trimmedQuery}"${createNoun ? ` as a new ${createNoun}` : ""}`}
+          </span>
         </li>
       ) : null}
     </ul>

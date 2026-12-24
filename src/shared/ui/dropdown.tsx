@@ -32,7 +32,7 @@ export function ActionMenu({
         <button
           type="button"
           aria-label={label}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 data-[state=open]:bg-accent data-[state=open]:text-foreground"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:bg-accent data-[state=open]:text-foreground"
         >
           <MoreHorizontal className="h-4 w-4" />
         </button>
@@ -70,7 +70,7 @@ export function ActionMenuItem({
     <DropdownMenu.Item
       onSelect={() => onClick()}
       className={cn(
-        "flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none transition-colors",
+        "flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-left text-sm outline-none coarse:min-h-11 transition-colors",
         tone === "destructive"
           ? "text-danger focus:bg-destructive/10 data-[highlighted]:bg-destructive/10"
           : "focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground",

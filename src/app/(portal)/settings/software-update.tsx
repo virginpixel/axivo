@@ -199,7 +199,7 @@ export function SoftwareUpdateForm({
                       href={status.releaseUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-link hover:underline"
+                      className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link"
                     >
                       Release notes
                     </a>

@@ -23,7 +23,7 @@ export function CopyLinkButton({ url }: { url: string }) {
       type="button"
       aria-label="Copy public link"
       title="Copy public link"
-      className="text-muted-foreground hover:text-foreground"
+      className="tap-target inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(url);
@@ -33,17 +33,19 @@ export function CopyLinkButton({ url }: { url: string }) {
         }
       }}
     >
-      <Copy className="h-3.5 w-3.5" />
+      <Copy className="h-3.5 w-3.5" aria-hidden />
     </button>
   );
 }
 
 export function FormRowActions({
   formId,
+  formName,
   status,
   hasUnpublishedChanges = false,
 }: {
   formId: string;
+  formName: string;
   status: string;
   /** Current version is a draft: edits are saved but not yet live. */
   hasUnpublishedChanges?: boolean;
@@ -90,7 +92,10 @@ export function FormRowActions({
           loading={loading}
           aria-label="Archive form"
           title="Archive"
-          onClick={() => run(() => archiveFormAction(formId), { successMessage: "Form archived." })}
+          onClick={() => run(() => archiveFormAction(formId), {
+              successMessage: "Form archived.",
+              confirm: { title: `Archive ${formName}?`, message: "Its link stops working, so nobody can send this form any more.", confirmLabel: "Archive" },
+            })}
         >
           <Archive className="h-4 w-4 text-muted-foreground" />
         </Button>
@@ -102,8 +107,14 @@ export function FormRowActions({
         aria-label="Delete form"
         title="Delete"
         onClick={() => {
-          if (!window.confirm("Delete this form? Requests already submitted keep their own record, so their history stays intact.")) return;
-          run(() => deleteFormAction(formId), { successMessage: "Form deleted." });
+          run(() => deleteFormAction(formId), {
+            successMessage: "Form deleted.",
+            confirm: {
+              title: `Delete ${formName}?`,
+              message: "Requests already submitted keep their own record, so their history stays intact.",
+              confirmLabel: "Delete",
+            },
+          });
         }}
       >
         <Trash2 className="h-4 w-4 text-danger" />

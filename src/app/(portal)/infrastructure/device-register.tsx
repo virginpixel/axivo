@@ -159,13 +159,14 @@ export async function DeviceRegister({
 
       {devices.length === 0 ? (
         <EmptyState
-          title={q || params.type || params.status || params.company ? "Nothing matches" : `No ${title.toLowerCase()} yet`}
-          description={
+          noMatch={
             q || params.type || params.status || params.company
-              ? "Try another search or filter."
-              : canManage
-                ? "Add one here, or bring in your spreadsheet from the Import tab."
-                : "Nothing has been recorded yet."
+              ? { what: title.toLowerCase(), clearHref: isServer ? "/infrastructure/servers" : "/infrastructure/network" }
+              : null
+          }
+          title={`No ${title.toLowerCase()} yet`}
+          description={
+            canManage ? "Add one here, or bring in your spreadsheet from the Import tab." : "Nothing has been recorded yet."
           }
         />
       ) : (
@@ -177,13 +178,11 @@ export async function DeviceRegister({
           initialSort={{ key: "name", dir: "asc" }}
           columns={[
             { key: "name", label: "Name" },
-            { key: "type", label: "Type" },
+            { key: "type", label: isServer ? "Type / runs on" : "Type" },
             { key: "ip", label: "IP address" },
-            ...(catalogs.companies.length > 1 ? [{ key: "company", label: "Company" }] : []),
-            { key: "location", label: "Location" },
+            { key: "location", label: catalogs.companies.length > 1 ? "Company / location" : "Location" },
             { key: "make", label: "Make / model" },
             { key: "software", label: isServer ? "OS" : "Firmware" },
-            ...(isServer ? [{ key: "host", label: "Runs on" }] : []),
             { key: "logins", label: "Logins" },
             { key: "status", label: "Status" },
             ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
@@ -219,14 +218,35 @@ export async function DeviceRegister({
                     </>
                   ),
                 },
-                type: { sortValue: device.type.name, node: device.type.name },
+                type: {
+                  sortValue: `${device.type.name} ${device.host?.name ?? ""}`,
+                  node: device.host ? (
+                    <>
+                      {device.type.name}
+                      <p className="text-xs text-muted-foreground">
+                        on <Link href={`/infrastructure/devices/${device.host.id}`} className="hover:underline">{device.host.name}</Link>
+                      </p>
+                    </>
+                  ) : device.type.name,
+                },
                 ip: {
                   sortValue: device.ipAddress ? ipToNumber(device.ipAddress) ?? device.ipAddress : null,
                   node: device.ipAddress ?? "None",
                   className: "font-mono text-xs tabular-nums",
                 },
-                company: { sortValue: device.company.name, node: device.company.name },
-                location: { sortValue: location, node: location ?? "None", className: "text-xs" },
+                // Sorted by company first, so each property's places stay together.
+                location:
+                  catalogs.companies.length > 1
+                    ? {
+                        sortValue: `${device.company.name} ${location ?? ""}`,
+                        node: (
+                          <>
+                            {device.company.name}
+                            {location ? <p className="text-xs text-muted-foreground">{location}</p> : null}
+                          </>
+                        ),
+                      }
+                    : { sortValue: location, node: location ?? "None", className: "text-xs" },
                 make: {
                   sortValue: make || null,
                   node: (
@@ -251,13 +271,6 @@ export async function DeviceRegister({
                       {device.operatingSystem ? <p className="text-muted-foreground">{device.operatingSystem}</p> : null}
                     </>
                   ),
-                },
-                host: {
-                  sortValue: device.host?.name,
-                  className: "text-xs",
-                  node: device.host ? (
-                    <Link href={`/infrastructure/devices/${device.host.id}`} className="hover:underline">{device.host.name}</Link>
-                  ) : "None",
                 },
                 logins: { sortValue: device._count.credentials, node: device._count.credentials || "None", className: "tabular-nums" },
                 status: { sortValue: device.status, node: <StatusBadge status={device.status} /> },

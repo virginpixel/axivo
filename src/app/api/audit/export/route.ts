@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { isGlobal } from "@/shared/auth/scope";
 import { NextResponse } from "next/server";
 import { headers } from "next/headers";
@@ -67,7 +68,7 @@ export async function GET(request: Request): Promise<Response> {
     {
       module: "audit",
       eventType: "audit.exported",
-      action: `Exported ${events.length} audit event(s) as ${format.toUpperCase()}`,
+      action: `Exported ${countOf(events.length, "audit event")} as ${format.toUpperCase()}`,
       details: meta.filters,
     },
   );

@@ -125,13 +125,12 @@ export default async function IpPlanPage({
 
       {lookup && vlans.length === 0 && loose.length === 0 ? null : vlans.length === 0 && loose.length === 0 ? (
         <EmptyState
-          title={plan.counts.vlans === 0 ? "No VLANs yet" : "Nothing matches"}
+          noMatch={plan.counts.vlans > 0 ? { what: "VLANs or subnets", clearHref: "/infrastructure/ip" } : null}
+          title="No VLANs yet"
           description={
-            plan.counts.vlans === 0
-              ? canManage
-                ? "Add them here, or import the discovery workbook's VLAN plan from the Import tab."
-                : "Nothing has been recorded yet."
-              : "Try another search or filter."
+            canManage
+              ? "Add them here, or import the discovery workbook's VLAN plan from the Import tab."
+              : "Nothing has been recorded yet."
           }
         />
       ) : (
@@ -270,7 +269,7 @@ function IpLookup({ lookup }: { lookup: NonNullable<Awaited<ReturnType<typeof lo
         <ul className="space-y-1.5">
           {lookup.subnets.map((s) => (
             <li key={s.id}>
-              In <Link href={`/infrastructure/ip/subnets/${s.id}`} className="font-mono font-medium hover:underline">{s.network}/{s.prefix}</Link>
+              In <Link href={`/infrastructure/ip/subnets/${s.id}`} className="font-mono font-medium underline underline-offset-4">{s.network}/{s.prefix}</Link>
               {s.vlan ? <> · VLAN {s.vlan.number} {s.vlan.name}</> : null}
               <span className="text-muted-foreground"> · {s.company.name}</span>
             </li>
@@ -285,7 +284,7 @@ function IpLookup({ lookup }: { lookup: NonNullable<Awaited<ReturnType<typeof lo
           ))}
           {lookup.devices.map((d) => (
             <li key={d.id}>
-              Device <Link href={`/infrastructure/devices/${d.id}`} className="font-medium hover:underline">{d.name}</Link>
+              Device <Link href={`/infrastructure/devices/${d.id}`} className="font-medium underline underline-offset-4">{d.name}</Link>
             </li>
           ))}
           {lookup.subnets.length === 0 ? <li className="text-warning">Not inside any recorded subnet.</li> : null}

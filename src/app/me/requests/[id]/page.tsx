@@ -61,7 +61,7 @@ export default async function MyRequestPage({ params }: { params: Promise<{ id: 
 
       <section className="space-y-3 rounded-2xl border bg-card p-5">
         <h2 className="text-lg font-semibold">Details</h2>
-        <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <Fact label="Requested for" value={request.requestedForName} />
           <Fact label="Requested by" value={request.requesterName} />
           <Fact label="Company" value={request.companyName} />
@@ -194,7 +194,7 @@ function ItemAnswers({ item }: { item: Item }) {
   ];
   if (facts.length === 0) return null;
   return (
-    <dl className="grid gap-x-6 gap-y-3 border-t pt-4 text-sm sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 border-t pt-4 text-sm sm:grid-cols-2">
       {facts.map((fact, index) => (
         <Fact key={index} label={fact.label} value={fact.value} />
       ))}

@@ -325,7 +325,7 @@ export function PersonDialog({ orgData, person }: { orgData: OrgData; person?: P
             onChange={(isThirdParty) => setForm({ ...form, isThirdParty })}
           />
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="p-company" required>Company</Label>
             <Combobox
@@ -476,6 +476,12 @@ export function EmploymentStatusSelect({ personId, current }: { personId: string
       onChange={(event) =>
         run(() => setEmploymentStatusAction(personId, event.target.value), {
           successMessage: "Employment status updated.",
+          confirm: {
+            title: "Change employment status?",
+            message: `The status changes from ${enumLabel(current)} to ${enumLabel(event.target.value)}.`,
+            confirmLabel: "Change status",
+            destructive: false,
+          },
         })
       }
     >
@@ -588,11 +594,19 @@ export function AccountControls({
         disabled={loading}
         aria-label="Change system role"
         className="w-full px-9 text-center [text-align-last:center] [&_option]:text-left [&_option]:[text-align-last:left]"
-        onChange={(event) =>
-          run(() => changeSystemUserRoleAction({ systemUserId, systemRoleId: event.target.value }), {
+        onChange={(event) => {
+          const roleName = (id: string) => roles.find((role) => role.id === id)?.name ?? "another role";
+          const next = event.target.value;
+          run(() => changeSystemUserRoleAction({ systemUserId, systemRoleId: next }), {
             successMessage: "System role updated.",
-          })
-        }
+            confirm: {
+              title: `Make this account ${roleName(next)}?`,
+              message: `The role changes from ${roleName(currentRoleId)} to ${roleName(next)}, and what this person can see and do changes with it.`,
+              confirmLabel: "Change role",
+              destructive: false,
+            },
+          });
+        }}
       >
         {roles.map((role) => (
           <option key={role.id} value={role.id}>{role.name}</option>
@@ -607,6 +621,13 @@ export function AccountControls({
           onClick={() =>
             run(() => setSystemUserEnabledAction(systemUserId, !isEnabled), {
               successMessage: isEnabled ? "Account disabled." : "Account enabled.",
+              confirm: isEnabled
+                ? {
+                    title: "Disable this account?",
+                    message: "This person is signed out and cannot sign in until the account is enabled again.",
+                    confirmLabel: "Disable account",
+                  }
+                : undefined,
             })
           }
         >

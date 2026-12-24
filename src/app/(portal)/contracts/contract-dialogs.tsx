@@ -140,7 +140,7 @@ export function ContractDialog({
         )}
       </DialogTrigger>
       <DialogContent title={contract ? "Edit contract" : "New contract"} wide>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label htmlFor="con-company" required>Company</Label>
             <Combobox
@@ -220,7 +220,7 @@ export function ContractDialog({
             <FieldError message={fieldErrors.alertEmails} />
             <HelperText>
               Separate addresses with commas. Leave blank to use the default recipients set in{" "}
-              <Link href="/settings?tab=notifications" className="text-link hover:underline">
+              <Link href="/settings?tab=notifications" className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
                 Settings
               </Link>
               .
@@ -356,7 +356,7 @@ export function ContractRowActions({
       {!hideView ? (
         <Link
           href={`/contracts/${contract.id}`}
-          className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-accent"
           aria-label="View contract"
           title="View contract & documents"
         >
@@ -367,7 +367,15 @@ export function ContractRowActions({
       {contract.status === "DRAFT" ? (
         <Button
           variant="ghost" size="sm" className="text-xs" loading={loading}
-          onClick={() => run(() => setContractStatusAction(contract.id, "ACTIVE"), { successMessage: "Contract activated." })}
+          onClick={() => run(() => setContractStatusAction(contract.id, "ACTIVE"), {
+            successMessage: "Contract activated.",
+            confirm: {
+              title: `Activate ${contract.name}?`,
+              message: "It stops being a draft, and reminders are sent before it ends.",
+              confirmLabel: "Activate",
+              destructive: false,
+            },
+          })}
         >
           Activate
         </Button>
@@ -437,7 +445,14 @@ export function ContractRowActions({
           <Button
             variant="ghost" size="icon" loading={loading} aria-label="Terminate contract" title="Terminate"
             onClick={() =>
-              run(() => setContractStatusAction(contract.id, "TERMINATED"), { successMessage: "Contract terminated." })
+              run(() => setContractStatusAction(contract.id, "TERMINATED"), {
+                successMessage: "Contract terminated.",
+                confirm: {
+                  title: `Terminate ${contract.name}?`,
+                  message: "The contract ends now. Its history and documents are kept.",
+                  confirmLabel: "Terminate",
+                },
+              })
             }
           >
             <Ban className="h-4 w-4 text-danger" />

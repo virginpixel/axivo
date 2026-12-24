@@ -5,12 +5,14 @@ import * as PopoverPrimitive from "@radix-ui/react-popover";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ChevronsUpDown, Search, X } from "lucide-react";
 import { cn } from "@/shared/utils";
+import { useIsMobile, useKeepOptionInView } from "./picker";
 
 /**
  * Searchable multi-select: the counterpart to Combobox for fields that take
  * several values (department heads, and any future list that outgrows a column
- * of checkboxes). Type to filter; clicking a row adds it as a chip and closes
- * the list, and a chosen value is removed through its chip.
+ * of checkboxes). Type to filter, up/down to move; clicking a row or pressing
+ * Enter adds it as a chip and closes the list, and a chosen value is removed
+ * through its chip.
  *
  * Mirrors Combobox on phones, where an anchored popover would sit under the
  * on-screen keyboard: there it opens as a full-screen sheet instead.
@@ -23,26 +25,13 @@ export interface MultiSelectOption {
   hint?: string;
 }
 
-/** True on phone-width viewports, where the full-screen sheet is used. */
-function useIsMobile(): boolean {
-  const [mobile, setMobile] = useState(false);
-  useEffect(() => {
-    const query = window.matchMedia("(max-width: 640px)");
-    const update = () => setMobile(query.matches);
-    update();
-    query.addEventListener("change", update);
-    return () => query.removeEventListener("change", update);
-  }, []);
-  return mobile;
-}
-
 export function MultiSelect({
   options,
   values,
   onChange,
   id,
-  placeholder = "Select...",
-  searchPlaceholder = "Type to search...",
+  placeholder = "Select…",
+  searchPlaceholder = "Type to search…",
   emptyMessage = "No matches.",
   disabled,
   className,
@@ -59,7 +48,10 @@ export function MultiSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** The pointer moved the highlight, so the list must not scroll under it. */
+  const byPointer = useRef(false);
   const listId = useId();
   const isMobile = useIsMobile();
 
@@ -87,8 +79,14 @@ export function MultiSelect({
   }, [selectable, query]);
 
   useEffect(() => {
-    if (open) setQuery("");
+    if (!open) return;
+    byPointer.current = false;
+    setQuery("");
+    setActive(0);
   }, [open]);
+
+  const optionId = (index: number) => `${listId}-${index}`;
+  useKeepOptionInView(open, optionId(active), byPointer);
 
   /** Add a value and close, so each pick lands as a chip without a second click. */
   function add(value: string) {
@@ -122,11 +120,33 @@ export function MultiSelect({
     <input
       ref={inputRef}
       value={query}
-      onChange={(event) => setQuery(event.target.value)}
+      onChange={(event) => {
+        setQuery(event.target.value);
+        byPointer.current = false;
+        setActive(0);
+      }}
+      onKeyDown={(event) => {
+        byPointer.current = false;
+        if (event.key === "ArrowDown") {
+          event.preventDefault();
+          setActive((current) => Math.min(current + 1, Math.max(filtered.length - 1, 0)));
+        } else if (event.key === "ArrowUp") {
+          event.preventDefault();
+          setActive((current) => Math.max(current - 1, 0));
+        } else if (event.key === "Enter") {
+          event.preventDefault();
+          const option = filtered[active];
+          if (option) add(option.value);
+        }
+      }}
       placeholder={searchPlaceholder}
       className={cn("w-full bg-transparent text-sm outline-none", isMobile ? "h-11" : "h-9")}
+      role="combobox"
+      aria-label={searchPlaceholder}
+      aria-expanded={open}
       aria-controls={listId}
       aria-autocomplete="list"
+      aria-activedescendant={filtered.length > 0 ? optionId(active) : undefined}
     />
   );
 
@@ -135,30 +155,31 @@ export function MultiSelect({
       id={listId}
       role="listbox"
       aria-multiselectable
+      aria-label={placeholder}
       className={cn("overflow-y-auto p-1 scrollbar-thin", isMobile ? "min-h-0 flex-1" : "max-h-60")}
     >
       {filtered.length === 0 ? (
-        <li className="px-3 py-2 text-sm text-muted-foreground">{emptyMessage}</li>
+        <li role="presentation" className="px-3 py-2 text-sm text-muted-foreground">{emptyMessage}</li>
       ) : (
-        filtered.map((option) => (
-          <li key={option.value} role="option" aria-selected={false}>
-            <button
-              type="button"
-              onClick={() => add(option.value)}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 rounded px-3 text-left text-sm hover:bg-accent hover:text-accent-foreground",
-                isMobile ? "py-3" : "py-2",
-              )}
-            >
-              <span className="min-w-0">
-                <span className="block truncate">
-                  {option.label}
-                  {option.hint ? (
-                    <span className="text-muted-foreground"> · {option.hint}</span>
-                  ) : null}
-                </span>
-              </span>
-            </button>
+        filtered.map((option, index) => (
+          <li
+            key={option.value}
+            id={optionId(index)}
+            role="option"
+            aria-selected={false}
+            onMouseMove={() => {
+              byPointer.current = true;
+              setActive(index);
+            }}
+            onClick={() => add(option.value)}
+            className={cn(
+              "cursor-pointer truncate rounded px-3 text-left text-sm",
+              isMobile ? "py-3" : "py-2",
+              index === active ? "bg-accent text-accent-foreground" : "",
+            )}
+          >
+            {option.label}
+            {option.hint ? <span className="text-muted-foreground"> · {option.hint}</span> : null}
           </li>
         ))
       )}
@@ -219,14 +240,14 @@ export function MultiSelect({
         <ul className="flex flex-wrap gap-1.5">
           {selected.map((option) => (
             <li key={option.value}>
-              <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
+              <span data-chip className="inline-flex items-center gap-1 rounded-full bg-accent px-2.5 py-1 text-xs text-accent-foreground">
                 {option.label}
                 {option.hint ? <span className="text-muted-foreground"> · {option.hint}</span> : null}
                 <button
                   type="button"
                   onClick={() => remove(option.value)}
                   aria-label={`Remove ${option.label}`}
-                  className="rounded-full hover:text-danger"
+                  className="tap-target rounded-full hover:text-danger"
                 >
                   <X className="h-3 w-3" aria-hidden />
                 </button>

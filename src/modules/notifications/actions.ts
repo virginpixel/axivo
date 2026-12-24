@@ -1,5 +1,6 @@
 "use server";
 
+import { countOf } from "@/shared/utils";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/shared/db";
@@ -76,7 +77,7 @@ export async function archiveFailedNotificationsAction(): Promise<ActionResult<{
     await recordAudit(audit, {
       module: "notifications",
       eventType: "notification.failed_cleared",
-      action: `Cleared ${result.count} failed notification(s) from alerts`,
+      action: `Cleared ${countOf(result.count, "failed notification")} from alerts`,
     });
     revalidatePath("/notifications");
     revalidatePath("/dashboard");

@@ -1,5 +1,6 @@
 "use client";
 
+import { unexpectedErrorMessage } from "@/shared/ui/use-action";
 import { useState } from "react";
 import { ShieldCheck, Copy, AlertTriangle } from "lucide-react";
 import { acknowledgeCredentialsAction } from "@/modules/requests/actions";
@@ -36,7 +37,7 @@ export function CredentialsReveal({
         setError(result.error);
       }
     } catch {
-      setError("An unexpected error occurred. Please try again.");
+      setError(unexpectedErrorMessage());
     } finally {
       setLoading(false);
     }

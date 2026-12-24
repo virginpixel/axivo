@@ -166,7 +166,7 @@ export function GenerateHandoverButton({
           <div className="mt-4 flex justify-between gap-2">
             <button
               type="button"
-              className="text-xs text-link hover:underline"
+              className="text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link"
               onClick={() =>
                 setSelected(selected.length === assets.length ? [] : assets.map((asset) => asset.assignmentId))
               }
@@ -220,7 +220,7 @@ export function GenerateHandoverButton({
                 href={`/api/people/${personId}/handover-preview?assignments=${preview.join(",")}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-block text-xs text-link hover:underline"
+                className="mt-2 inline-block text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link"
               >
                 Open in a new tab
               </a>
@@ -260,8 +260,14 @@ export function PersonDocumentDelete({ personId, documentId }: { personId: strin
       aria-label="Remove document from this profile"
       title="Remove from this profile (keeps the document)"
       onClick={() => {
-        if (!window.confirm("Remove this document from this profile? The document itself is kept — use Delete to remove it everywhere.")) return;
-        run(() => removePersonDocumentAction(personId, documentId), { successMessage: "Document removed." });
+        run(() => removePersonDocumentAction(personId, documentId), {
+          successMessage: "Document removed.",
+          confirm: {
+            title: "Remove this document from the profile?",
+            message: "The document itself is kept. Use Delete to remove it everywhere.",
+            confirmLabel: "Remove",
+          },
+        });
       }}
     >
       <Unlink className="h-4 w-4" />
@@ -269,7 +275,7 @@ export function PersonDocumentDelete({ personId, documentId }: { personId: strin
   );
 }
 
-export function ReturnAssetButton({ assignmentId }: { assignmentId: string }) {
+export function ReturnAssetButton({ assignmentId, assetName }: { assignmentId: string; assetName?: string }) {
   const { run, loading } = useAction();
   return (
     <Button
@@ -278,7 +284,10 @@ export function ReturnAssetButton({ assignmentId }: { assignmentId: string }) {
       loading={loading}
       aria-label="Return asset"
       title="Return asset"
-      onClick={() => run(() => returnAssetAction(assignmentId), { successMessage: "Asset returned." })}
+      onClick={() => run(() => returnAssetAction(assignmentId), {
+              successMessage: "Asset returned.",
+              confirm: { title: assetName ? `Return ${assetName}?` : "Return this asset?", message: "It is marked as handed back and becomes available again.", confirmLabel: "Return" },
+            })}
     >
       <Undo2 className="h-4 w-4" />
     </Button>

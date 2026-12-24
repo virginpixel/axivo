@@ -102,7 +102,7 @@ export function TicketForm({
       ) : null}
 
       {mode === "it" ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Label htmlFor="requesterPersonId" required>
               Who is it from?
@@ -112,7 +112,7 @@ export function TicketForm({
               value={requesterPersonId}
               onChange={setRequesterPersonId}
               options={options.people}
-              placeholder="Search people..."
+              placeholder="Search people…"
               aria-invalid={!!fieldErrors.requesterPersonId}
             />
             <FieldError message={fieldErrors.requesterPersonId} />
@@ -208,14 +208,14 @@ export function TicketForm({
               value={applicationId}
               onChange={setApplicationId}
               options={applications.map((item) => ({ value: item.id, label: item.name }))}
-              placeholder="Search applications..."
+              placeholder="Search applications…"
               aria-invalid={!!fieldErrors.applicationId}
             />
           )}
           <button
             type="button"
             onClick={() => setTypeApp(!typeApp)}
-            className="mt-1.5 rounded text-xs text-link underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-1.5 rounded text-xs text-link underline decoration-link/40 underline-offset-4 hover:decoration-link focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {typeApp ? "Pick from the list instead" : "Not in the list? Type it"}
           </button>
@@ -276,7 +276,7 @@ export function TicketForm({
         <PhotoInput files={files} onChange={setFiles} />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="locationId">Location</Label>
           <Combobox
@@ -324,7 +324,7 @@ export function TicketForm({
               value={requestedForPersonId}
               onChange={setRequestedForPersonId}
               options={otherPeople}
-              placeholder="Search people..."
+              placeholder="Search people…"
               aria-invalid={!!fieldErrors.requestedForPersonId}
             />
             <FieldError message={fieldErrors.requestedForPersonId} />

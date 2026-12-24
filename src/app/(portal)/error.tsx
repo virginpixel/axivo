@@ -11,7 +11,7 @@ import { Button } from "@/shared/ui/button";
  * It says what happened in plain words, offers to try again, and gives the
  * reference the server log carries, so IT can find the cause.
  */
-export default function PortalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function PortalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -23,7 +23,7 @@ export default function PortalError({ error, reset }: { error: Error & { digest?
         <p className="mt-3 text-sm text-muted-foreground">
           Your role does not include it. Ask a System Administrator if you need it.
         </p>
-        <Link href="/dashboard" className="mt-6 inline-block text-sm font-medium text-link hover:underline">
+        <Link href="/dashboard" className="mt-6 inline-block text-sm font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
           Go to the dashboard
         </Link>
       </div>
@@ -42,8 +42,9 @@ export default function PortalError({ error, reset }: { error: Error & { digest?
         </p>
       ) : null}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Button onClick={() => reset()}>Try again</Button>
-        <Link href="/dashboard" className="text-sm font-medium text-link hover:underline">
+        {/* Loads the page again: the reset React offers only redraws the answer that failed. */}
+        <Button onClick={() => window.location.reload()}>Try again</Button>
+        <Link href="/dashboard" className="text-sm font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
           Go to the dashboard
         </Link>
       </div>

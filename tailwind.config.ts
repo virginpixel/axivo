@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 /**
  * Design system tokens per SDS Document 03.
@@ -78,6 +79,12 @@ const config: Config = {
           foreground: "hsl(var(--popover-foreground))",
         },
       },
+      // As text these take a darker shade than as a fill (see globals.css).
+      textColor: {
+        success: { DEFAULT: "hsl(var(--success-ink))", foreground: "hsl(var(--success-foreground))" },
+        warning: { DEFAULT: "hsl(var(--warning-ink))", foreground: "hsl(var(--warning-foreground))" },
+        info: { DEFAULT: "hsl(var(--info-ink))", foreground: "hsl(var(--info-foreground))" },
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
@@ -126,7 +133,11 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Touch screens: "coarse:min-h-11". A variant, not a screen, because a
+    // screen of this kind switches off every max-* variant.
+    plugin(({ addVariant }) => addVariant("coarse", "@media (pointer: coarse)")),
+  ],
 };
 
 export default config;

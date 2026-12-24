@@ -17,7 +17,7 @@ import { expireOverdueSecrets } from "@/modules/credentials/service";
 import { recordAudit, SYSTEM_ACTOR } from "@/shared/audit/audit";
 import { getSetting, SETTING_KEYS } from "@/shared/settings/settings";
 import { sendApprovalEmails } from "@/modules/workflow/engine";
-import { daysUntil, startOfDayUtc } from "@/shared/utils";
+import { countOf, daysUntil, startOfDayUtc } from "@/shared/utils";
 
 /**
  * Axivo background worker (SDS Doc 02 Ch7).
@@ -68,7 +68,7 @@ async function cleanupExpiredTokens(): Promise<void> {
     await recordAudit(SYSTEM_ACTOR, {
       module: "system",
       eventType: "maintenance.tokens_purged",
-      action: `Purged ${removed.count} expired secure token(s)`,
+      action: `Purged ${countOf(removed.count, "expired secure token")}`,
     });
   }
 }
@@ -86,7 +86,7 @@ async function expireCredentialSecrets(): Promise<void> {
     await recordAudit(SYSTEM_ACTOR, {
       module: "credentials",
       eventType: "maintenance.secrets_expired",
-      action: `Expired ${count} overdue credential secret(s)`,
+      action: `Expired ${countOf(count, "overdue credential secret")}`,
     });
   }
 }
@@ -139,7 +139,7 @@ async function contractReminders(): Promise<void> {
       await queueNotification({
         companyId: contract.companyId,
         eventType: "CONTRACT_RENEWAL_REMINDER",
-        subject: `Contract "${contract.name}" ${contract.renewalDate ? "renews" : "expires"} in ${daysLeft} day(s)`,
+        subject: `Contract "${contract.name}" ${contract.renewalDate ? "renews" : "expires"} ${daysLeft === 0 ? "today" : `in ${countOf(daysLeft, "day")}`}`,
         body: html`Contract <strong>${contract.name}</strong>${contract.contractNumber ? ` (${contract.contractNumber})` : ""} with vendor ${contract.vendor.name} for ${contract.company.name} ${contract.renewalDate ? "is due for renewal" : "expires"} on ${targetDate.toISOString().slice(0, 10)}.`,
         recipients,
         entityType: "contract",
@@ -156,7 +156,7 @@ async function licenseReminders(): Promise<void> {
   const purchases = await db.licensePurchase.findMany({
     where: {
       deletedAt: null,
-      // gte start-of-today, not "now": a licence expiring today is still
+      // gte start-of-today, not "now": a license expiring today is still
       // covered today and should still be reminded about.
       expiryDate: { not: null, gte: startOfDayUtc() },
       license: { deletedAt: null, status: "ACTIVE", licenseType: "SUBSCRIPTION" },
@@ -177,7 +177,7 @@ async function licenseReminders(): Promise<void> {
     await queueNotification({
       companyId: purchase.license.companyId,
       eventType: "LICENSE_EXPIRY_REMINDER",
-      subject: `License "${purchase.license.name}" expires in ${daysLeft} day(s)`,
+      subject: `License "${purchase.license.name}" expires ${daysLeft === 0 ? "today" : `in ${countOf(daysLeft, "day")}`}`,
       body: html`The subscription license <strong>${purchase.license.name}</strong> for ${purchase.license.company.name} expires on ${purchase.expiryDate!.toISOString().slice(0, 10)}. Renew it to avoid access interruption.`,
       recipients,
       entityType: "license",
@@ -185,8 +185,8 @@ async function licenseReminders(): Promise<void> {
       dedupeKey: `license-reminder:${purchase.licenseId}:${purchase.expiryDate!.toISOString().slice(0, 10)}:${daysLeft}`,
     });
   }
-  // Bring back any licence whose cover has been restored. Expiry was a one-way
-  // door: a licence renewed after it lapsed stayed marked Expired for ever,
+  // Bring back any license whose cover has been restored. Expiry was a one-way
+  // door: a license renewed after it lapsed stayed marked Expired for ever,
   // contradicting the cover date shown beside it. Recording a purchase fixes
   // it immediately; this catches the ones already in that state.
   const revived = await db.license.findMany({

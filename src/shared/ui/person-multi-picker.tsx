@@ -16,7 +16,7 @@ export function PersonMultiPicker({
   onChange,
   people,
   companyId,
-  placeholder = "Search employees...",
+  placeholder = "Search employees…",
 }: {
   id?: string;
   values: string[];
@@ -36,7 +36,7 @@ export function PersonMultiPicker({
           values={values}
           onChange={onChange}
           placeholder={placeholder}
-          searchPlaceholder="Search by name..."
+          searchPlaceholder="Search by name…"
           emptyMessage="No matching employees."
           options={all.map((person) => ({
             value: person.id,

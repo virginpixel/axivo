@@ -117,7 +117,11 @@ export default async function TicketsPage({
       </div>
 
       {rows.length === 0 ? (
-        <EmptyState title="No tickets here" description={view === "open" || view === "new" ? "Nothing is waiting." : "Try another view or search."} />
+        <EmptyState
+          noMatch={params.q || params.property ? { what: "tickets", clearHref: `/tickets?view=${view}` } : null}
+          title="No tickets here"
+          description={view === "open" || view === "new" ? "Nothing is waiting." : "Tickets show here once they reach this view."}
+        />
       ) : (
         <Table>
           <THead>

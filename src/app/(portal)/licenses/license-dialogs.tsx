@@ -1,6 +1,6 @@
 "use client";
 
-import { todayForInput } from "@/shared/utils";
+import { countOf, todayForInput } from "@/shared/utils";
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Plus, ShoppingCart, UserPlus, Trash2 } from "lucide-react";
@@ -218,7 +218,7 @@ export function LicenseDialog({
             <FieldError message={fieldErrors.alertEmails} />
             <HelperText>
               Separate addresses with commas. Leave blank to use the default recipients set in{" "}
-              <Link href="/settings?tab=notifications" className="text-link hover:underline">
+              <Link href="/settings?tab=notifications" className="text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
                 Settings
               </Link>
               .
@@ -242,7 +242,7 @@ export function LicenseDialog({
 
 /**
  * Remove a purchase recorded in error. Confirmed first: the seats it provided
- * stop counting straight away, which can leave the licence over-allocated.
+ * stop counting straight away, which can leave the license over-allocated.
  */
 export function DeletePurchaseButton({
   purchaseId,
@@ -267,7 +267,7 @@ export function DeletePurchaseButton({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           title="Delete this purchase?"
-          description={`${summary}. The seats it provides stop counting immediately, which may leave the licence over-allocated. It is removed from the list and kept in the audit trail.`}
+          description={`${summary}. The seats it provides stop counting immediately, which may leave the license over-allocated. It is removed from the list and kept in the audit trail.`}
         >
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setOpen(false)}>Keep it</Button>
@@ -497,7 +497,7 @@ export function LicenseAssignDialog({
             No seats available. Record a purchase or remove an assignment first.
           </p>
         ) : (
-          <HelperText>{available} seat(s) available.</HelperText>
+          <HelperText>{countOf(available, "seat")} available.</HelperText>
         )}
         <div className="mt-3 space-y-3">
           <div className="inline-flex rounded-full border bg-muted/40 p-0.5 text-sm">
@@ -593,7 +593,15 @@ export function LicenseDeleteButton({ id, name }: { id: string; name: string }) 
   );
 }
 
-export function LicenseAssignmentActions({ assignmentId, status }: { assignmentId: string; status: string }) {
+export function LicenseAssignmentActions({
+  assignmentId,
+  status,
+  holderName,
+}: {
+  assignmentId: string;
+  status: string;
+  holderName?: string;
+}) {
   const { run, loading } = useAction();
   if (status === "REMOVED") return null;
   return (
@@ -606,6 +614,11 @@ export function LicenseAssignmentActions({ assignmentId, status }: { assignmentI
       onClick={() =>
         run(() => removeLicenseAssignmentAction(assignmentId), {
           successMessage: "Assignment removed; seat returned to pool.",
+          confirm: {
+            title: "Remove this license?",
+            message: `${holderName ?? "The holder"} loses the license and the seat becomes free for someone else.`,
+            confirmLabel: "Remove",
+          },
         })
       }
     >

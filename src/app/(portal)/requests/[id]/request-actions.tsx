@@ -289,7 +289,7 @@ export function ImplementationPanel({
       <div className="space-y-3">
         {itemType === "APPLICATION" ? (
           <>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor={`impl-username-${requestItemId}`} required>
                   Username created in {applicationName}
@@ -360,7 +360,7 @@ export function ImplementationPanel({
               </div>
             ) : null}
             {credentialFields.length > 0 ? (
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {credentialFields.map((field) => (
                   <div key={field.fieldName}>
                     <Label htmlFor={`impl-cf-${requestItemId}-${field.fieldName}`} required={field.isRequired}>
@@ -414,7 +414,7 @@ export function ImplementationPanel({
                           <button
                             type="button"
                             aria-label={`Remove ${asset?.label ?? "asset"}`}
-                            className="rounded-full p-0.5 hover:bg-accent"
+                            className="tap-target rounded-full p-0.5 hover:bg-accent"
                             onClick={() =>
                               setSelectedAssets((current) => current.filter((id) => id !== assetId))
                             }
@@ -529,7 +529,7 @@ export function RequestedForResolution({
           title={`Create employee record for ${requestedForName}`}
           description="Check the details submitted on the request. Correct anything wrong before the profile is created."
         >
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="cp-first" required>First name</Label>
               <Input id="cp-first" value={draft.firstName}

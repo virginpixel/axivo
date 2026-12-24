@@ -86,7 +86,7 @@ export function LinkDialog({
         description="Which port on one device the cable goes to, and which port on the other end."
       >
         <div className="grid gap-4">
-          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem]">
             <div>
               <Label htmlFor="link-a" required>{fixedDeviceId ? "This device" : "Device"}</Label>
               {fixedDeviceId ? (
@@ -102,7 +102,7 @@ export function LinkDialog({
             </div>
           </div>
           {errorA ? <FieldError message={errorA} /> : null}
-          <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_9rem]">
             <div>
               <Label htmlFor="link-b" required>Connects to</Label>
               <Combobox id="link-b" value={form.deviceBId} placeholder="Select device" options={options} onChange={(v) => set({ deviceBId: v })} />

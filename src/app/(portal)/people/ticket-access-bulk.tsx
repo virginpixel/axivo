@@ -71,7 +71,7 @@ export function TicketAccessBulkDialog({
               values={chosen}
               onChange={setChosen}
               options={people.map((person) => ({ value: person.id, label: person.name, hint: person.hint }))}
-              placeholder="Search people..."
+              placeholder="Search people…"
             />
             <HelperText>{chosen.length} picked</HelperText>
           </div>

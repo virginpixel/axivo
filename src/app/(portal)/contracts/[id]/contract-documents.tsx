@@ -42,7 +42,7 @@ export function ContractDocuments({
     <div>
       {canManage ? (
         <div className="mb-3 flex justify-end">
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-card px-3 py-1.5 text-sm hover:bg-accent">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-input bg-card px-3 py-1.5 text-sm font-medium transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground focus-within:ring-2 focus-within:ring-ring coarse:min-h-11">
             <Upload className="h-4 w-4" /> Attach PDF
             <input type="file" accept="application/pdf" className="hidden" onChange={onFile} disabled={loading} />
           </label>
@@ -51,7 +51,7 @@ export function ContractDocuments({
       {documents.length === 0 ? (
         <EmptyState title="No documents" description="Attach the signed contract PDF. Add a new one after each renewal to keep a per-year history." />
       ) : (
-        <Table>
+        <Table pinLast>
           <THead><TR><TH>Document</TH><TH>Added</TH><TH className="text-right">Actions</TH></TR></THead>
           <TBody>
             {documents.map((document) => (
@@ -60,10 +60,10 @@ export function ContractDocuments({
                 <TD>{document.createdAt}</TD>
                 <TD className="text-right">
                   <div className="flex justify-end gap-2">
-                    <a href={`/api/documents/${document.id}/download?inline=1`} target="_blank" rel="noreferrer" className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent" aria-label="View PDF" title="View">
+                    <a href={`/api/documents/${document.id}/download?inline=1`} target="_blank" rel="noreferrer" className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="View PDF" title="View">
                       <Eye className="h-4 w-4 text-link" />
                     </a>
-                    <a href={`/api/documents/${document.id}/download`} className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-accent" aria-label="Download PDF" title="Download">
+                    <a href={`/api/documents/${document.id}/download`} className="inline-flex h-8 w-8 items-center justify-center rounded-full hover:bg-accent" aria-label="Download PDF" title="Download">
                       <Download className="h-4 w-4" />
                     </a>
                     {canManage ? (

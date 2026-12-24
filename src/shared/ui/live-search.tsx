@@ -12,7 +12,7 @@ import { cn } from "@/shared/utils";
 export function LiveSearch({
   paramName = "q",
   pageParam = "page",
-  placeholder = "Search...",
+  placeholder = "Search…",
   className,
 }: {
   paramName?: string;

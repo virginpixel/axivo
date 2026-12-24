@@ -1,7 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { BackLink } from "@/shared/ui/navigation-memory";
-import { cn } from "@/shared/utils";
+import { cn, countOf } from "@/shared/utils";
 
 /** Standard page structure per SDS Doc 03 Ch3: title, back link, actions, filters, content, pagination. */
 
@@ -69,12 +69,12 @@ export function Pagination({
   scroll?: boolean;
 }) {
   if (pageCount <= 1) {
-    return <p className="mt-3 text-xs tabular-nums text-muted-foreground">{total} record(s)</p>;
+    return <p className="mt-3 text-xs tabular-nums text-muted-foreground">{countOf(total, "record")}</p>;
   }
   return (
     <div className="mt-3 flex items-center justify-between text-sm">
       <p className="text-xs tabular-nums text-muted-foreground">
-        Page {page} of {pageCount} · {total} record(s)
+        Page {page} of {pageCount} · {countOf(total, "record")}
       </p>
       <div className="flex gap-1">
         <PaginationLink href={buildHref(page - 1)} disabled={page <= 1} scroll={scroll}>
@@ -101,7 +101,7 @@ function PaginationLink({
 }) {
   if (disabled) {
     return (
-      <span className="cursor-not-allowed rounded-full border border-input px-4 py-1.5 text-xs text-muted-foreground opacity-45">
+      <span className="cursor-not-allowed rounded-full border border-input px-4 py-1.5 text-xs text-muted-foreground opacity-60">
         {children}
       </span>
     );

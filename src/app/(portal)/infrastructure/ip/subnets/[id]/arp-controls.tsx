@@ -56,7 +56,7 @@ export function ArpControls({
           "No switch is known to route this subnet yet. It is found from the core switch's saved configuration after its first backup, or choose it here."
         )}
         {canManage && !picking ? (
-          <button type="button" className="ml-1 font-medium text-link hover:underline" onClick={() => setPicking(true)}>
+          <button type="button" className="ml-1 font-medium text-link underline decoration-link/40 underline-offset-4 hover:decoration-link" onClick={() => setPicking(true)}>
             {chosenDeviceId ? "Change" : "Choose"}
           </button>
         ) : null}

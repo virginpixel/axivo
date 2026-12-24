@@ -1,3 +1,5 @@
+import { countOf } from "@/shared/utils";
+import { recordTitle } from "@/shared/auth/record-title";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -9,6 +11,11 @@ import { AssetListCard } from "../../asset-list-card";
 import { ModelImageControl } from "../../catalog-dialogs";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("settings.view", "Asset model", async () => (await db.assetModel.findFirst({ where: { id, deletedAt: null }, select: { name: true } }))?.name);
+}
 
 /** Asset model detail: image, fieldset, and all assets of this model. */
 export default async function AssetModelDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -35,9 +42,9 @@ export default async function AssetModelDetailPage({ params }: { params: Promise
       <PageHeader
         title={model.name}
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=models" }, { label: "Asset Models", href: "/settings?tab=models" }, { label: model.name }]}
-        description={[model.manufacturer?.name, `${assets.length} asset(s)`].filter(Boolean).join(" · ")}
+        description={[model.manufacturer?.name, countOf(assets.length, "asset")].filter(Boolean).join(" · ")}
       />
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5">
           <Card>
             <CardHeader><CardTitle>Image</CardTitle></CardHeader>

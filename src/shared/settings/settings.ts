@@ -52,7 +52,7 @@ export const SETTING_KEYS = {
   /**
    * Addresses that receive renewal/expiry reminders for records that name none
    * of their own, so the common case - every reminder to one IT mailbox - is
-   * configured once instead of on every contract and licence.
+   * configured once instead of on every contract and license.
    */
   CONTRACT_ALERT_EMAILS: "contracts.alertEmails",
   LICENSE_ALERT_EMAILS: "licenses.alertEmails",

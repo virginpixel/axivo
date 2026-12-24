@@ -105,7 +105,7 @@ export function SortableTable({
 
   return (
     <div>
-      <Table className={className} empty={visible.length === 0 ? emptyMessage : undefined}>
+      <Table className={className} pinLast={columns.at(-1)?.key === "actions"} empty={visible.length === 0 ? emptyMessage : undefined}>
         <THead>
           <TR>
             {columns.map((column) => {

@@ -36,7 +36,7 @@ export function NotificationRowActions({
       {status === "QUEUED" ? (
         <Button
           variant="ghost" size="icon" loading={loading} aria-label="Cancel notification" title="Cancel"
-          onClick={() => run(() => cancelNotificationAction(notificationId), { successMessage: "Notification cancelled." })}
+          onClick={() => run(() => cancelNotificationAction(notificationId), { successMessage: "Notification cancelled.", confirm: { title: "Cancel this email?", message: "It is still waiting to be sent, and will not go out.", confirmLabel: "Cancel email", cancelLabel: "Keep it" } })}
         >
           <XCircle className="h-4 w-4 text-danger" />
         </Button>
@@ -55,6 +55,11 @@ export function ClearFailedButton() {
       onClick={() =>
         run(() => archiveFailedNotificationsAction(), {
           successMessage: "Failed notifications cleared from alerts.",
+          confirm: {
+            title: "Clear all failed emails?",
+            message: "They stop showing as alerts. They were not delivered, and clearing does not send them again.",
+            confirmLabel: "Clear failed",
+          },
         })
       }
     >
@@ -108,12 +113,12 @@ export function TemplateDialog({
       }}
     >
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Edit template ${template.key}`}>
+        <Button variant="ghost" size="icon" aria-label={`Edit template ${template.name}`}>
           <Pencil className="h-4 w-4" />
         </Button>
       </DialogTrigger>
       <DialogContent
-        title={`Edit template: ${template.key}`}
+        title={`Edit template: ${template.name}`}
         description="Saving creates a new template version; previously sent notifications remain unchanged."
         wide
       >

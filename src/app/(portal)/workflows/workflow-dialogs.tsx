@@ -133,7 +133,7 @@ export function WorkflowDialog({
         className="max-w-5xl"
       >
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="wf-company" required>Company</Label>
               <Select id="wf-company" value={companyId} disabled={!!workflow} onChange={(e) => setCompanyId(e.target.value)}>
@@ -194,7 +194,7 @@ export function WorkflowDialog({
                   {index < steps.length - 1 ? (
                     <span className="absolute bottom-0 left-[23px] top-11 w-px bg-border" aria-hidden />
                   ) : null}
-                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <Label htmlFor={`step-name-${index}`} className="text-xs">Step name</Label>
                       <Input
@@ -404,7 +404,7 @@ export function DelegationDialog({
               ))}
             </Select>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="del-from" required>Delegating approver</Label>
               <Select id="del-from" value={fromPersonId} onChange={(e) => setFromPersonId(e.target.value)}>

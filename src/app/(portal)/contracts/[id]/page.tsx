@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { recordTitle } from "@/shared/auth/record-title";
+import { companyWhere, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -15,6 +16,11 @@ import { deleteContractAction } from "@/modules/contracts/actions";
 import { VendorLink } from "@/shared/ui/vendor-link";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("contracts.view", "Contract", async (user) => (await db.contract.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { name: true } }))?.name);
+}
 
 /** Contract detail: overview, links and a Documents tab (per-year PDFs). */
 export default async function ContractDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -80,7 +86,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
         description={[contract.vendor.name, contract.category, contract.company.name].filter(Boolean).join(" · ")}
         actions={
           canManage ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
             <ContractRowActions
               contract={{
                 id: contract.id,
@@ -121,7 +127,7 @@ export default async function ContractDetailPage({ params }: { params: Promise<{
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <Card>
           <CardHeader><CardTitle>Overview</CardTitle></CardHeader>
           <CardContent>

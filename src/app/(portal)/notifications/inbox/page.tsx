@@ -3,7 +3,7 @@ import { requireUser } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader } from "@/shared/ui/page";
 import { EmptyState } from "@/shared/ui/table";
-import { formatDateTime } from "@/shared/utils";
+import { countOf, formatDateTime } from "@/shared/utils";
 import { MarkAllReadButton } from "./inbox-ui";
 
 export const metadata = { title: "My notifications" };
@@ -23,7 +23,7 @@ export default async function InboxPage() {
     <div>
       <PageHeader
         title="My notifications"
-        description={unread > 0 ? `${unread} unread notification(s).` : "You're all caught up."}
+        description={unread > 0 ? `${countOf(unread, "unread notification")}.` : "You're all caught up."}
         actions={unread > 0 ? <MarkAllReadButton /> : undefined}
       />
       {notifications.length === 0 ? (
@@ -33,7 +33,7 @@ export default async function InboxPage() {
           {notifications.map((notification) => (
             <li
               key={notification.id}
-              className={`rounded-lg border bg-card p-4 ${notification.readAt ? "opacity-70" : "border-primary/40"}`}
+              className={`rounded-lg border bg-card p-4 ${notification.readAt ? "bg-muted/40" : "border-primary/40"}`}
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -49,7 +49,7 @@ export default async function InboxPage() {
                   <p className="mt-1 text-xs text-muted-foreground">{formatDateTime(notification.createdAt)}</p>
                 </div>
                 {notification.link ? (
-                  <Link href={notification.link} className="shrink-0 text-sm text-link hover:underline">
+                  <Link href={notification.link} className="shrink-0 text-sm text-link underline decoration-link/40 underline-offset-4 hover:decoration-link">
                     Open
                   </Link>
                 ) : null}

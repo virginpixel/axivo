@@ -83,7 +83,7 @@ function AccountForm({ options, account, onClose }: { options: AccountOptions; a
 
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="sa-name" required>Name</Label>
           <Input id="sa-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />

@@ -1,3 +1,4 @@
+import { countOf } from "@/shared/utils";
 import { db, type DbClient } from "@/shared/db";
 import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
@@ -632,12 +633,12 @@ export async function deletePerson(context: AuditContext, id: string) {
   ]);
   if (sharedAccounts > 0) {
     throw new BusinessRuleError(
-      `${person.firstName} ${person.lastName} still uses ${sharedAccounts} shared account(s). Take them off those before deleting the record.`,
+      `${person.firstName} ${person.lastName} still uses ${countOf(sharedAccounts, "shared account")}. Take them off those before deleting the record.`,
     );
   }
   if (assets > 0 || apps > 0 || licenses > 0) {
     throw new BusinessRuleError(
-      `${person.firstName} ${person.lastName} still holds ${assets} asset(s), ${apps} application(s) and ${licenses} license(s). Run clearance or remove these before deleting the record.`,
+      `${person.firstName} ${person.lastName} still holds ${countOf(assets, "asset")}, ${countOf(apps, "application")} and ${countOf(licenses, "license")}. Run clearance or remove these before deleting the record.`,
     );
   }
   return db.$transaction(async (tx) => {

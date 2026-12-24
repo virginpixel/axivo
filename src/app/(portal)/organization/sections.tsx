@@ -76,7 +76,7 @@ export async function AssignmentManager({
               person: { sortValue: fullName(assignment.person), node: fullName(assignment.person) },
               email: { sortValue: assignment.person.email, node: assignment.person.email },
               ...(canManage
-                ? { actions: { node: <RemoveAssignmentButton assignmentId={assignment.id} /> } }
+                ? { actions: { node: <RemoveAssignmentButton assignmentId={assignment.id} personName={fullName(assignment.person)} roleName={assignment.approvalRole.name} /> } }
                 : {}),
             },
           }))}

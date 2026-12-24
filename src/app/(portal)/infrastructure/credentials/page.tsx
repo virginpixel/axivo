@@ -99,12 +99,9 @@ export default async function CredentialVaultPage({
 
       {sets.length === 0 ? (
         <EmptyState
-          title={q || params.company ? "Nothing matches" : "The vault is empty"}
-          description={
-            q || params.company
-              ? "Try another search."
-              : "Create a credential set for each login, or import a server list that has Username and Password columns."
-          }
+          noMatch={q || params.company ? { what: "logins", clearHref: "/infrastructure/credentials" } : null}
+          title="The vault is empty"
+          description="Create a credential set for each login, or import a server list that has Username and Password columns."
         />
       ) : (
         <SortableTable

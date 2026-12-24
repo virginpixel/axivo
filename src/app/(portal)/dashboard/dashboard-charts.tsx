@@ -48,7 +48,7 @@ export function StatusDonut({
   return (
     // A screen reader hears the figures, not only the title.
     <div
-      className="relative h-56 w-full"
+      className="relative h-56 w-full overflow-hidden"
       role="img"
       aria-label={`${ariaLabel}: ${nonEmpty.map((slice) => `${slice.value} ${slice.name}`).join(", ")}`}
     >
@@ -108,7 +108,7 @@ export function TicketTrend({ data }: { data: { week: string; raised: number; co
   }
   return (
     <div
-      className="h-56 w-full"
+      className="h-56 w-full overflow-hidden"
       role="img"
       aria-label={`Tickets each week: ${data.map((week) => `${week.week}, ${week.raised} raised, ${week.completed} completed`).join("; ")}`}
     >

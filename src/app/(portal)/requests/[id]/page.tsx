@@ -1,4 +1,5 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { recordTitle } from "@/shared/auth/record-title";
+import { companyWhere, isGlobal } from "@/shared/auth/scope";
 import { usableAt } from "@/shared/auth/sharing";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
@@ -21,6 +22,11 @@ import { listActiveRequestFieldsFor } from "@/modules/request-fields/service";
 import { requestPartyIds, resolveApprovers } from "@/modules/workflow/engine";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("requests.view", "Request", async (user) => (await db.request.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { requestNumber: true } }))?.requestNumber);
+}
 
 /** Request detail with per-item workflow progress and immutable timeline (SDS Doc 09 Ch9). */
 export default async function RequestDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -164,11 +170,11 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         breadcrumbs={[{ label: "Requests", href: "/requests" }, { label: request.requestNumber }]}
         description={`${request.form.name} · ${request.company.name}`}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Audit evidence: form, answers and the full approval trail. */}
             <a
               href={`/api/requests/${request.id}/pdf`}
-              className="inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium hover:bg-accent"
+              className="inline-flex h-9 items-center gap-2 rounded-full border border-input px-4 text-sm font-medium hover:bg-accent"
             >
               <FileDown className="h-4 w-4" /> Download PDF
             </a>
@@ -190,7 +196,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
         }
       />
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <div className="space-y-5 lg:col-span-2">
           <Card>
             <CardHeader>
@@ -200,7 +206,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
               </div>
             </CardHeader>
             <CardContent>
-              <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
                 <Detail
                   label="Requested by"
                   value={`${request.requesterName}${request.requesterEmployeeId ? ` (${request.requesterEmployeeId})` : ""} · ${request.requesterEmail}`}
@@ -225,7 +231,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                   <h3 className="mb-2 label-caps text-muted-foreground">
                     Submitted details
                   </h3>
-                  <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
                     {Object.entries(fieldData).map(([key, value]) => (
                       <Detail
                         key={key}
@@ -275,7 +281,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <dl className="grid gap-x-6 gap-y-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
                     <Detail label="Item type" value={enumLabel(item.itemType)} />
                     {/* Snapshots win: the live record may have been renamed or
                         deleted since the request was submitted. */}
@@ -326,11 +332,11 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                           <span
                             className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
                               step.status === "APPROVED"
-                                ? "bg-success text-white"
+                                ? "bg-success text-success-foreground"
                                 : step.status === "REJECTED"
                                   ? "bg-destructive text-white"
                                   : step.status === "ACTIVE"
-                                    ? "bg-warning text-white"
+                                    ? "bg-warning text-warning-foreground"
                                     : "bg-muted text-muted-foreground"
                             }`}
                             aria-hidden
@@ -362,7 +368,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                               if (names.length > 0) {
                                 return (
                                   <p className="mt-0.5 text-xs text-muted-foreground">
-                                    Approver(s): <NameList title="Other approvers" items={names} />
+                                    {names.length === 1 ? "Approver" : "Approvers"}: <NameList title="Other approvers" items={names} />
                                   </p>
                                 );
                               }

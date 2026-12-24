@@ -1,4 +1,6 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { countOf } from "@/shared/utils";
+import { recordTitle } from "@/shared/auth/record-title";
+import { companyWhere, isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -6,6 +8,11 @@ import { PageHeader } from "@/shared/ui/page";
 import { AssetListCard } from "../../asset-list-card";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  return recordTitle("settings.view", "Location", async (user) => (await db.location.findFirst({ where: { id, deletedAt: null, ...companyWhere(user) }, select: { name: true } }))?.name);
+}
 
 /** Asset location detail: all assets at the location. */
 export default async function LocationDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +36,7 @@ export default async function LocationDetailPage({ params }: { params: Promise<{
       <PageHeader
         title={location.name}
         breadcrumbs={[{ label: "Settings", href: "/settings?tab=locations" }, { label: "Asset Locations", href: "/settings?tab=locations" }, { label: location.name }]}
-        description={`${location.company.name} · ${assets.length} asset(s)`}
+        description={`${location.company.name} · ${countOf(assets.length, "asset")}`}
       />
       <AssetListCard
         title="Assets"

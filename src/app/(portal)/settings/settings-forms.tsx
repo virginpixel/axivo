@@ -54,7 +54,7 @@ export function SecuritySettingsForm({
         <CardDescription>Session, throttling, token and password settings.</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {fields.map((field) => (
             <div key={field.key}>
               <Label htmlFor={`sec-${field.key}`}>{field.label}</Label>
@@ -125,7 +125,7 @@ export function SmtpSettingsForm({
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <Label htmlFor="smtp-host" required>SMTP server</Label>
             <Input id="smtp-host" value={form.host} readOnly={readOnly} onChange={(e) => setForm({ ...form, host: e.target.value })} />
@@ -322,7 +322,7 @@ export function NotificationSettingsForm({
         <CardDescription>Reminder schedules for approvals, acknowledgements and renewals.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div>
             <Label htmlFor="not-approval">Approval reminder after (hours, 0 = off)</Label>
             <Input id="not-approval" type="number" value={form.reminderApprovalHours} readOnly={readOnly}
@@ -362,12 +362,12 @@ export function NotificationSettingsForm({
             <HelperText>Used for contracts that name no recipients of their own.</HelperText>
           </div>
           <div>
-            <Label htmlFor="not-license-alerts">Default licence alert recipients</Label>
+            <Label htmlFor="not-license-alerts">Default license alert recipients</Label>
             <Input id="not-license-alerts" value={form.licenseAlertText} readOnly={readOnly}
               onChange={(e) => setForm({ ...form, licenseAlertText: e.target.value })}
               placeholder="it@example.com, procurement@example.com" />
             <HelperText>
-              Used for licences that name none. With both blank, reminders fall back to the
+              Used for licenses that name none. With both blank, reminders fall back to the
               company&apos;s administrators.
             </HelperText>
           </div>
@@ -512,7 +512,7 @@ export function UploadSettingsForm({
   );
 }
 
-export function ForceLogoutButton({ sessionId }: { sessionId: string }) {
+export function ForceLogoutButton({ sessionId, name }: { sessionId: string; name: string }) {
   const { run, loading } = useAction();
   return (
     <Button
@@ -521,7 +521,16 @@ export function ForceLogoutButton({ sessionId }: { sessionId: string }) {
       loading={loading}
       aria-label="Force logout"
       title="Force logout"
-      onClick={() => run(() => forceLogoutSessionAction(sessionId), { successMessage: "Session revoked." })}
+      onClick={() =>
+        run(() => forceLogoutSessionAction(sessionId), {
+          successMessage: "Session revoked.",
+          confirm: {
+            title: `Sign ${name} out?`,
+            message: "This device is signed out now. Anything not saved there is lost.",
+            confirmLabel: "Sign out",
+          },
+        })
+      }
     >
       <LogOut className="h-4 w-4 text-danger" />
     </Button>
