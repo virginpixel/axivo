@@ -351,8 +351,15 @@ export async function updateDepartment(context: AuditContext, id: string, input:
     throw new BusinessRuleError("Departments cannot be moved between companies.");
   }
   await assertUniqueInCompany("department", input.companyId, input.name, id);
-  await assertHeadsAssignable(input.headPersonIds);
-  return db.$transaction(async (tx) => {
+  // A head who has left comes off with this save rather than stopping it.
+  const left = await db.departmentHead.findMany({
+    where: { departmentId: id, isActive: true, deletedAt: null, OR: [{ person: { isActive: false } }, { person: { deletedAt: { not: null } } }] },
+    select: { personId: true },
+  });
+  const leaverIds = left.map((head) => head.personId);
+  const headPersonIds = input.headPersonIds.filter((personId) => !leaverIds.includes(personId));
+  await assertHeadsAssignable(headPersonIds);
+  const updated = await db.$transaction(async (tx) => {
     const department = await tx.department.update({
       where: { id },
       data: {
@@ -361,7 +368,7 @@ export async function updateDepartment(context: AuditContext, id: string, input:
         updatedById: context.actorUserId ?? null,
       },
     });
-    await syncDepartmentHeads(context, tx, id, input.headPersonIds);
+    await syncDepartmentHeads(context, tx, id, headPersonIds);
     await recordAudit(
       { ...context, companyId: input.companyId },
       {
@@ -381,6 +388,20 @@ export async function updateDepartment(context: AuditContext, id: string, input:
     );
     return department;
   });
+  // Requests that reached this step with nobody to approve them go to the heads now.
+  const moved = headPersonIds.length > 0 ? await handOverApprovals(context, { leaverIds, departmentId: id }) : null;
+  return { department: updated, moved: moved ?? { moved: [], stuck: [] } };
+}
+
+/** The change itself is saved by now, so a failure here is logged, not shown as if it were not. */
+async function handOverApprovals(context: AuditContext, what: { leaverIds: string[]; departmentId: string }) {
+  const { moveWaitingApprovals } = await import("@/modules/workflow/leavers");
+  try {
+    return await moveWaitingApprovals(context, what);
+  } catch (error) {
+    console.error("[axivo] Department saved but its waiting approvals were not moved:", error);
+    return null;
+  }
 }
 
 export async function setDepartmentActive(context: AuditContext, id: string, isActive: boolean) {

@@ -30,7 +30,7 @@ import type {
 
 const MODULE = "workflow";
 
-const DEPARTMENT_ROLE_KEYS = new Set(["DEPARTMENT_HEAD", "ASSISTANT_DEPARTMENT_HEAD"]);
+export const DEPARTMENT_ROLE_KEYS = new Set(["DEPARTMENT_HEAD", "ASSISTANT_DEPARTMENT_HEAD"]);
 
 export interface ResolvedApprover {
   person: Person;
@@ -464,6 +464,12 @@ export async function activateStep(
       where: { id: instanceId },
       data: { status: "WAITING_APPROVAL", currentStepOrder: stepOrder },
     });
+    // A step coming back after a correction may still name somebody who left.
+    if (approvers.length > 0) {
+      await tx.approvalAssignment.deleteMany({
+        where: { workflowStepInstanceId: stepInstance.id, actedAt: null, person: { isActive: false } },
+      });
+    }
     for (const approver of approvers) {
       await tx.approvalAssignment.upsert({
         where: {
@@ -529,7 +535,7 @@ export async function activateStep(
 export async function sendApprovalEmails(
   context: AuditContext,
   stepInstanceId: string,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; /** Only these approvers; everyone still to act otherwise. */ personIds?: string[] } = {},
 ): Promise<void> {
   const stepInstance = await db.workflowStepInstance.findUnique({
     where: { id: stepInstanceId },
@@ -548,7 +554,8 @@ export async function sendApprovalEmails(
   }`;
 
   for (const assignment of stepInstance.assignments) {
-    if (assignment.actedAt) continue;
+    if (assignment.actedAt || !assignment.person.isActive) continue;
+    if (options.personIds && !options.personIds.includes(assignment.personId)) continue;
     const { token } = await issueToken({
       purpose: "APPROVAL_ACTION",
       email: assignment.person.email,

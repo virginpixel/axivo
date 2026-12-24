@@ -1,4 +1,4 @@
-import { chosenCompany, isGlobal } from "@/shared/auth/scope";
+import { companyWhere, chosenCompany, isGlobal } from "@/shared/auth/scope";
 import { usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -122,7 +122,7 @@ export default async function ApplicationsPage({
     }),
     db.applicationAssignment.count({ where: assignmentWhere }),
     db.workflow.findMany({
-      where: { deletedAt: null, isActive: true },
+      where: { deletedAt: null, isActive: true, ...companyWhere(user) },
       orderBy: { name: "asc" },
       select: { id: true, name: true, companyId: true },
     }),

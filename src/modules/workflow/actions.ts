@@ -70,9 +70,10 @@ export async function createDelegationAction(raw: unknown): Promise<ActionResult
   try {
     const { audit, user } = await requirePermission("workflows.manage");
     const input = parse(delegationSchema, raw);
-    assertInCompany(user, input.companyId, "Company");
+    await requireInScope(user, "person", input.fromPersonId);
+    await requireInScope(user, "person", input.toPersonId);
     const delegation = await definitions.createDelegation(audit, input);
-    revalidatePath("/workflows");
+    revalidatePath("/delegations");
     return ok({ id: delegation.id });
   } catch (error) {
     return toActionError(error);
@@ -84,7 +85,7 @@ export async function setDelegationActiveAction(id: string, isActive: boolean): 
     const { audit, user } = await requirePermission("workflows.manage");
     await requireInScope(user, "delegation", id);
     await definitions.setDelegationActive(audit, id, isActive);
-    revalidatePath("/workflows");
+    revalidatePath("/delegations");
     return ok(undefined);
   } catch (error) {
     return toActionError(error);

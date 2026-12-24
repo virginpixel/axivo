@@ -172,6 +172,18 @@ export const clearanceVerifySchema = z
     }
   });
 
+/** Who takes over each thing a leaver approved; null when nobody has been chosen yet. */
+export const clearanceCompleteSchema = z
+  .object({
+    clearanceId: uuidSchema,
+    finalStatus: z.enum(["RESIGNED", "TERMINATED"]),
+    replacements: z
+      .array(z.object({ dutyId: uuidSchema, personId: uuidSchema.nullable() }).strict())
+      .max(200)
+      .default([]),
+  })
+  .strict();
+
 export type AssetCategoryInput = z.infer<typeof assetCategorySchema>;
 export type AssetInput = z.infer<typeof assetSchema>;
 export type AssetAssignmentInput = z.infer<typeof assetAssignmentSchema>;
@@ -179,4 +191,5 @@ export type AssignmentCancelInput = z.infer<typeof assignmentCancelSchema>;
 export type MaintenanceInput = z.infer<typeof maintenanceSchema>;
 export type DisposalInput = z.infer<typeof disposalSchema>;
 export type AssetTransferInput = z.infer<typeof assetTransferSchema>;
+export type ClearanceCompleteInput = z.infer<typeof clearanceCompleteSchema>;
 export type ClearanceVerifyInput = z.infer<typeof clearanceVerifySchema>;

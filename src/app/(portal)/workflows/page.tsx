@@ -2,23 +2,20 @@ import { chosenCompany, isGlobal } from "@/shared/auth/scope";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader, Pagination } from "@/shared/ui/page";
-import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
+import { EmptyState } from "@/shared/ui/table";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
-import { fullName, formatDate } from "@/shared/utils";
 import { CompanyPill } from "@/shared/ui/filter-pill";
 import {
   WorkflowDialog,
   WorkflowToggleButton,
   WorkflowDeleteButton,
-  DelegationDialog,
-  DelegationToggleButton,
 } from "./workflow-dialogs";
 
 export const metadata = { title: "Workflows" };
 export const dynamic = "force-dynamic";
 
-/** Workflow definitions, versions and delegations (SDS Doc 13). */
+/** Workflow definitions and versions (SDS Doc 13). Delegations have their own page. */
 export default async function WorkflowsPage({
   searchParams,
 }: {
@@ -35,7 +32,7 @@ export default async function WorkflowsPage({
   const companyFilter = picked ? { companyId: picked } : {};
   const workflowWhere = { deletedAt: null, ...companyScope, ...companyFilter };
 
-  const [workflows, workflowTotal, approvalRoles, companies, delegations, people] = await Promise.all([
+  const [workflows, workflowTotal, approvalRoles, companies] = await Promise.all([
     db.workflow.findMany({
       where: workflowWhere,
       skip: (page - 1) * pageSize,
@@ -61,27 +58,7 @@ export default async function WorkflowsPage({
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
-    db.delegation.findMany({
-      where: { deletedAt: null, ...companyScope },
-      orderBy: { startDate: "desc" },
-      include: { fromPerson: true, toPerson: true, company: { select: { name: true } } },
-      take: 50,
-    }),
-    db.person.findMany({
-      where: { deletedAt: null, isActive: true, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
-      orderBy: { lastName: "asc" },
-      select: { id: true, firstName: true, lastName: true, companyId: true, employeeId: true },
-    }),
   ]);
-
-  const peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]> = {};
-  for (const person of people) {
-    (peopleByCompany[person.companyId] ??= []).push({
-      id: person.id,
-      name: fullName(person),
-      hint: person.employeeId,
-    });
-  }
 
   return (
     <div>
@@ -194,55 +171,6 @@ export default async function WorkflowsPage({
         </div>
       )}
 
-      <section aria-label="Delegations" className="mt-8">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Approval delegations</h2>
-          {canManage ? <DelegationDialog companies={companies} peopleByCompany={peopleByCompany} /> : null}
-        </div>
-        {delegations.length === 0 ? (
-          <EmptyState
-            title="No delegations"
-            description="Let someone approve for an approver between two dates."
-          />
-        ) : (
-          <Table pinLast>
-            <THead>
-              <TR>
-                <TH>Company</TH><TH>From</TH><TH>To</TH><TH>Period</TH><TH>Status</TH>
-                {canManage ? <TH className="text-right">Actions</TH> : null}
-              </TR>
-            </THead>
-            <TBody>
-              {delegations.map((delegation) => {
-                const now = new Date();
-                const status = !delegation.isActive
-                  ? "CANCELLED"
-                  : delegation.endDate < now
-                    ? "EXPIRED"
-                    : delegation.startDate > now
-                      ? "PENDING"
-                      : "ACTIVE";
-                return (
-                  <TR key={delegation.id}>
-                    <TD>{delegation.company.name}</TD>
-                    <TD>{fullName(delegation.fromPerson)}</TD>
-                    <TD>{fullName(delegation.toPerson)}</TD>
-                    <TD className="text-xs">
-                      {formatDate(delegation.startDate)} → {formatDate(delegation.endDate)}
-                    </TD>
-                    <TD><StatusBadge status={status} /></TD>
-                    {canManage ? (
-                      <TD className="text-right">
-                        <DelegationToggleButton id={delegation.id} isActive={delegation.isActive} />
-                      </TD>
-                    ) : null}
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        )}
-      </section>
       <Pagination
         page={page}
         pageCount={Math.max(1, Math.ceil(workflowTotal / pageSize))}

@@ -44,7 +44,7 @@ import { NO_CHECKS, ResetChecks, resetConfirmed, Tick, type Checks } from "../li
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { Badge, StatusBadge } from "@/shared/ui/badge";
 import { CUSTOM_FIELD_PLACEHOLDERS, type CustomFieldFormat } from "@/modules/catalogs/format";
-import { cn, todayForInput } from "@/shared/utils";
+import { cn, countOf, todayForInput } from "@/shared/utils";
 import { CancelAssignmentDialog } from "./cancel-assignment";
 import type { ActionResult } from "@/shared/errors";
 
@@ -1081,12 +1081,29 @@ export interface ClearanceSharedAccounts {
   people: PersonOption[];
 }
 
+/** What the leaver approves, for whoever takes it over (Doc 11 Ch7). */
+export interface ClearanceApprovals {
+  duties: {
+    id: string;
+    kind: "DEPARTMENT" | "ROLE";
+    name: string;
+    companyName: string;
+    others: string[];
+    /** Choosing needs the same rights as setting a department head or an approver. */
+    canChoose: boolean;
+  }[];
+  /** They also approve at a company this user does not cover. */
+  elsewhere: boolean;
+  people: { value: string; label: string; hint: string }[];
+}
+
 export function ClearancePanel({
   clearanceId,
   personName,
   personEmail,
   items,
   sharedAccounts,
+  approvals,
   canManage,
 }: {
   clearanceId: string;
@@ -1095,12 +1112,20 @@ export function ClearancePanel({
   personEmail: string;
   items: ClearanceItemView[];
   sharedAccounts: ClearanceSharedAccounts;
+  approvals: ClearanceApprovals;
   canManage: boolean;
 }) {
-  const { run, loading } = useAction();
+  const { run, loading, fieldErrors } = useAction();
+  const { toast } = useToast();
+  // Who takes over each thing they approve: a person, null for nobody yet.
+  const [takeOver, setTakeOver] = useState<Record<string, string | null | undefined>>({});
   const { run: runCancel, loading: cancelling } = useAction();
   const [finalStatus, setFinalStatus] = useState<"RESIGNED" | "TERMINATED">("RESIGNED");
-  const allVerified = items.every((item) => item.status !== "PENDING") && sharedAccounts.waiting.length === 0;
+  const allVerified =
+    items.every((item) => item.status !== "PENDING") &&
+    sharedAccounts.waiting.length === 0 &&
+    approvals.duties.every((duty) => takeOver[duty.id] !== undefined);
+  const nothingHeld = items.length === 0 && sharedAccounts.waiting.length === 0;
 
   const groups: { kind: ClearanceItemView["kind"]; title: string }[] = [
     { kind: "ASSET", title: "Assets" },
@@ -1148,9 +1173,25 @@ export function ClearancePanel({
               loading={loading}
               disabled={!allVerified}
               onClick={() =>
-                run(() => completeClearanceAction(clearanceId, finalStatus), {
-                  successMessage: "Clearance completed; document archived.",
-                })
+                run(
+                  () =>
+                    completeClearanceAction({
+                      clearanceId,
+                      finalStatus,
+                      replacements: approvals.duties.map((duty) => ({ dutyId: duty.id, personId: takeOver[duty.id] ?? null })),
+                    }),
+                  {
+                    onSuccess: ({ moved, stuck }) => {
+                      toast(
+                        "success",
+                        `Clearance completed; document archived.${moved.length > 0 ? ` ${countOf(moved.length, "waiting request")} sent to the new approver.` : ""}`,
+                      );
+                      if (stuck.length > 0) {
+                        toast("warning", `Nobody can approve ${stuck.join(", ")} yet. Open the request and transfer the approval.`);
+                      }
+                    },
+                  },
+                )
               }
             >
               Complete clearance
@@ -1158,8 +1199,36 @@ export function ClearancePanel({
           </div>
         ) : null}
       </div>
-      {items.length === 0 && sharedAccounts.waiting.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No open assignments. Clearance can be completed immediately.</p>
+      {approvals.duties.length > 0 || approvals.elsewhere ? (
+        <div className={nothingHeld ? undefined : "mb-4"}>
+          <h4 className="mb-1.5 label-caps text-muted-foreground">Approvals</h4>
+          <p className="mb-2 text-sm text-muted-foreground">
+            {personName} approves requests. Choose who takes over; requests already waiting on them go to that person.
+          </p>
+          <ul className="space-y-2">
+            {approvals.duties.map((duty) => (
+              <ReplacementRow
+                key={duty.id}
+                duty={duty}
+                people={approvals.people}
+                value={takeOver[duty.id]}
+                onChange={(value) => setTakeOver((current) => ({ ...current, [duty.id]: value }))}
+                error={fieldErrors[`replacement-${duty.id}`]}
+                canManage={canManage}
+              />
+            ))}
+          </ul>
+          {approvals.elsewhere ? (
+            <p className="mt-2 text-sm text-muted-foreground">
+              They also approve at a company you do not cover. Someone who covers it needs to choose the replacement there.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {nothingHeld ? (
+        approvals.duties.length > 0 ? null : (
+          <p className="text-sm text-muted-foreground">No open assignments. Clearance can be completed immediately.</p>
+        )
       ) : (
         <div className="space-y-4">
           {groups.map((group) => {
@@ -1194,6 +1263,65 @@ export function ClearancePanel({
         </div>
       )}
     </div>
+  );
+}
+
+/** Who approves in the leaver's place for one department or approval role. */
+function ReplacementRow({
+  duty,
+  people,
+  value,
+  onChange,
+  error,
+  canManage,
+}: {
+  duty: ClearanceApprovals["duties"][number];
+  people: ClearanceApprovals["people"];
+  /** A person, null for nobody yet, undefined until answered. */
+  value: string | null | undefined;
+  onChange: (value: string | null | undefined) => void;
+  error?: string;
+  canManage: boolean;
+}) {
+  const fieldId = `clr-replacement-${duty.id}`;
+  const what = duty.kind === "DEPARTMENT" ? "Department head" : "Approval role";
+  return (
+    <li className="space-y-3 rounded-md border bg-card p-2.5 text-sm">
+      <div>
+        <p className="font-medium">{duty.name}</p>
+        <p className="break-words text-xs text-muted-foreground">
+          {what} · {duty.companyName}
+          {duty.others.length > 0 ? <> · also <NameList title="Also approves" items={duty.others} /></> : null}
+        </p>
+      </div>
+      {canManage ? (
+        <>
+          {duty.canChoose ? (
+            <div>
+              <Label htmlFor={fieldId} required={value !== null}>Replacement</Label>
+              <Combobox
+                id={fieldId}
+                value={value ?? ""}
+                placeholder="Search by name or employee ID…"
+                options={people}
+                disabled={value === null}
+                onChange={(next) => onChange(next || undefined)}
+              />
+              <FieldError message={error} />
+            </div>
+          ) : (
+            <HelperText>
+              {duty.kind === "DEPARTMENT"
+                ? "You can't choose department heads. Someone who can sets it under Organization."
+                : "You can't choose approvers. A System Administrator sets it under Organization."}
+            </HelperText>
+          )}
+          <Tick checked={value === null} onChange={(none) => onChange(none ? null : undefined)}>
+            {duty.others.length > 0 ? "No replacement needed" : "No replacement yet"}
+          </Tick>
+        </>
+      ) : null}
+    </li>
   );
 }
 

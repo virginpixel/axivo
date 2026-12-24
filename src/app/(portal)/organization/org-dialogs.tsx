@@ -25,6 +25,9 @@ import {
 } from "@/modules/organization/actions";
 import { Combobox } from "@/shared/ui/combobox";
 import { useAction } from "@/shared/ui/use-action";
+import { useToast } from "@/shared/ui/toast";
+import { countOf } from "@/shared/utils";
+import type { ActionResult } from "@/shared/errors";
 import { Button } from "@/shared/ui/button";
 import { Input, Textarea, Select, Label, FieldError, HelperText } from "@/shared/ui/input";
 import { MultiSelect } from "@/shared/ui/multi-select";
@@ -184,16 +187,19 @@ export function DepartmentDialog({
     companyId: string;
     name: string;
     description: string | null;
-    headPersonIds: string[];
+    heads: { id: string; name: string }[];
+    /** Heads who no longer work here; saving takes them off. */
+    left: string[];
   };
 }) {
   const { run, loading, fieldErrors, setFieldErrors } = useAction();
+  const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const initial = () => ({
     companyId: department?.companyId ?? companies[0]?.id ?? "",
     name: department?.name ?? "",
     description: department?.description ?? "",
-    headPersonIds: department?.headPersonIds ?? [],
+    headPersonIds: department?.heads.map((head) => head.id) ?? [],
   });
   const [form, setForm] = useState(initial);
   // Heads are picked from every company: one manager often heads the same
@@ -203,6 +209,13 @@ export function DepartmentDialog({
     label: person.name,
     hint: `${person.employeeId} · ${person.companyName}`,
   }));
+  // A head from a company you do not cover is not in that list, but stays until taken off.
+  for (const head of department?.heads ?? []) {
+    if (!headOptions.some((option) => option.value === head.id)) {
+      headOptions.push({ value: head.id, label: head.name, hint: "Another company" });
+    }
+  }
+  const left = department?.left ?? [];
 
   async function submit() {
     const payload = {
@@ -212,10 +225,16 @@ export function DepartmentDialog({
       headPersonIds: form.headPersonIds,
     };
     await run(
-      () => (department ? updateDepartmentAction(department.id, payload) : createDepartmentAction(payload)),
+      async (): Promise<ActionResult<{ id: string; moved?: number }>> =>
+        department ? updateDepartmentAction(department.id, payload) : createDepartmentAction(payload),
       {
-        successMessage: department ? "Department updated." : "Department created.",
-        onSuccess: () => setOpen(false),
+        onSuccess: ({ moved }) => {
+          toast(
+            "success",
+            `${department ? "Department updated." : "Department created."}${moved ? ` ${countOf(moved, "waiting request")} sent to the new approver.` : ""}`,
+          );
+          setOpen(false);
+        },
       },
     );
   }
@@ -272,6 +291,12 @@ export function DepartmentDialog({
           </div>
           <div>
             <Label htmlFor="dept-heads">Department heads</Label>
+            {left.length > 0 ? (
+              <p className="mb-2 rounded-lg border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+                {left.join(", ")} {left.length === 1 ? "has" : "have"} left and will be taken off when you save. Requests
+                waiting on this department go to the heads you pick.
+              </p>
+            ) : null}
             <MultiSelect
               id="dept-heads"
               options={headOptions}

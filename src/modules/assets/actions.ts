@@ -2,7 +2,7 @@
 
 import { pictureExtension } from "@/shared/images";
 import { recordAudit } from "@/shared/audit/audit";
-import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
+import { assertInCompany, coversCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, BusinessRuleError, NotFoundError, type ActionResult } from "@/shared/errors";
@@ -22,6 +22,7 @@ import {
   disposalSchema,
   assetTransferSchema,
   clearanceVerifySchema,
+  clearanceCompleteSchema,
 } from "./validators";
 
 /** Assets server actions (SDS Doc 11). */
@@ -376,17 +377,33 @@ export async function leaveSharedAccountAction(raw: unknown): Promise<ActionResu
   }
 }
 
-export async function completeClearanceAction(
-  clearanceId: string,
-  finalStatus: "RESIGNED" | "TERMINATED",
-): Promise<ActionResult<undefined>> {
+/**
+ * Complete a clearance and hand on what the leaver approved. Choosing who takes
+ * over needs the same rights as choosing a department head or an approver, and
+ * covers only the user's own properties.
+ */
+export async function completeClearanceAction(raw: unknown): Promise<ActionResult<{ moved: string[]; stuck: string[] }>> {
   try {
     const { audit, user } = await requirePermission("assets.assignments.manage");
-    await requireInScope(user, "clearance", clearanceId);
-    await service.completeClearance(audit, clearanceId, finalStatus);
+    const input = parse(clearanceCompleteSchema, raw);
+    await requireInScope(user, "clearance", input.clearanceId);
+    await requireAllInScope(user, "person", input.replacements.flatMap((row) => row.personId ?? []));
+    const { moved, stuck } = await service.completeClearance(audit, input.clearanceId, input.finalStatus, {
+      replacements: input.replacements,
+      covers: (companyId) => coversCompany(user, companyId),
+      mayChoose: {
+        DEPARTMENT: user.permissions.has("organization.manage"),
+        ROLE: user.permissions.has("organization.approvalRoles.manage"),
+      },
+    });
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
-    return ok(undefined);
+    revalidatePath("/organization");
+    revalidatePath("/requests");
+    const covered = (rows: { requestNumber: string; companyId: string }[]) => [
+      ...new Set(rows.filter((row) => coversCompany(user, row.companyId)).map((row) => row.requestNumber)),
+    ];
+    return ok({ moved: covered(moved), stuck: covered(stuck) });
   } catch (error) {
     return toActionError(error);
   }

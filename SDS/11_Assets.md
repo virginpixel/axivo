@@ -450,6 +450,9 @@ The document includes:
 - Shared accounts the employee uses are listed. Clearance cannot be completed until they are off every one.
 - While others still use it, IT confirms the password and MFA reset and that the others have the new details. If nobody else does, IT picks new users, puts it on hold or closes it. Closing is left to those who cover the property it belongs to.
 - Taking somebody off a shared account happens at once and stays done if the clearance is cancelled, because the password has been reset by then.
+- When the employee heads a department or holds an approval role, IT is warned before the clearance starts. Each one needs a replacement, or a tick that there is nobody yet, before the clearance can be completed (Document 06 Chapter 7).
+- Choosing a replacement needs the same rights as setting a department head or an approver. Departments and roles of a property the user does not cover are left to those who cover it.
+- Resigned and Terminated are set only by completing a clearance.
 - The clearance document lists what was done with each license and shared account, and by whom.
 
 ---

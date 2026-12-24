@@ -2,6 +2,7 @@
 
 import { assertInCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
+import { db } from "@/shared/db";
 import { requirePermission } from "@/shared/auth/guard";
 import { ok, toActionError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
@@ -148,16 +149,22 @@ export async function createDepartmentAction(raw: unknown): Promise<ActionResult
   }
 }
 
-export async function updateDepartmentAction(id: string, raw: unknown): Promise<ActionResult<{ id: string }>> {
+export async function updateDepartmentAction(id: string, raw: unknown): Promise<ActionResult<{ id: string; moved: number }>> {
   try {
     const { audit, user } = await requirePermission("organization.manage");
     await requireInScope(user, "department", id);
     const input = parse(departmentSchema, raw);
     assertInCompany(user, input.companyId, "Company");
-    await requireAllInScope(user, "person", input.headPersonIds);
-    const department = await service.updateDepartment(audit, id, input);
+    // A head from a property the user does not cover can stay, but not be added.
+    const heads = await db.departmentHead.findMany({
+      where: { departmentId: id, isActive: true, deletedAt: null },
+      select: { personId: true },
+    });
+    const current = new Set(heads.map((head) => head.personId));
+    await requireAllInScope(user, "person", input.headPersonIds.filter((personId) => !current.has(personId)));
+    const { department, moved } = await service.updateDepartment(audit, id, input);
     revalidatePath("/organization");
-    return ok({ id: department.id });
+    return ok({ id: department.id, moved: moved.moved.length });
   } catch (error) {
     return toActionError(error);
   }

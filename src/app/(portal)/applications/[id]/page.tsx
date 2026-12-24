@@ -1,5 +1,5 @@
 import { recordTitle } from "@/shared/auth/record-title";
-import { coversCompany, isGlobal } from "@/shared/auth/scope";
+import { companyWhere, coversCompany, isGlobal } from "@/shared/auth/scope";
 import { isUsableAt, usableAt } from "@/shared/auth/sharing";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -127,7 +127,7 @@ export default async function ApplicationDetailPage({
         include: { person: true, applicationRole: { select: { name: true } } },
       }),
       listRequestFields({ applicationId: id }),
-      db.workflow.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
+      db.workflow.findMany({ where: { deletedAt: null, isActive: true, ...companyWhere(user) }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
       db.contract.findMany({
         where: { id: { in: contractLinks.map((l) => l.contractId) }, deletedAt: null },
         orderBy: { name: "asc" },

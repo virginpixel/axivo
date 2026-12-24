@@ -4,7 +4,8 @@ import { countOf, formatDate, formatDateTimeWithZone } from "@/shared/utils";
 import { recordAudit, diffRecords, withVendorName, type AuditContext } from "@/shared/audit/audit";
 import { signatureHash } from "@/shared/audit/signature";
 import { handoverTerms, HANDOVER_TERMS_VERSION } from "./handover-terms";
-import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
+import { approverDuties, moveWaitingApprovals, replaceApprover, type ApproverDuty, type DutyKind, type MovedApprovals } from "@/modules/workflow/leavers";
 import { assertCanHold, holdForReplacement } from "@/modules/licenses/shared-accounts";
 import { createGeneratedPdf } from "@/modules/documents/service";
 import { renderPdf } from "@/shared/pdf/pdf";
@@ -1272,11 +1273,45 @@ export async function undoClearanceItem(context: AuditContext, clearanceItemId: 
   );
 }
 
+interface TakeOver {
+  /** One answer for each thing they approve: who takes over, or null for nobody yet. */
+  replacements: { dutyId: string; personId: string | null }[];
+  /** The properties the user may change; the rest is left to those who cover them. */
+  covers: (companyId: string) => boolean;
+  mayChoose: Record<DutyKind, boolean>;
+}
+
+/** Match every answer to what the leaver approves today, and check who was picked. */
+async function resolveReplacements(leaverId: string, takeOver: TakeOver) {
+  const duties = (await approverDuties(leaverId)).filter((duty) => takeOver.covers(duty.companyId));
+  const answers = new Map(takeOver.replacements.map((row) => [row.dutyId, row.personId]));
+  const people = await db.person.findMany({
+    where: {
+      id: { in: [...answers.values()].filter((id): id is string => !!id), not: leaverId },
+      isActive: true,
+      deletedAt: null,
+    },
+  });
+  const errors: Record<string, string> = {};
+  const chosen: { duty: ApproverDuty; person: (typeof people)[number] | null }[] = [];
+  for (const duty of duties) {
+    const personId = answers.get(duty.id);
+    const person = people.find((row) => row.id === personId) ?? null;
+    if (personId === undefined) errors[`replacement-${duty.id}`] = `Choose who takes over ${duty.name}, or tick that there is nobody yet.`;
+    else if (personId && !takeOver.mayChoose[duty.kind]) throw new AuthorizationError(`You can't choose who takes over ${duty.name}.`);
+    else if (personId && !person) errors[`replacement-${duty.id}`] = "Pick someone who still works here.";
+    else chosen.push({ duty, person });
+  }
+  if (Object.keys(errors).length > 0) throw new ValidationError(undefined, errors);
+  return chosen;
+}
+
 export async function completeClearance(
   context: AuditContext,
   clearanceId: string,
-  finalStatus: "RESIGNED" | "TERMINATED" = "RESIGNED",
-) {
+  finalStatus: "RESIGNED" | "TERMINATED",
+  takeOver: TakeOver,
+): Promise<MovedApprovals> {
   const clearance = await db.clearance.findFirst({
     where: { id: clearanceId },
     include: {
@@ -1312,6 +1347,8 @@ export async function completeClearance(
       `This employee still uses ${countOf(sharedAccounts, "shared account")}. Take them off each one before completing clearance.`,
     );
   }
+
+  const replacements = await resolveReplacements(clearance.personId, takeOver);
 
   // Licenses kept for the replacement, by the address they stay with. One
   // removed by hand in the meantime is no longer there to keep.
@@ -1353,6 +1390,7 @@ export async function completeClearance(
         });
       }
     }
+    for (const { duty, person } of replacements) await replaceApprover(context, tx, duty, clearance.person, person);
     // The departing employee's status is set to the chosen outcome.
     await tx.person.update({
       where: { id: clearance.personId },
@@ -1370,6 +1408,15 @@ export async function completeClearance(
       tx,
     );
   });
+
+  // Requests waiting on them go to whoever approves now. The clearance is done
+  // by this point, so a failure is logged rather than shown as if it were not.
+  let approvals: MovedApprovals = { moved: [], stuck: [] };
+  try {
+    approvals = await moveWaitingApprovals(context, { leaverIds: [clearance.personId] });
+  } catch (error) {
+    console.error("[axivo] Clearance completed but waiting approvals were not moved:", error);
+  }
 
   // Generate the permanent clearance document after commit. A failure here must
   // not surface as an error - the clearance is already completed in the database.
@@ -1434,7 +1481,7 @@ export async function completeClearance(
   } catch (error) {
     console.error("[axivo] Clearance completed but document generation failed:", error);
   }
-  return clearance.id;
+  return approvals;
 }
 
 // ---------------------------------------------------------------------------

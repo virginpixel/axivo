@@ -248,20 +248,25 @@ export async function deleteWorkflow(context: AuditContext, id: string) {
   });
 }
 
+/**
+ * A delegation belongs to the company of the approver who gives it. The
+ * delegate may work at another one, as a department head may.
+ */
 export async function createDelegation(context: AuditContext, input: DelegationInput) {
   const [fromPerson, toPerson] = await Promise.all([
-    db.person.findFirst({ where: { id: input.fromPersonId, companyId: input.companyId, deletedAt: null, isActive: true } }),
-    db.person.findFirst({ where: { id: input.toPersonId, companyId: input.companyId, deletedAt: null, isActive: true } }),
+    db.person.findFirst({ where: { id: input.fromPersonId, deletedAt: null, isActive: true } }),
+    db.person.findFirst({ where: { id: input.toPersonId, deletedAt: null, isActive: true } }),
   ]);
-  if (!fromPerson || !toPerson) {
-    throw new BusinessRuleError("Both people must be active members of the selected company.");
-  }
+  const gone = "Pick someone who still works here.";
+  if (!fromPerson) throw new ValidationError(undefined, { fromPersonId: gone });
+  if (!toPerson) throw new ValidationError(undefined, { toPersonId: gone });
+  const companyId = fromPerson.companyId;
   return db.$transaction(async (tx) => {
     const delegation = await tx.delegation.create({
-      data: { ...input, createdById: context.actorUserId ?? null },
+      data: { ...input, companyId, createdById: context.actorUserId ?? null },
     });
     await recordAudit(
-      { ...context, companyId: input.companyId },
+      { ...context, companyId },
       {
         module: MODULE,
         eventType: "delegation.created",

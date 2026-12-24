@@ -160,9 +160,17 @@ export async function createPerson(context: AuditContext, input: PersonInput) {
   });
 }
 
+/** Leaving goes through a clearance, which settles everything they held and approved. */
+function assertLeavesByClearance(wasActive: boolean, status: EmploymentStatus): void {
+  if (wasActive && INACTIVE_EMPLOYMENT_STATUSES.includes(status)) {
+    throw new BusinessRuleError("Resigned and Terminated are set by completing a clearance.");
+  }
+}
+
 export async function updatePerson(context: AuditContext, id: string, input: PersonInput) {
   const existing = await db.person.findFirst({ where: { id, deletedAt: null } });
   if (!existing) throw new NotFoundError("Employee not found.");
+  assertLeavesByClearance(existing.isActive, input.employmentStatus);
   if (existing.companyId !== input.companyId) {
     throw new BusinessRuleError("Use the company transfer function to move employees between companies.");
   }
@@ -262,6 +270,7 @@ export async function setEmploymentStatus(
 ) {
   const existing = await db.person.findFirst({ where: { id, deletedAt: null } });
   if (!existing) throw new NotFoundError("Employee not found.");
+  assertLeavesByClearance(existing.isActive, status);
   const isActive = !INACTIVE_EMPLOYMENT_STATUSES.includes(status);
   return db.$transaction(async (tx) => {
     const person = await tx.person.update({

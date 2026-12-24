@@ -250,7 +250,7 @@ async function DepartmentsSection({
   activeFilter: object;
   canManage: boolean;
 }) {
-  const departments = await db.department.findMany({
+  const rows = await db.department.findMany({
     where: { deletedAt: null, companyId: { in: companyIds }, ...nameFilter, ...activeFilter },
     orderBy: { name: "asc" },
     include: {
@@ -261,6 +261,11 @@ async function DepartmentsSection({
       },
       _count: { select: { people: { where: { deletedAt: null, isActive: true } } } },
     },
+  });
+  // A head who has left approves nothing, so they do not count as one here.
+  const departments = rows.map(({ departmentHeads, ...department }) => {
+    const working = (head: (typeof departmentHeads)[number]) => head.person.isActive && !head.person.deletedAt;
+    return { ...department, heads: departmentHeads.filter(working), left: departmentHeads.filter((head) => !working(head)) };
   });
 
   return (
@@ -291,12 +296,12 @@ async function DepartmentsSection({
               name: { sortValue: department.name, node: department.name, className: "font-medium" },
               company: { sortValue: department.company.name, node: department.company.name },
               heads: {
-                sortValue: department.departmentHeads.length,
+                sortValue: department.heads.length,
                 node:
-                  department.departmentHeads.length === 0 ? (
+                  department.heads.length === 0 ? (
                     <span className="text-xs text-danger">None (approvals cannot resolve)</span>
                   ) : (
-                    <NameList title="Other heads" items={department.departmentHeads.map((head) => fullName(head.person))} />
+                    <NameList title="Other heads" items={department.heads.map((head) => fullName(head.person))} />
                   ),
               },
               people: { sortValue: department._count.people, node: department._count.people, className: "text-right" },
@@ -315,7 +320,8 @@ async function DepartmentsSection({
                         companyId: department.companyId,
                         name: department.name,
                         description: department.description,
-                        headPersonIds: department.departmentHeads.map((head) => head.personId),
+                        heads: department.heads.map((head) => ({ id: head.personId, name: fullName(head.person) })),
+                        left: department.left.map((head) => fullName(head.person)),
                       }}
                     />
                     <ToggleActiveButton entity="department" id={department.id} isActive={department.isActive} />

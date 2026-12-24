@@ -11,9 +11,10 @@ import {
 } from "@/modules/assets/actions";
 import { removePersonDocumentAction } from "@/modules/people/actions";
 import { useAction } from "@/shared/ui/use-action";
+import type { ConfirmRequest } from "@/shared/ui/confirm";
 import { Button } from "@/shared/ui/button";
 import { Dialog, DialogContent } from "@/shared/ui/dialog";
-import { ClearancePanel, type ClearanceItemView, type ClearanceSharedAccounts } from "../../assets/asset-dialogs";
+import { ClearancePanel, type ClearanceApprovals, type ClearanceItemView, type ClearanceSharedAccounts } from "../../assets/asset-dialogs";
 
 export interface AssignedAsset {
   assignmentId: string;
@@ -34,6 +35,7 @@ export function ClearanceControl({
   personEmail,
   clearance,
   sharedAccounts,
+  approvals,
   canManage,
 }: {
   personId: string;
@@ -41,6 +43,7 @@ export function ClearanceControl({
   personEmail: string;
   clearance: { id: string; items: ClearanceItemView[] } | null;
   sharedAccounts: ClearanceSharedAccounts;
+  approvals: ClearanceApprovals;
   canManage: boolean;
 }) {
   const { run, loading } = useAction();
@@ -59,7 +62,7 @@ export function ClearanceControl({
     <>
       {clearance ? (
         <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
-          <ClipboardCheck className="h-4 w-4" /> Manage clearance ({clearance.items.length + sharedAccounts.waiting.length})
+          <ClipboardCheck className="h-4 w-4" /> Manage clearance ({clearance.items.length + sharedAccounts.waiting.length + approvals.duties.length})
         </Button>
       ) : (
         <Button
@@ -69,6 +72,7 @@ export function ClearanceControl({
           onClick={() =>
             run(() => startClearanceAction(personId), {
               successMessage: "Clearance started.",
+              confirm: approverWarning(personName, approvals),
               onSuccess: () => setOpenWhenReady(true),
             })
           }
@@ -85,6 +89,7 @@ export function ClearanceControl({
               personEmail={personEmail}
               items={clearance.items}
               sharedAccounts={sharedAccounts}
+              approvals={approvals}
               canManage={canManage}
             />
           ) : null}
@@ -92,6 +97,25 @@ export function ClearanceControl({
       </Dialog>
     </>
   );
+}
+
+/** Said before a clearance starts for somebody requests are waiting on, or may be. */
+function approverWarning(personName: string, { duties, elsewhere }: ClearanceApprovals): ConfirmRequest | undefined {
+  if (duties.length === 0 && !elsewhere) return undefined;
+  const named = (kind: "DEPARTMENT" | "ROLE") =>
+    duties.filter((duty) => duty.kind === kind).map((duty) => `${duty.name} (${duty.companyName})`).join(", ");
+  const [departments, roles] = [named("DEPARTMENT"), named("ROLE")];
+  return {
+    title: departments ? `${personName} is a department head` : `${personName} approves requests`,
+    message: [
+      departments ? `Head of: ${departments}.` : "",
+      roles ? `Approval roles: ${roles}.` : "",
+      duties.length > 0 ? "You choose who takes over before the clearance can be completed." : "",
+      elsewhere ? "They also approve at a company you do not cover." : "",
+    ].filter(Boolean).join(" "),
+    confirmLabel: "Start clearance",
+    destructive: false,
+  };
 }
 
 /**

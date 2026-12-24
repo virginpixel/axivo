@@ -35,6 +35,7 @@ import { PropertyAccessDialog, TicketAccessSwitch } from "./ticket-access";
 import { companyWhere, coversCompany, isGlobal as coversEvery, isSystemAdministrator } from "@/shared/auth/scope";
 import { accessFor } from "@/shared/auth/access";
 import { isUsableAt, usableAt } from "@/shared/auth/sharing";
+import { approverDuties } from "@/modules/workflow/leavers";
 import { heldForPosition } from "@/modules/licenses/shared-accounts";
 import { GiveAccountButton } from "../../licenses/shared-accounts/shared-account-dialogs";
 
@@ -113,12 +114,19 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       licenseAssignments: { where: { deletedAt: null, status: { not: "REMOVED" } }, include: { license: { select: { name: true } } } },
     },
   });
+  // What they approve, so a clearance can hand it to somebody else.
+  const allDuties = canManageAssets && person.isActive ? await approverDuties(person.id) : [];
+  const duties = allDuties.filter((duty) => coversCompany(user, duty.companyId));
+  const mayChoose = {
+    DEPARTMENT: user.permissions.has("organization.manage"),
+    ROLE: user.permissions.has("organization.approvalRoles.manage"),
+  };
   const otherPeople =
-    openClearance && canManageAssets && sharedAccounts.length > 0
+    openClearance && canManageAssets && (sharedAccounts.length > 0 || duties.length > 0)
       ? await db.person.findMany({
           where: { deletedAt: null, isActive: true, id: { not: person.id }, ...companyWhere(user) },
           orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
-          select: { id: true, firstName: true, lastName: true, company: { select: { name: true } } },
+          select: { id: true, firstName: true, lastName: true, employeeId: true, company: { select: { name: true } } },
         })
       : [];
 
@@ -394,9 +402,9 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       where: { deletedAt: null, ...(coversEvery(user) ? {} : { id: { in: user.companyIds } }) },
       orderBy: { name: "asc" }, select: { id: true, name: true },
     }),
-    db.department.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
-    db.position.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
-    db.location.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
+    db.department.findMany({ where: { deletedAt: null, isActive: true, ...companyWhere(user) }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
+    db.position.findMany({ where: { deletedAt: null, isActive: true, ...companyWhere(user) }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
+    db.location.findMany({ where: { deletedAt: null, isActive: true, ...companyWhere(user) }, orderBy: { name: "asc" }, select: { id: true, name: true, companyId: true } }),
     db.systemRole.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -461,7 +469,19 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                       licenses: account.licenseAssignments.map((seat) => seat.license.name),
                       canClose: coversCompany(user, account.companyId),
                     })),
-                    people: otherPeople.map((row) => ({ id: row.id, name: fullName(row), hint: row.company.name })),
+                    people: otherPeople.map((row) => ({ id: row.id, name: fullName(row), hint: `${row.employeeId} · ${row.company.name}` })),
+                  }}
+                  approvals={{
+                    duties: duties.map((duty) => ({
+                      id: duty.id,
+                      kind: duty.kind,
+                      name: duty.name,
+                      companyName: duty.companyName,
+                      others: duty.others,
+                      canChoose: mayChoose[duty.kind],
+                    })),
+                    elsewhere: allDuties.length > duties.length,
+                    people: otherPeople.map((row) => ({ value: row.id, label: fullName(row), hint: `${row.employeeId} · ${row.company.name}` })),
                   }}
                   canManage={canManageAssets}
                 />

@@ -175,7 +175,7 @@ async function clearance(personId: string, code = "cxr") {
       as(it, () => assets.verifyClearanceItemAction({ clearanceItemId, ...input })),
     undo: (itemId: string) => as(it, () => assets.undoClearanceItemAction(itemId)),
     cancel: () => as(it, () => assets.cancelClearanceAction(id)),
-    complete: () => as(it, () => assets.completeClearanceAction(id, "RESIGNED")),
+    complete: () => as(it, () => assets.completeClearanceAction({ clearanceId: id, finalStatus: "RESIGNED" })),
   };
 }
 

@@ -459,6 +459,8 @@ Business rules:
 - Delegation may be enabled or disabled.
 - Original approver receives an audit record.
 - Delegated approvals record both users.
+- A delegation belongs to the company of the approver who gives it, and only users who cover that company see it. The delegate may work at another company.
+- Delegations have their own page, below Workflows.
 
 ---
 

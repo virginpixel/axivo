@@ -300,7 +300,9 @@ describe("company logos", () => {
     const clearance = await service.startClearance({ actorLabel: "Test" }, ids.hrhPerson!);
     await db.clearanceItem.updateMany({ where: { clearanceId: clearance.id }, data: { status: "RECEIVED" } });
     rendered.length = 0;
-    await service.completeClearance({ actorLabel: "Test" }, clearance.id);
+    await service.completeClearance({ actorLabel: "Test" }, clearance.id, "RESIGNED", {
+      replacements: [], covers: () => true, mayChoose: { DEPARTMENT: true, ROLE: true },
+    });
     expect(rendered[0]!.title).toBe("Clearance Form");
     expect(rendered[0]!.branding.logos?.center?.equals(png(80))).toBe(true);
   });

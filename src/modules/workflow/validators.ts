@@ -69,7 +69,6 @@ export const approvalActionSchema = z
 
 export const delegationSchema = z
   .object({
-    companyId: uuidSchema,
     fromPersonId: uuidSchema,
     toPersonId: uuidSchema,
     startDate: z.coerce.date(),

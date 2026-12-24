@@ -453,6 +453,8 @@ Workflow configuration determines whether:
 - Inactive users cannot receive approvals.
 - Historical approvals remain unchanged after assignment changes.
 - At least one active Department Head is recommended before publishing forms using the Department Head role.
+- A Department Head who has left approves nothing and is not shown as a head. They come off the department the next time it is saved.
+- When an approver leaves, requests waiting on them move to whoever approves now, and only the new approver is emailed. Nobody receives their own request this way. A request nobody else can approve stays where it is until IT transfers it.
 
 ---
 
