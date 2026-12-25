@@ -4,6 +4,7 @@ import { NotFoundError, ValidationError } from "@/shared/errors";
 import type { Prisma } from "@prisma/client";
 import { companyFilter, type Scope } from "./service";
 import { readSheets } from "./import";
+import { locationLabel } from "@/shared/location-label";
 import {
   normalizePort, portKey, deviceKey, linkKey, pickLinkSheet, cell, LINK_FIELD_LABELS, LINK_FIELDS, type LinkField,
 } from "./topology-parse";
@@ -206,7 +207,7 @@ const nodeSelect = {
   id: true, name: true, kind: true, ipAddress: true, status: true, companyId: true,
   type: { select: { name: true } },
   company: { select: { name: true } },
-  location: { select: { name: true, parent: { select: { name: true } } } },
+  location: { select: { name: true, companyId: true, company: { select: { name: true } }, parent: { select: { name: true } } } },
 } satisfies Prisma.InfraDeviceSelect;
 
 /**
@@ -239,7 +240,14 @@ export async function loadTopology(scope: Scope, companyId?: string | null): Pro
       status: device.status,
       companyName: device.company.name,
       location: accessible && device.location
-        ? [device.location.parent?.name, device.location.name].filter(Boolean).join(" › ")
+        ? locationLabel(
+            {
+              name: [device.location.parent?.name, device.location.name].filter(Boolean).join(" › "),
+              companyId: device.location.companyId,
+              companyName: device.location.company.name,
+            },
+            device.companyId,
+          )
         : null,
       accessible,
     });

@@ -3,6 +3,8 @@ import { recordAudit, diffRecords, type AuditContext } from "@/shared/audit/audi
 import { AuthorizationError, BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
 import type { DeviceInput, DeviceStatus, DeviceTypeInput } from "./validators";
 import { applyAssetPlan, planAsset } from "./asset-link";
+import { assertUsableLocation } from "@/modules/organization/locations";
+import { locationLabel } from "@/shared/location-label";
 
 /**
  * Infrastructure register: network devices and servers & hosts (SDS Doc 24).
@@ -26,6 +28,10 @@ export function companyFilter(scope: Scope): { companyId?: { in: string[] } } {
   return scope.isGlobalAdmin ? {} : { companyId: { in: scope.companyIds } };
 }
 
+export function coversCompany(scope: Scope, companyId: string): boolean {
+  return scope.isGlobalAdmin || scope.companyIds.includes(companyId);
+}
+
 export function assertCompanyAccess(scope: Scope, companyId: string | null): void {
   if (scope.isGlobalAdmin) return;
   // A null company is a shared credential set: visible to every company, but
@@ -47,7 +53,8 @@ export async function findDeviceByName(client: DbClient, companyId: string, name
 }
 
 /** Resolve and check everything a device points at; returns the type's kind. */
-async function validateReferences(input: DeviceInput, deviceId?: string) {
+async function validateReferences(scope: Scope, input: DeviceInput, existing?: { id: string; locationId: string | null }) {
+  const deviceId = existing?.id;
   const company = await db.company.findFirst({ where: { id: input.companyId, deletedAt: null, isActive: true } });
   if (!company) throw new BusinessRuleError("Company not found or disabled.");
 
@@ -59,12 +66,7 @@ async function validateReferences(input: DeviceInput, deviceId?: string) {
     throw new ValidationError(undefined, { name: "A device with this name already exists in this company." });
   }
 
-  if (input.locationId) {
-    const location = await db.location.findFirst({
-      where: { id: input.locationId, companyId: input.companyId, deletedAt: null },
-    });
-    if (!location) throw new ValidationError(undefined, { locationId: "Select a location of this company." });
-  }
+  await assertUsableLocation(input.locationId, existing?.locationId, (companyId) => coversCompany(scope, companyId));
   if (input.manufacturerId) {
     const manufacturer = await db.manufacturer.findFirst({ where: { id: input.manufacturerId, deletedAt: null } });
     if (!manufacturer) throw new ValidationError(undefined, { manufacturerId: "Select a manufacturer." });
@@ -130,7 +132,7 @@ function deviceData(input: DeviceInput) {
 
 const AUDIT_INCLUDE = {
   type: { select: { name: true } },
-  location: { select: { name: true } },
+  location: { select: { name: true, companyId: true, company: { select: { name: true } } } },
   manufacturer: { select: { name: true } },
   host: { select: { name: true } },
   applications: { select: { applicationId: true, application: { select: { name: true } } } },
@@ -147,7 +149,9 @@ function readable(device: NonNullable<AuditableDevice>): Record<string, unknown>
   return {
     ...device,
     type: device.type.name,
-    location: device.location?.name ?? null,
+    location: device.location
+      ? locationLabel({ ...device.location, companyName: device.location.company.name }, device.companyId)
+      : null,
     manufacturer: device.manufacturer?.name ?? null,
     runsOn: device.host?.name ?? null,
     applications: device.applications.map((link) => link.application.name).sort().join(", ") || null,
@@ -161,7 +165,7 @@ const DIFF_FIELDS = [
 
 export async function createDevice(scope: Scope, input: DeviceInput) {
   assertCompanyAccess(scope, input.companyId);
-  const { kind, applicationIds } = await validateReferences(input);
+  const { kind, applicationIds } = await validateReferences(scope, input);
   const assetPlan = await planAsset(input, { companyId: input.companyId, name: input.name, serialNumber: input.serialNumber }, null);
   return db.$transaction(async (tx) => {
     const device = await tx.infraDevice.create({
@@ -199,7 +203,7 @@ export async function updateDevice(scope: Scope, id: string, input: DeviceInput)
   if (existing.companyId !== input.companyId) {
     throw new BusinessRuleError("Devices cannot be moved between companies.");
   }
-  const { kind, applicationIds } = await validateReferences(input, id);
+  const { kind, applicationIds } = await validateReferences(scope, input, existing);
   const assetPlan = await planAsset(input, { companyId: input.companyId, name: input.name, serialNumber: input.serialNumber }, id);
   return db.$transaction(async (tx) => {
     const before = await loadAuditable(tx, id);

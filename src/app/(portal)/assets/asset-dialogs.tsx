@@ -37,6 +37,7 @@ import { useAction } from "@/shared/ui/use-action";
 import { useToast } from "@/shared/ui/toast";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
+import { locationChoices, type LocationOption } from "@/shared/location-label";
 import { Combobox } from "@/shared/ui/combobox";
 import { PersonPicker } from "@/shared/ui/person-picker";
 import { PersonMultiPicker } from "@/shared/ui/person-multi-picker";
@@ -63,7 +64,6 @@ function useCreateHandler() {
 
 interface Company { id: string; name: string; currency?: string }
 interface Category { id: string; name: string }
-interface LocationOption { id: string; name: string; companyId: string; companyName: string }
 interface PersonOption { id: string; name: string; hint?: string }
 interface DepartmentOption { id: string; name: string; companyId: string; companyName: string }
 
@@ -340,17 +340,6 @@ export function AssetDialog({
     setFieldErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  // Any location the user covers, the asset's own company first. The others name
-  // their company: "IT" exists in every property.
-  const locationChoices = [...locations]
-    .sort((a, b) => Number(b.companyId === form.companyId) - Number(a.companyId === form.companyId))
-    .map((location) => ({
-      value: location.id,
-      label: location.companyId === form.companyId ? location.name : `${location.name} (${location.companyName})`,
-    }));
-  if (asset?.locationId && asset.locationName && !locations.some((location) => location.id === asset.locationId)) {
-    locationChoices.push({ value: asset.locationId, label: asset.locationName });
-  }
   const manufacturerModels = catalogs.models.filter(
     (model) => !form.manufacturer || model.manufacturer === form.manufacturer || !model.manufacturer,
   );
@@ -509,7 +498,7 @@ export function AssetDialog({
             <Combobox
               id="asset-location" value={form.locationId}
               placeholder="No location" emptyLabel="No location"
-              options={locationChoices}
+              options={locationChoices(locations, form.companyId, asset && { id: asset.locationId, label: asset.locationName })}
               onChange={(value) => setForm({ ...form, locationId: value })}
               onCreate={form.companyId ? createHandler((label) => quickCreateLocationAction(form.companyId, label)) : undefined}
               createNoun="location"

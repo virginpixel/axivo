@@ -10,6 +10,7 @@ import { assertCanHold, holdForReplacement } from "@/modules/licenses/shared-acc
 import { createGeneratedPdf } from "@/modules/documents/service";
 import { renderPdf } from "@/shared/pdf/pdf";
 import { headerLogos } from "@/modules/organization/logo";
+import { assertUsableLocation } from "@/modules/organization/locations";
 import { queueNotification } from "@/modules/notifications/service";
 import { issueToken, tokenActionUrl, revokeTokensForTarget } from "@/shared/tokens/secure-tokens";
 import { validateCustomFieldValue, type CustomFieldFormat } from "@/modules/catalogs/format";
@@ -247,18 +248,6 @@ async function assertAssetIdentifiersAreFree(
     errors.serialNumber = `This serial number is already recorded on "${duplicateSerial.name}".`;
   }
   if (Object.keys(errors).length > 0) throw new ValidationError(undefined, errors);
-}
-
-/**
- * An asset may sit at a location of any company: what one property owns is
- * often used at another. Whether the user covers that company is checked by the
- * action. The location the asset already has may stay, even when disabled.
- */
-async function assertUsableLocation(locationId: string | null | undefined, currentId: string | null = null) {
-  if (!locationId || locationId === currentId) return;
-  const location = await db.location.findFirst({ where: { id: locationId, deletedAt: null } });
-  if (!location) throw new ValidationError(undefined, { locationId: "Location not found." });
-  if (!location.isActive) throw new ValidationError(undefined, { locationId: "This location is disabled. Pick another one." });
 }
 
 export async function createAsset(context: AuditContext, input: AssetInput) {

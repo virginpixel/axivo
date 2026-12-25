@@ -44,6 +44,8 @@ import { availableChats, getTelegramConfig, readListenerStatus } from "@/modules
 import { groupedPermissions, listRoles } from "@/modules/roles/service";
 import { RolePermissionsMatrix } from "./role-permissions";
 import { Section } from "@/shared/ui/card";
+import { searchRows, searchWords } from "@/shared/search-rows";
+import { ListSearch, noRows } from "./list-search";
 
 export const metadata = { title: "Settings" };
 export const dynamic = "force-dynamic";
@@ -74,11 +76,12 @@ const TABS = [
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; "sets-q"?: string }>;
 }) {
   const { user } = await requirePermission("settings.view");
   const params = await searchParams;
   const tab = TABS.find((entry) => entry.key === params.tab)?.key ?? "general";
+  const q = params.q;
   const canManage = user.permissions.has("settings.manage");
   const canSecurity = user.permissions.has("settings.security.manage");
 
@@ -108,17 +111,17 @@ export default async function SettingsPage({
         </nav>
         <div className="min-w-0 flex-1">
           {tab === "general" ? <GeneralTab canManage={canManage} /> : null}
-          {tab === "manufacturers" ? <ManufacturersTab canManage={canManage} scope={companyWhere(user)} /> : null}
-          {tab === "models" ? <ModelsTab canManage={canManage} scope={companyWhere(user)} /> : null}
-          {tab === "vendors" ? <VendorsTab canManage={canManage} scope={companyWhere(user)} /> : null}
-          {tab === "custom-fields" ? <CustomFieldsTab canManage={canManage} /> : null}
-          {tab === "asset-categories" ? <AssetCategoriesTab canManage={canManage} scope={companyWhere(user)} /> : null}
-          {tab === "locations" ? <LocationsTab canManage={canManage} isGlobalAdmin={isGlobal(user)} companyIds={user.companyIds} /> : null}
-          {tab === "contract-categories" ? <ContractCategoriesTab canManage={canManage} /> : null}
-          {tab === "integration-types" ? <IntegrationTypesTab /> : null}
-          {tab === "currencies" ? <CurrenciesTab canManage={canManage} /> : null}
-          {tab === "device-types" ? <DeviceTypesTab canManage={canManage} /> : null}
-          {tab === "tickets" ? <TicketsTab canManage={user.permissions.has("tickets.manage")} /> : null}
+          {tab === "manufacturers" ? <ManufacturersTab q={q} canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "models" ? <ModelsTab q={q} canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "vendors" ? <VendorsTab q={q} canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "custom-fields" ? <CustomFieldsTab q={q} setsQ={params["sets-q"]} canManage={canManage} /> : null}
+          {tab === "asset-categories" ? <AssetCategoriesTab q={q} canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "locations" ? <LocationsTab q={q} canManage={canManage} isGlobalAdmin={isGlobal(user)} companyIds={user.companyIds} /> : null}
+          {tab === "contract-categories" ? <ContractCategoriesTab q={q} /> : null}
+          {tab === "integration-types" ? <IntegrationTypesTab q={q} /> : null}
+          {tab === "currencies" ? <CurrenciesTab q={q} canManage={canManage} /> : null}
+          {tab === "device-types" ? <DeviceTypesTab q={q} canManage={canManage} /> : null}
+          {tab === "tickets" ? <TicketsTab q={q} canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "telegram" ? <TelegramTab canManage={user.permissions.has("tickets.manage")} /> : null}
           {tab === "security" ? <SecurityTab canManage={canSecurity} /> : null}
           {tab === "roles" ? <RolesTab canManage={canSecurity} /> : null}
@@ -130,15 +133,15 @@ export default async function SettingsPage({
               canRestore={isSystemAdministrator(user)}
             />
           ) : null}
-          {tab === "sessions" ? <SessionsTab canManage={canSecurity} currentSessionId={user.sessionId} /> : null}
+          {tab === "sessions" ? <SessionsTab q={q} canManage={canSecurity} currentSessionId={user.sessionId} /> : null}
         </div>
       </div>
     </div>
   );
 }
 
-async function ManufacturersTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
-  const manufacturers = await db.manufacturer.findMany({
+async function ManufacturersTab({ q, canManage, scope }: { q?: string; canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
+  const all = await db.manufacturer.findMany({
     where: { deletedAt: null },
     orderBy: { name: "asc" },
     include: { _count: { select: { models: { where: { deletedAt: null } } } } },
@@ -149,13 +152,17 @@ async function ManufacturersTab({ canManage, scope }: { canManage: boolean; scop
     _count: { _all: true },
   });
   const countFor = (name: string) => assetCounts.find((row) => row.manufacturer === name)?._count._all ?? 0;
+  const manufacturers = searchRows(all, q, (m) => [m.name]);
   return (
     <section aria-label="Manufacturers">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Click a manufacturer to see its assets.</p>
-        {canManage ? <ManufacturerDialog /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search manufacturers" />
+          {canManage ? <ManufacturerDialog /> : null}
+        </div>
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(manufacturers, q, "manufacturers")}>
         <THead><TR><TH>Name</TH><TH>Models</TH><TH>Assets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {manufacturers.map((manufacturer) => (
@@ -182,8 +189,8 @@ async function ManufacturersTab({ canManage, scope }: { canManage: boolean; scop
   );
 }
 
-async function ModelsTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
-  const [models, manufacturers, fieldSets] = await Promise.all([
+async function ModelsTab({ q, canManage, scope }: { q?: string; canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
+  const [all, manufacturers, fieldSets] = await Promise.all([
     db.assetModel.findMany({
       where: { deletedAt: null },
       orderBy: { name: "asc" },
@@ -198,13 +205,17 @@ async function ModelsTab({ canManage, scope }: { canManage: boolean; scope: Retu
     _count: { _all: true },
   });
   const countFor = (name: string) => assetCounts.find((row) => row.model === name)?._count._all ?? 0;
+  const models = searchRows(all, q, (m) => [m.name, m.manufacturer?.name, m.fieldSet?.name]);
   return (
     <section aria-label="Asset models">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Click a model to see its assets.</p>
-        {canManage ? <AssetModelDialog manufacturers={manufacturers} fieldSets={fieldSets} /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search model or manufacturer" />
+          {canManage ? <AssetModelDialog manufacturers={manufacturers} fieldSets={fieldSets} /> : null}
+        </div>
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(models, q, "models")}>
         <THead><TR><TH>Model</TH><TH>Manufacturer</TH><TH>Fieldset</TH><TH>Assets</TH><TH>Image</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {models.map((model) => (
@@ -237,8 +248,9 @@ async function ModelsTab({ canManage, scope }: { canManage: boolean; scope: Retu
   );
 }
 
-async function VendorsTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
-  const vendors = await db.vendor.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
+async function VendorsTab({ q, canManage, scope }: { q?: string; canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
+  const all = await db.vendor.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
+  const vendors = searchRows(all, q, (v) => [v.name, v.contactName, v.contactPhone, v.contactEmail]);
   const [assetCounts, contractCounts] = await Promise.all([
     db.asset.groupBy({ by: ["vendorId"], where: { deletedAt: null, vendorId: { not: null }, ...scope }, _count: { _all: true } }),
     db.contract.groupBy({ by: ["vendorId"], where: { deletedAt: null, ...scope }, _count: { _all: true } }),
@@ -248,11 +260,14 @@ async function VendorsTab({ canManage, scope }: { canManage: boolean; scope: Ret
   const contractFor = (id: string) => contractCounts.find((row) => row.vendorId === id)?._count._all ?? 0;
   return (
     <section aria-label="Vendors">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Suppliers of assets and contracts.</p>
-        {canManage ? <VendorDialog /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search vendor or contact" />
+          {canManage ? <VendorDialog /> : null}
+        </div>
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(vendors, q, "vendors")}>
         <THead><TR><TH>Name</TH><TH>Logo</TH><TH>Contact</TH><TH>Assets</TH><TH>Contracts</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {vendors.map((vendor) => (
@@ -289,8 +304,8 @@ async function VendorsTab({ canManage, scope }: { canManage: boolean; scope: Ret
   );
 }
 
-async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
-  const [fields, fieldSets, activeFields] = await Promise.all([
+async function CustomFieldsTab({ q, setsQ, canManage }: { q?: string; setsQ?: string; canManage: boolean }) {
+  const [allFields, allSets, activeFields] = await Promise.all([
     db.customField.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } }),
     db.fieldSet.findMany({
       where: { deletedAt: null },
@@ -302,17 +317,22 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
     }),
     db.customField.findMany({ where: { deletedAt: null, isActive: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
   ]);
+  const fields = searchRows(allFields, q, (f) => [f.name, f.helpText]);
+  const fieldSets = searchRows(allSets, setsQ, (s) => [s.name, ...s.fields.map((f) => f.customField.name)]);
   return (
     <div className="space-y-8">
       <section aria-label="Custom fields">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Custom fields</h2>
             <p className="text-sm text-muted-foreground">Extra fields for assets, such as MAC, IMEI or extension.</p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={allFields.length} query={q} placeholder="Search custom fields" />
           {canManage ? <CustomFieldDialog /> : null}
         </div>
-        <Table pinLast pageParam="page">
+        </div>
+        <Table pinLast pageParam="page" empty={noRows(fields, q, "custom fields")}>
           <THead><TR><TH>Name</TH><TH>Format</TH><TH>Help text</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fields.map((field) => (
@@ -336,14 +356,17 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
       </section>
 
       <section aria-label="Fieldsets">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold">Fieldsets</h2>
             <p className="text-sm text-muted-foreground">Groups of custom fields. Attach one to an asset model.</p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={allSets.length} query={setsQ} placeholder="Search fieldset or field" paramName="sets-q" pageParam="sets-page" />
           {canManage ? <FieldSetDialog customFields={activeFields} /> : null}
         </div>
-        <Table pinLast pageParam="page">
+        </div>
+        <Table pinLast pageParam="sets-page" empty={noRows(fieldSets, setsQ, "fieldsets")}>
           <THead><TR><TH>Fieldset</TH><TH>Fields</TH><TH>Models</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fieldSets.map((fieldSet) => (
@@ -374,7 +397,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
   );
 }
 
-async function ContractCategoriesTab({ canManage }: { canManage: boolean }) {
+async function ContractCategoriesTab({ q }: { q?: string }) {
   const items = await db.catalogItem.findMany({
     where: { deletedAt: null, kind: "CONTRACT_CATEGORY" },
     orderBy: { name: "asc" },
@@ -385,13 +408,15 @@ async function ContractCategoriesTab({ canManage }: { canManage: boolean }) {
       kind="CONTRACT_CATEGORY"
       title="Contract categories"
       description="Selectable when creating contracts."
-      items={items}
+      items={searchRows(items, q, (item) => [item.name])}
+      total={items.length}
+      query={q}
     />
   );
 }
 
 /** How applications talk to each other: FIAS, OHIP, API, email, SFTP upload... (Doc 08). */
-async function IntegrationTypesTab() {
+async function IntegrationTypesTab({ q }: { q?: string }) {
   const items = await db.catalogItem.findMany({
     where: { deletedAt: null, kind: "INTEGRATION_TYPE" },
     orderBy: { name: "asc" },
@@ -402,20 +427,23 @@ async function IntegrationTypesTab() {
       kind="INTEGRATION_TYPE"
       title="Integration types"
       description="How one application talks to another, such as FIAS or SFTP."
-      items={items}
+      items={searchRows(items, q, (item) => [item.name])}
+      total={items.length}
+      query={q}
     />
   );
 }
 
 /** Ticket categories and the reopen window (Doc 26). */
-async function TicketsTab({ canManage }: { canManage: boolean }) {
-  const [categories, settings] = await Promise.all([
+async function TicketsTab({ q, canManage }: { q?: string; canManage: boolean }) {
+  const [all, settings] = await Promise.all([
     db.ticketCategory.findMany({
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
       include: { _count: { select: { tickets: true } } },
     }),
     getSetting<{ reopenDays: number }>(SETTING_KEYS.TICKET_SETTINGS),
   ]);
+  const categories = searchRows(all, q, (c) => [c.name]);
   const kindLabel = { STANDARD: "", APPLICATIONS: "Then pick the application", OTHER: "Then type the topic" } as const;
   return (
     <div className="space-y-8">
@@ -425,12 +453,15 @@ async function TicketsTab({ canManage }: { canManage: boolean }) {
             <h2 className="text-base font-semibold">Ticket categories</h2>
             <p className="text-sm text-muted-foreground">What people pick when they report a problem, in this order.</p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search ticket categories" />
           {canManage ? <TicketCategoryDialog /> : null}
         </div>
-        <Table pinLast pageParam="page">
+        </div>
+        <Table pinLast pageParam="page" empty={noRows(categories, q, "ticket categories")}>
           <THead><TR><TH>Category</TH><TH>Tickets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
-            {categories.map((category, index) => (
+            {categories.map((category) => (
               <TR key={category.id}>
                 <TD>
                   <span className="font-medium">{category.name}</span>
@@ -442,8 +473,8 @@ async function TicketsTab({ canManage }: { canManage: boolean }) {
                   <TD>
                     <TicketCategoryRowActions
                       category={{ id: category.id, name: category.name, isActive: category.isActive }}
-                      first={index === 0}
-                      last={index === categories.length - 1}
+                      first={category.id === all[0]?.id}
+                      last={category.id === all.at(-1)?.id}
                       used={category._count.tickets > 0}
                     />
                   </TD>
@@ -508,22 +539,26 @@ async function TelegramTab({ canManage }: { canManage: boolean }) {
 }
 
 /** Infrastructure device types (Doc 24). Global: every company picks from the same list. */
-async function DeviceTypesTab({ canManage }: { canManage: boolean }) {
-  const types = await db.infraDeviceType.findMany({
+async function DeviceTypesTab({ q, canManage }: { q?: string; canManage: boolean }) {
+  const all = await db.infraDeviceType.findMany({
     where: { deletedAt: null },
     orderBy: [{ kind: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
     include: { _count: { select: { devices: { where: { deletedAt: null } } } } },
   });
+  const types = searchRows(all, q, (t) => [t.name]);
   return (
     <section aria-label="Device types">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Device types</h2>
           <p className="text-sm text-muted-foreground">Kinds of network devices and servers.</p>
         </div>
-        {canManage ? <DeviceTypeDialog /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search device types" />
+          {canManage ? <DeviceTypeDialog /> : null}
+        </div>
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(types, q, "device types")}>
         <THead><TR><TH>Type</TH><TH>Listed under</TH><TH>Devices</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {types.map((type) => (
@@ -551,32 +586,36 @@ async function DeviceTypesTab({ canManage }: { canManage: boolean }) {
   );
 }
 
-async function CurrenciesTab({ canManage }: { canManage: boolean }) {
+async function CurrenciesTab({ q, canManage }: { q?: string; canManage: boolean }) {
   const [currencies, general] = await Promise.all([
     db.currency.findMany({ where: { deletedAt: null }, orderBy: { code: "asc" } }),
     getSetting<{ defaultCurrency?: string }>(SETTING_KEYS.GENERAL),
   ]);
   const base = general.defaultCurrency ?? "USD";
+  const shown = searchRows(currencies, q, (c) => [c.code, c.name]);
   return (
     <section aria-label="Currencies">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold">Currencies</h2>
           <p className="text-sm text-muted-foreground">
             Base currency is <span className="font-medium">{base}</span>. Rates express the value of one unit in the base currency; contract totals convert to the base.
           </p>
         </div>
-        {canManage ? <CurrencyDialog /> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={currencies.length} query={q} placeholder="Search code or name" />
+          {canManage ? <CurrencyDialog /> : null}
+        </div>
       </div>
       {canManage ? (
         <div className="mb-4">
           <BaseCurrencyForm current={base} currencies={currencies.filter((c) => c.isActive).map((c) => ({ code: c.code, name: c.name }))} />
         </div>
       ) : null}
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(shown, q, "currencies")}>
         <THead><TR><TH>Code</TH><TH>Name</TH><TH>Rate to base</TH><TH>Base</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
-          {currencies.map((currency) => (
+          {shown.map((currency) => (
             <TR key={currency.id}>
               <TD className="font-medium">{currency.code}</TD>
               <TD>{currency.name}</TD>
@@ -600,8 +639,8 @@ async function CurrenciesTab({ canManage }: { canManage: boolean }) {
 }
 
 /** Asset categories are global, so this tab is not company-scoped. */
-async function AssetCategoriesTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
-  const [categories, workflows] = await Promise.all([
+async function AssetCategoriesTab({ q, canManage, scope }: { q?: string; canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
+  const [all, workflows] = await Promise.all([
     db.assetCategory.findMany({
       where: { deletedAt: null },
       orderBy: { name: "asc" },
@@ -613,12 +652,14 @@ async function AssetCategoriesTab({ canManage, scope }: { canManage: boolean; sc
       select: { id: true, name: true },
     }),
   ]);
+  const categories = searchRows(all, q, (c) => [c.name]);
   return (
     <section aria-label="Asset categories">
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+        <ListSearch total={all.length} query={q} placeholder="Search asset categories" />
         {canManage ? <CategoryDialog workflows={workflows} /> : null}
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(categories, q, "asset categories")}>
         <THead>
           <TR>
             <TH>Category</TH><TH>Approval chain</TH><TH>Handover ack.</TH><TH>Clearance</TH><TH>Assets</TH><TH>Status</TH>
@@ -669,15 +710,17 @@ async function AssetCategoriesTab({ canManage, scope }: { canManage: boolean; sc
 }
 
 async function LocationsTab({
+  q,
   canManage,
   isGlobalAdmin,
   companyIds,
 }: {
+  q?: string;
   canManage: boolean;
   isGlobalAdmin: boolean;
   companyIds: string[];
 }) {
-  const [locations, companies] = await Promise.all([
+  const [all, companies] = await Promise.all([
     db.location.findMany({
       where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: companyIds } }) },
       orderBy: { name: "asc" },
@@ -695,18 +738,20 @@ async function LocationsTab({
     }),
   ]);
   // Only top-level locations can be a parent (one-level sub-locations).
-  const parentOptions = locations
+  const parentOptions = all
     .filter((location) => !location.parentId)
     .map((location) => ({ id: location.id, name: location.name, companyId: location.companyId }));
+  const locations = searchRows(all, q, (l) => [l.name, l.parent?.name, l.code, l.company.name]);
   return (
     <section aria-label="Asset locations">
-      <p className="mb-3 text-sm text-muted-foreground">
-        Where assets are kept, such as offices and stores.
-      </p>
-      <div className="mb-3 flex justify-end">
-        {canManage ? <OrgEntityDialog entity="location" companies={companies} parents={parentOptions} /> : null}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Where assets are kept, such as offices and stores.</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch total={all.length} query={q} placeholder="Search location or company" />
+          {canManage ? <OrgEntityDialog entity="location" companies={companies} parents={parentOptions} /> : null}
+        </div>
       </div>
-      <Table pinLast pageParam="page">
+      <Table pinLast pageParam="page" empty={noRows(locations, q, "locations")}>
         <THead>
           <TR>
             <TH>Location</TH><TH>Company</TH><TH>Assets</TH><TH>Status</TH>
@@ -972,48 +1017,69 @@ async function HealthTab({ canBackup, canRestore }: { canBackup: boolean; canRes
   );
 }
 
-async function SessionsTab({ canManage, currentSessionId }: { canManage: boolean; currentSessionId: string }) {
-  const sessions = await db.session.findMany({
-    where: { revokedAt: null, absoluteExpiresAt: { gt: new Date() } },
-    orderBy: { lastActivityAt: "desc" },
-    include: { systemUser: { include: { person: true } } },
-    take: 100,
-  });
+async function SessionsTab({ q, canManage, currentSessionId }: { q?: string; canManage: boolean; currentSessionId: string }) {
+  const live = { revokedAt: null, absoluteExpiresAt: { gt: new Date() } };
+  // The latest 100 are listed, so the search asks the database: it finds older ones too.
+  const [total, sessions] = await Promise.all([
+    db.session.count({ where: live }),
+    db.session.findMany({
+      where: {
+        ...live,
+        AND: searchWords(q).map((word) => {
+          const contains = { contains: word, mode: "insensitive" as const };
+          return {
+            OR: [
+              { ipAddress: contains },
+              { systemUser: { username: contains } },
+              { systemUser: { person: { firstName: contains } } },
+              { systemUser: { person: { lastName: contains } } },
+            ],
+          };
+        }),
+      },
+      orderBy: { lastActivityAt: "desc" },
+      include: { systemUser: { include: { person: true } } },
+      take: 100,
+    }),
+  ]);
   return (
-    <Table pinLast pageParam="page">
-      <THead>
-        <TR>
-          <TH>User</TH><TH>IP address</TH><TH>Signed in</TH><TH>Last activity</TH><TH>Expires</TH>
-          {canManage ? <TH className="text-right">Actions</TH> : null}
-        </TR>
-      </THead>
-      <TBody>
-        {sessions.map((session) => (
-          <TR key={session.id}>
-            <TD>
-              <span className="font-medium">{session.systemUser.username}</span>
-              <p className="text-xs text-muted-foreground">{fullName(session.systemUser.person)}</p>
-            </TD>
-            <TD className="font-mono text-xs">{session.ipAddress ?? "None"}</TD>
-            <TD className="text-xs">{formatDateTime(session.createdAt)}</TD>
-            <TD className="text-xs">{formatDateTime(session.lastActivityAt)}</TD>
-            <TD className="text-xs">
-              {session.absoluteExpiresAt.getUTCFullYear() >= 9999
-                ? "Never expires"
-                : formatDateTime(session.absoluteExpiresAt)}
-            </TD>
-            {canManage ? (
-              <TD className="text-right">
-                {session.id === currentSessionId ? (
-                  <span className="text-xs text-muted-foreground">Current session</span>
-                ) : (
-                  <ForceLogoutButton sessionId={session.id} name={fullName(session.systemUser.person)} />
-                )}
-              </TD>
-            ) : null}
+    <div className="space-y-3">
+      <ListSearch total={total} query={q} placeholder="Search user or IP address" />
+      <Table pinLast pageParam="page" empty={noRows(sessions, q, "sessions")}>
+        <THead>
+          <TR>
+            <TH>User</TH><TH>IP address</TH><TH>Signed in</TH><TH>Last activity</TH><TH>Expires</TH>
+            {canManage ? <TH className="text-right">Actions</TH> : null}
           </TR>
-        ))}
-      </TBody>
-    </Table>
+        </THead>
+        <TBody>
+          {sessions.map((session) => (
+            <TR key={session.id}>
+              <TD>
+                <span className="font-medium">{session.systemUser.username}</span>
+                <p className="text-xs text-muted-foreground">{fullName(session.systemUser.person)}</p>
+              </TD>
+              <TD className="font-mono text-xs">{session.ipAddress ?? "None"}</TD>
+              <TD className="text-xs">{formatDateTime(session.createdAt)}</TD>
+              <TD className="text-xs">{formatDateTime(session.lastActivityAt)}</TD>
+              <TD className="text-xs">
+                {session.absoluteExpiresAt.getUTCFullYear() >= 9999
+                  ? "Never expires"
+                  : formatDateTime(session.absoluteExpiresAt)}
+              </TD>
+              {canManage ? (
+                <TD className="text-right">
+                  {session.id === currentSessionId ? (
+                    <span className="text-xs text-muted-foreground">Current session</span>
+                  ) : (
+                    <ForceLogoutButton sessionId={session.id} name={fullName(session.systemUser.person)} />
+                  )}
+                </TD>
+              ) : null}
+            </TR>
+          ))}
+        </TBody>
+      </Table>
+    </div>
   );
 }

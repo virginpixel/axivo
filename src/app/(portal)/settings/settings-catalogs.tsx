@@ -19,6 +19,7 @@ import { Button } from "@/shared/ui/button";
 import { Input, Select, Label, HelperText } from "@/shared/ui/input";
 import { Combobox } from "@/shared/ui/combobox";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/shared/ui/card";
+import { ListSearch, noRows } from "./list-search";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
 
 /** Build a "GMT +5 Karachi" style label for a IANA timezone id. */
@@ -66,12 +67,17 @@ export function CatalogSection({
   title,
   description,
   items,
+  total,
+  query,
   manufacturers,
 }: {
   kind: string;
   title: string;
   description: string;
   items: CatalogEntry[];
+  /** How many there are before the search. */
+  total: number;
+  query?: string;
   /** Present only for ASSET_MODEL: parent manufacturer options. */
   manufacturers?: CatalogEntry[];
 }) {
@@ -130,7 +136,8 @@ export function CatalogSection({
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
-        <Table pinLast pageParam="page" empty={items.length === 0 ? "Nothing added yet." : null}>
+        <ListSearch total={total} query={query} placeholder={`Search ${title.toLowerCase()}`} />
+        <Table pinLast pageParam="page" empty={noRows(items, query, title.toLowerCase())}>
           <THead>
             <TR>
               {manufacturers ? <TH>Manufacturer</TH> : null}

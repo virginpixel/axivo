@@ -228,14 +228,23 @@ export async function deletePosition(context: AuditContext, id: string) {
 export async function deleteLocation(context: AuditContext, id: string) {
   const location = await db.location.findFirst({ where: { id, deletedAt: null } });
   if (!location) throw new NotFoundError("Location not found.");
-  const [people, assets, children] = await Promise.all([
+  const [people, assets, devices, subnets, children] = await Promise.all([
     db.person.count({ where: { locationId: id, deletedAt: null } }),
     db.asset.count({ where: { locationId: id, deletedAt: null } }),
+    db.infraDevice.count({ where: { locationId: id, deletedAt: null } }),
+    db.subnet.count({ where: { locationId: id } }),
     db.location.count({ where: { parentId: id, deletedAt: null } }),
   ]);
-  if (people > 0 || assets > 0 || children > 0) {
+  if (people + assets + devices + subnets + children > 0) {
+    const uses = [
+      people && countOf(people, "employee"),
+      assets && countOf(assets, "asset"),
+      devices && countOf(devices, "device"),
+      subnets && countOf(subnets, "subnet"),
+      children && countOf(children, "sub-location"),
+    ].filter(Boolean).join(", ");
     throw new BusinessRuleError(
-      `"${location.name}" is still in use (${countOf(people, "employee")}, ${countOf(assets, "asset")}, ${countOf(children, "sub-location")}). Clear them before deleting it.`,
+      `"${location.name}" is still in use (${uses}). Clear them before deleting it.`,
     );
   }
   return db.$transaction(async (tx) => {

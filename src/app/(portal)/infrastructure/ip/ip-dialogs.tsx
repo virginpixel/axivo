@@ -8,13 +8,14 @@ import { parseCidr, subnetFacts } from "@/modules/infrastructure/ip-math";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Input, Select, Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
+import { locationChoices, type LocationOption } from "@/shared/location-label";
 import { Combobox } from "@/shared/ui/combobox";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
 export interface IpCatalogs {
   companies: { id: string; name: string }[];
   vlans: { id: string; companyId: string; number: number; name: string }[];
-  locations: { id: string; companyId: string; label: string }[];
+  locations: LocationOption[];
   devices: { id: string; companyId: string; name: string; ipAddress: string | null }[];
 }
 
@@ -123,7 +124,7 @@ export function SubnetDialog({
   catalogs: IpCatalogs;
   subnet?: {
     id: string; companyId: string; cidr: string; vlanId: string | null; gateway: string | null; dhcpRelay: string | null;
-    locationId: string | null; purpose: string | null; status: PlanStatus; notes: string | null;
+    locationId: string | null; locationLabel: string | null; purpose: string | null; status: PlanStatus; notes: string | null;
   };
 }) {
   const { run, loading, fieldErrors } = useAction();
@@ -144,7 +145,7 @@ export function SubnetDialog({
   const parsed = form.cidr.trim() ? parseCidr(form.cidr) : null;
   const facts = parsed?.ok ? subnetFacts(parsed.cidr.network, parsed.cidr.prefix) : null;
   const vlans = catalogs.vlans.filter((v) => v.companyId === form.companyId);
-  const locations = catalogs.locations.filter((l) => l.companyId === form.companyId);
+  const locations = locationChoices(catalogs.locations, form.companyId, subnet && { id: subnet.locationId, label: subnet.locationLabel });
   return (
     <Dialog open={open} onOpenChange={(next) => { if (next) setForm(blank()); setOpen(next); }}>
       <DialogTrigger asChild>
@@ -201,9 +202,10 @@ export function SubnetDialog({
               disabled={!form.companyId}
               placeholder="Select location"
               emptyLabel="No location"
-              options={locations.map((l) => ({ value: l.id, label: l.label }))}
+              options={locations}
               onChange={(v) => set("locationId", v)}
             />
+            <FieldError message={fieldErrors.locationId} />
           </div>
           <div>
             <Label htmlFor="subnet-status">Status</Label>

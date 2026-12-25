@@ -182,3 +182,71 @@ describe("who holds an asset", () => {
     expect(await db.assetAssignment.count({ where: { assetId: id } })).toBe(0);
   });
 });
+
+describe("where a network device or a subnet sits", () => {
+  let serialDevice = 0;
+  async function deviceInput(extra: Record<string, unknown> = {}) {
+    serialDevice += 1;
+    const type = await db.infraDeviceType.findFirstOrThrow({ where: { kind: "NETWORK", isActive: true } });
+    return { companyId: ids.cxr, typeId: type.id, name: `SW-${serialDevice}`, ...extra };
+  }
+  const place = async (id: string) => db.infraDevice.findUniqueOrThrow({ where: { id }, select: { companyId: true, locationId: true } });
+
+  it("lets a device sit at another covered company, and records the move", async () => {
+    const { createDeviceAction, updateDeviceAction } = await import("@/modules/infrastructure/actions");
+    const input = await deviceInput({ locationId: ids.cxrLoc });
+    const made = await as(both, () => createDeviceAction(input));
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    // The same name in both companies: the log has to say which one.
+    const twin = await db.location.create({ data: { companyId: ids.hrh!, name: "Crossroads store" } });
+    expect((await as(both, () => updateDeviceAction(made.data.id, { ...input, locationId: twin.id }))).ok).toBe(true);
+    expect(await place(made.data.id)).toEqual({ companyId: ids.cxr, locationId: twin.id });
+    const event = await db.auditEvent.findFirstOrThrow({
+      where: { targetId: made.data.id, eventType: "device.updated" },
+      include: { fieldChanges: true },
+    });
+    expect(event.fieldChanges.map((c) => [c.field, c.previousValue, c.newValue])).toEqual([
+      ["location", "Crossroads store", "Crossroads store (Hard Rock Hotel)"],
+    ]);
+  });
+
+  it("refuses a device at a company the user does not cover, or a disabled location", async () => {
+    const { createDeviceAction, updateDeviceAction } = await import("@/modules/infrastructure/actions");
+    const input = await deviceInput();
+    const made = await as(both, () => createDeviceAction(input));
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    for (const locationId of [ids.saiiLoc, ids.hrhClosed]) {
+      const other = await deviceInput({ locationId });
+      expect((await as(both, () => createDeviceAction(other))).ok).toBe(false);
+      expect((await as(both, () => updateDeviceAction(made.data.id, { ...input, locationId }))).ok).toBe(false);
+    }
+    expect((await place(made.data.id)).locationId).toBeNull();
+    // Someone who covers it put it there: an edit may leave it.
+    await db.infraDevice.update({ where: { id: made.data.id }, data: { locationId: ids.saiiLoc } });
+    expect((await as(both, () => updateDeviceAction(made.data.id, { ...input, locationId: ids.saiiLoc, purpose: "Core" }))).ok).toBe(true);
+    expect((await place(made.data.id)).locationId).toBe(ids.saiiLoc);
+  });
+
+  it("holds the same for a subnet", async () => {
+    const { saveSubnetAction } = await import("@/modules/infrastructure/actions");
+    const input = { companyId: ids.cxr, cidr: "10.50.0.0/24", locationId: ids.hrhLoc };
+    const made = await as(both, () => saveSubnetAction(null, input));
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    expect((await as(both, () => saveSubnetAction(made.data.id, { ...input, locationId: ids.saiiLoc }))).ok).toBe(false);
+    expect((await as(both, () => saveSubnetAction(null, { ...input, cidr: "10.51.0.0/24", locationId: ids.saiiLoc }))).ok).toBe(false);
+    expect((await db.subnet.findUniqueOrThrow({ where: { id: made.data.id } })).locationId).toBe(ids.hrhLoc);
+  });
+
+  it("keeps a location from being deleted while a device or a subnet is there", async () => {
+    const { deleteLocation } = await import("@/modules/organization/service");
+    const { createDeviceAction } = await import("@/modules/infrastructure/actions");
+    const spot = await db.location.create({ data: { companyId: ids.hrh!, name: "Rack room" } });
+    const input = await deviceInput({ locationId: spot.id });
+    const made = await as(both, () => createDeviceAction(input));
+    if (!made.ok) throw new Error(JSON.stringify(made));
+    await expect(deleteLocation({ actorLabel: "Test" }, spot.id)).rejects.toThrow('"Rack room" is still in use (1 device).');
+    await db.infraDevice.update({ where: { id: made.data.id }, data: { locationId: null } });
+    await deleteLocation({ actorLabel: "Test" }, spot.id);
+    expect((await db.location.findUniqueOrThrow({ where: { id: spot.id } })).deletedAt).not.toBeNull();
+  });
+});

@@ -3,7 +3,8 @@ import { db } from "@/shared/db";
 import { enqueueConfigBackup } from "@/shared/queue/queue";
 import { recordAudit, diffRecords } from "@/shared/audit/audit";
 import { BusinessRuleError, NotFoundError, ValidationError } from "@/shared/errors";
-import { assertCompanyAccess, companyFilter, type Scope } from "./service";
+import { assertUsableLocation } from "@/modules/organization/locations";
+import { assertCompanyAccess, companyFilter, coversCompany, type Scope } from "./service";
 import { readSheets } from "./import";
 import { suggestCompany } from "./import-parse";
 import {
@@ -92,7 +93,8 @@ export async function deleteVlan(scope: Scope, id: string) {
 // Subnets
 // ---------------------------------------------------------------------------
 
-async function checkSubnet(scope: Scope, input: SubnetInput, id?: string) {
+async function checkSubnet(scope: Scope, input: SubnetInput, existing?: { id: string; locationId: string | null }) {
+  const id = existing?.id;
   await assertCompany(scope, input.companyId);
   const parsed = parseCidr(input.cidr);
   if (!parsed.ok) throw new ValidationError(undefined, { cidr: parsed.error });
@@ -109,10 +111,7 @@ async function checkSubnet(scope: Scope, input: SubnetInput, id?: string) {
     const vlan = await db.vlan.findFirst({ where: { id: input.vlanId, companyId: input.companyId } });
     if (!vlan) throw new ValidationError(undefined, { vlanId: "Choose a VLAN of this company." });
   }
-  if (input.locationId) {
-    const location = await db.location.findFirst({ where: { id: input.locationId, companyId: input.companyId, deletedAt: null } });
-    if (!location) throw new ValidationError(undefined, { locationId: "Choose a location of this company." });
-  }
+  await assertUsableLocation(input.locationId, existing?.locationId, (companyId) => coversCompany(scope, companyId));
   return cidr;
 }
 
@@ -152,7 +151,7 @@ export async function updateSubnet(scope: Scope, id: string, input: SubnetInput)
   if (!existing) throw new NotFoundError("Subnet not found.");
   assertCompanyAccess(scope, existing.companyId);
   if (existing.companyId !== input.companyId) throw new BusinessRuleError("Subnets cannot be moved between companies.");
-  const cidr = await checkSubnet(scope, input, id);
+  const cidr = await checkSubnet(scope, input, existing);
   return db.$transaction(async (tx) => {
     const subnet = await tx.subnet.update({ where: { id }, data: { ...subnetData(input, cidr), updatedById: scope.audit.actorUserId ?? null } });
     const readable = (s: typeof existing) => ({ ...s, cidr: cidrText(s) });
@@ -334,7 +333,7 @@ export async function loadPlan(scope: Scope, companyId?: string) {
 export async function loadSubnet(scope: Scope, id: string) {
   const subnet = await db.subnet.findUnique({
     where: { id },
-    include: { vlan: true, company: { select: { name: true } }, location: { select: { name: true } } },
+    include: { vlan: true, company: { select: { name: true } }, location: { select: { name: true, companyId: true, company: { select: { name: true } } } } },
   });
   if (!subnet) throw new NotFoundError("Subnet not found.");
   assertCompanyAccess(scope, subnet.companyId);

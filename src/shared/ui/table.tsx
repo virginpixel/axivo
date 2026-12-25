@@ -2,7 +2,8 @@ import * as React from "react";
 import { cn } from "@/shared/utils";
 import { buttonVariants } from "./button";
 import { TableFrame } from "./table-frame";
-import { PagedRows, ROWS_PER_PAGE, TablePager } from "./table-pager";
+import { ROWS_PER_PAGE } from "./page-size";
+import { PagedRows, TablePager } from "./table-pager";
 
 /** Data table primitives per SDS Doc 03 Ch6: sticky headers, responsive overflow. */
 

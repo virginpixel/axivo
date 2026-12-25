@@ -13,7 +13,7 @@ import { enumLabel } from "@/shared/utils";
 import { ipToNumber } from "@/modules/infrastructure/ip-math";
 import { DEVICE_STATUSES, type DeviceKind, type DeviceStatus } from "@/modules/infrastructure/validators";
 import type { Prisma } from "@prisma/client";
-import { loadDeviceCatalogs, locationPath } from "./catalogs";
+import { loadDeviceCatalogs, loadLocationNames, locationText } from "./catalogs";
 import { DeviceDialog } from "./device-dialogs";
 import { AssetLinkDialog } from "./asset-link-dialog";
 
@@ -68,6 +68,7 @@ export async function DeviceRegister({
             { model: { contains: q, mode: "insensitive" } },
             { operatingSystem: { contains: q, mode: "insensitive" } },
             { purpose: { contains: q, mode: "insensitive" } },
+            { location: { name: { contains: q, mode: "insensitive" } } },
             // A server is found by the services it runs, too.
             ...(isServer ? [{ services: { some: serviceMatch } }] : []),
           ],
@@ -97,7 +98,7 @@ export async function DeviceRegister({
       _count: { _all: true },
     }),
     loadDeviceCatalogs(user),
-    db.location.findMany({ where: { deletedAt: null, ...companyScope }, select: { id: true, name: true, parentId: true } }),
+    loadLocationNames(),
   ]);
   const countOf = (s: DeviceStatus) => counts.find((c) => c.status === s)?._count._all ?? 0;
   const typesOfKind = catalogs.types.filter((type) => type.kind === kind);
@@ -130,7 +131,7 @@ export async function DeviceRegister({
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-2">
-        <LiveSearch placeholder={isServer ? "Search name, IP, serial, model or service" : "Search name, IP, serial, model"} className="w-full sm:w-72" />
+        <LiveSearch placeholder={isServer ? "Search name, IP, serial, model, location, service" : "Search name, IP, serial, model, location"} className="w-full sm:w-80" />
         <form method="get" className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="q" value={q} />
           {catalogs.companies.length > 1 ? (
@@ -188,7 +189,7 @@ export async function DeviceRegister({
             ...(canManage ? [{ key: "actions", label: "Actions", sortable: false, align: "right" as const }] : []),
           ]}
           rows={devices.map((device) => {
-            const location = device.locationId ? locationPath(device.locationId, allLocations) : null;
+            const location = locationText(device.locationId, allLocations, device.companyId);
             const make = [device.manufacturer?.name, device.model].filter(Boolean).join(" ");
             return {
               key: device.id,
@@ -287,6 +288,7 @@ export async function DeviceRegister({
                         hostname: device.hostname,
                         ipAddress: device.ipAddress,
                         locationId: device.locationId,
+                        locationLabel: location,
                         manufacturerId: device.manufacturerId,
                         model: device.model,
                         serialNumber: device.serialNumber,

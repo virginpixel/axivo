@@ -21,7 +21,8 @@ A type in use cannot be deleted; it can be deactivated.
 - Name (required, unique per company)
 - Hostname (the real DNS name when it differs from the name)
 - IP address (IPv4 or IPv6)
-- Location (nested company locations)
+- Location (nested locations, of any company the user covers; one of another
+  company is shown with that company's name)
 - Manufacturer, Model, Serial number
 - Operating system, Version / firmware
 - Domain
@@ -191,7 +192,8 @@ A connection is one cable: a port on one device to a port on another.
   address that is not the network address is refused, with the network
   it probably means. Size, mask, usable range and broadcast are always
   calculated. A subnet may have a VLAN, gateway (inside the subnet),
-  DHCP relay, location, purpose and status, and is unique per company.
+  DHCP relay, location (as for a device, of any company the user covers),
+  purpose and status, and is unique per company.
 - Addresses are recorded per company, unique within it, as Used or
   Reserved, with name, MAC address and vendor, the device they belong
   to, the switch and port discovery saw them on, and when.

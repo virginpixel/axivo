@@ -15,6 +15,7 @@ import { loadSubnet, routingSwitch } from "@/modules/infrastructure/ipam";
 import { cidrFromParts, ipToNumber } from "@/modules/infrastructure/ip-math";
 import { deleteIpAddressAction, deleteSubnetAction } from "@/modules/infrastructure/actions";
 import { IP_PLAN_STATUS_LABELS } from "@/modules/infrastructure/validators";
+import { locationLabel } from "@/shared/location-label";
 import { loadIpCatalogs } from "../../catalogs";
 import { AddressDialog, SubnetDialog } from "../../ip-dialogs";
 import { AddressMap, type MapEntry } from "./address-map";
@@ -54,6 +55,9 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
     }),
   ]);
   const cidr = cidrFromParts(subnet.network, subnet.prefix);
+  const location = subnet.location
+    ? locationLabel({ ...subnet.location, companyName: subnet.location.company.name }, subnet.companyId)
+    : null;
   const recorded = new Set(addresses.map((a) => a.address));
   const registerOnly = devices.filter((d) => !recorded.has(d.ipAddress!));
   const cutoff = Date.now() - STALE_DAYS * 86_400_000;
@@ -81,7 +85,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
         description={[
           subnet.vlan ? `VLAN ${subnet.vlan.number} ${subnet.vlan.name}` : "No VLAN",
           subnet.company.name,
-          subnet.location?.name,
+          location,
         ].filter(Boolean).join(" · ")}
         actions={
           canManage && catalogs ? (
@@ -90,7 +94,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
                 catalogs={catalogs}
                 subnet={{
                   id: subnet.id, companyId: subnet.companyId, cidr: facts.cidr, vlanId: subnet.vlanId, gateway: subnet.gateway,
-                  dhcpRelay: subnet.dhcpRelay, locationId: subnet.locationId, purpose: subnet.purpose, status: subnet.status, notes: subnet.notes,
+                  dhcpRelay: subnet.dhcpRelay, locationId: subnet.locationId, locationLabel: location, purpose: subnet.purpose, status: subnet.status, notes: subnet.notes,
                 }}
               />
               <DeleteButton

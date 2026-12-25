@@ -6,6 +6,7 @@ import { transferAssetAction } from "@/modules/assets/actions";
 import { useAction } from "@/shared/ui/use-action";
 import { Button } from "@/shared/ui/button";
 import { Textarea, Label, FieldError, HelperText } from "@/shared/ui/input";
+import { locationChoices, type LocationOption } from "@/shared/location-label";
 import { Combobox } from "@/shared/ui/combobox";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 
@@ -32,7 +33,7 @@ export function AssetTransferDialog({
 }: {
   asset: { id: string; name: string; companyId: string; locationId: string | null };
   companies: { id: string; name: string }[];
-  locations: { id: string; name: string; companyId: string; companyName: string }[];
+  locations: LocationOption[];
   people: TransferPerson[];
   currentHolder: { assignmentId: string; name: string } | null;
 }) {
@@ -44,8 +45,6 @@ export function AssetTransferDialog({
   const [returnCurrent, setReturnCurrent] = useState(false);
   const [notes, setNotes] = useState("");
 
-  // It may be moved to a location of any company; the owner's come first.
-  const targetLocations = [...locations].sort((a, b) => Number(b.companyId === companyId) - Number(a.companyId === companyId));
   const companyChanged = companyId !== asset.companyId;
   const changed = companyChanged || !!locationId || !!personId;
   // Handing the asset to someone new requires closing the current assignment.
@@ -100,10 +99,7 @@ export function AssetTransferDialog({
               id="transfer-location" value={locationId}
               placeholder="Keep current location"
               emptyLabel="Keep current location"
-              options={targetLocations.map((location) => ({
-                value: location.id,
-                label: location.companyId === companyId ? location.name : `${location.name} (${location.companyName})`,
-              }))}
+              options={locationChoices(locations, companyId)}
               onChange={setLocationId}
             />
             <FieldError message={fieldErrors.locationId} />

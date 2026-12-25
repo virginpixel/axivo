@@ -6,7 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Table, THead, TBody, TR, TH, TD } from "./table";
-import { PagerFooter, ROWS_PER_PAGE } from "./table-pager";
+import { ROWS_PER_PAGE } from "./page-size";
+import { PagerFooter } from "./table-pager";
 
 /**
  * Client-side sortable data table (SDS Doc 03 Ch6). Server components pass

@@ -14,7 +14,7 @@ import { DeleteButton } from "@/shared/ui/delete-button";
 import { formatDate, formatDateTime } from "@/shared/utils";
 import { deleteDeviceAction } from "@/modules/infrastructure/actions";
 import { KIND_PATHS } from "@/modules/infrastructure/validators";
-import { loadDeviceCatalogs, locationPath } from "../../catalogs";
+import { loadDeviceCatalogs, loadLocationNames, locationText } from "../../catalogs";
 import { DeviceDialog, DeviceStatusControl } from "../../device-dialogs";
 import { LinkCredentialDialog, RevealPassword, UnlinkCredentialButton, NoPasswordNote } from "../../credential-dialogs";
 import { LinkDialog, RemoveLinkButton } from "../../link-dialogs";
@@ -69,7 +69,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
 
   const [catalogs, locations, sameIp, linkableSets, activity, cables, linkTargets] = await Promise.all([
     canManage ? loadDeviceCatalogs(user) : null,
-    db.location.findMany({ where: { companyId: device.companyId, deletedAt: null }, select: { id: true, name: true, parentId: true } }),
+    loadLocationNames(),
     device.ipAddress
       ? db.infraDevice.findMany({
           where: { ipAddress: device.ipAddress, deletedAt: null, id: { not: device.id }, ...(isGlobalAdmin ? {} : { companyId: { in: user.companyIds } }) },
@@ -120,6 +120,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
   const linkOptions = linkTargets.map((d) => ({ id: d.id, name: d.name, hint: [d.type.name, d.ipAddress].filter(Boolean).join(" · ") }));
 
   const isServer = device.kind === "SERVER";
+  const location = locationText(device.locationId, locations, device.companyId);
   const subnet = await subnetForAddress(device.companyId, device.ipAddress);
   const asset = device.asset && !device.asset.deletedAt ? device.asset : null;
   const linkedIds = new Set(device.credentials.map((link) => link.credentialSetId));
@@ -148,6 +149,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   hostname: device.hostname,
                   ipAddress: device.ipAddress,
                   locationId: device.locationId,
+                  locationLabel: location,
                   manufacturerId: device.manufacturerId,
                   model: device.model,
                   serialNumber: device.serialNumber,
@@ -199,7 +201,7 @@ export default async function DeviceDetailPage({ params }: { params: Promise<{ i
                   }
                 />
               ) : null}
-              <Row label="Location" value={device.locationId ? locationPath(device.locationId, locations) : "None"} />
+              <Row label="Location" value={location ?? "None"} />
               <Row label="Manufacturer" value={device.manufacturer?.name ?? "None"} />
               <Row label="Model" value={device.model ?? "None"} />
               <Row label="Serial number" value={device.serialNumber ?? "None"} />

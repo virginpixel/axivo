@@ -5,9 +5,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { countOf } from "@/shared/utils";
 import { Button } from "./button";
 
-/** Rows on a page before a table is split up. The same everywhere. */
-export const ROWS_PER_PAGE = 25;
-
 const PagerContext = createContext<{ page: number; pageSize: number; setCount: (count: number) => void } | null>(null);
 
 /** Count, page number, Previous and Next under a table. */

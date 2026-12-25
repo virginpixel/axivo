@@ -17,11 +17,12 @@ import { Combobox } from "@/shared/ui/combobox";
 import { MultiSelect } from "@/shared/ui/multi-select";
 import { Dialog, DialogContent, DialogTrigger } from "@/shared/ui/dialog";
 import { enumLabel } from "@/shared/utils";
+import { locationChoices, type LocationOption } from "@/shared/location-label";
 
 export interface DeviceCatalogs {
   companies: { id: string; name: string }[];
   types: { id: string; name: string; kind: string; isActive: boolean }[];
-  locations: { id: string; companyId: string; label: string }[];
+  locations: LocationOption[];
   manufacturers: { id: string; name: string }[];
   hosts: { id: string; name: string; companyId: string }[];
   applications: { id: string; name: string; companyId: string; isShared: boolean }[];
@@ -38,6 +39,8 @@ export interface DeviceRecord {
   hostname: string | null;
   ipAddress: string | null;
   locationId: string | null;
+  /** Where it is now, for a location that is not on offer. */
+  locationLabel: string | null;
   manufacturerId: string | null;
   model: string | null;
   serialNumber: string | null;
@@ -107,7 +110,10 @@ export function DeviceDialog({
   const noun = isServer ? "server" : "network device";
 
   const types = catalogs.types.filter((type) => type.kind === kind && (type.isActive || type.id === form.typeId));
-  const locations = useMemo(() => catalogs.locations.filter((l) => l.companyId === form.companyId), [catalogs.locations, form.companyId]);
+  const locations = useMemo(
+    () => locationChoices(catalogs.locations, form.companyId, device && { id: device.locationId, label: device.locationLabel }),
+    [catalogs.locations, form.companyId, device],
+  );
   const hosts = catalogs.hosts.filter((h) => h.companyId === form.companyId && h.id !== device?.id);
   const applications = catalogs.applications.filter((a) => a.companyId === form.companyId || a.isShared);
 
@@ -209,7 +215,7 @@ export function DeviceDialog({
               disabled={!form.companyId}
               placeholder={form.companyId ? "Select location" : "Choose the company first"}
               emptyLabel="No location"
-              options={locations.map((l) => ({ value: l.id, label: l.label }))}
+              options={locations}
               onChange={(value) => set("locationId", value)}
             />
             <FieldError message={fieldErrors.locationId} />

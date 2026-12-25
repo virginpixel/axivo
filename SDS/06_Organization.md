@@ -237,7 +237,7 @@ Examples:
 
 ### Relationships
 
-Each Location belongs to one Company. An asset of another company may still sit there (Document 11, Chapter 2).
+Each Location belongs to one Company. An asset, network device, server or subnet of another company may still sit there (Document 11, Chapter 2; Document 24).
 
 A Location may contain:
 - Many People
@@ -591,7 +591,7 @@ Before deleting or disabling records, the system shall verify active dependencie
 
 Examples:
 - Departments with active People
-- Locations with assigned Assets
+- Locations with assigned Assets, devices or subnets
 - Positions assigned to People
 - Companies with active operational records
 
