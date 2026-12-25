@@ -8,6 +8,7 @@ import { daysOnHold, HOLD_REVIEW_DAYS } from "@/modules/licenses/shared-accounts
 import { NameList } from "@/shared/ui/name-list";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
+import { Breakable } from "@/shared/ui/breakable";
 import { Badge } from "@/shared/ui/badge";
 import { LiveSearch } from "@/shared/ui/live-search";
 import { QuerySelect } from "@/shared/ui/query-select";
@@ -164,7 +165,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
           description="Add a team mailbox or shared sign-in so it can hold a license of its own."
         />
       ) : (
-        <Table pinLast className="max-xl:[&_td]:px-3 max-xl:[&_th]:px-3">
+        <Table pinLast>
           <THead>
             <TR>
               <TH>Account</TH>
@@ -188,7 +189,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                 <TR key={account.id}>
                   <TD>
                     <p className="font-medium text-foreground">{account.name}</p>
-                    <p className="text-xs text-muted-foreground">{account.email}</p>
+                    <p className="text-xs text-muted-foreground"><Breakable text={account.email} /></p>
                   </TD>
                   <TD>
                     {account.company.name}
@@ -198,7 +199,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                     {account.givenTo ? (
                       <>
                         <NameList title="Given to" items={[{ id: account.givenTo.id, name: fullName(account.givenTo), href: personHref(account.givenTo) }]} />
-                        <p className="whitespace-nowrap text-xs text-muted-foreground">Since {formatDate(account.givenAt)}</p>
+                        <p className="one-line whitespace-nowrap text-xs text-muted-foreground">Since {formatDate(account.givenAt)}</p>
                       </>
                     ) : held !== null ? (
                       <>
@@ -241,7 +242,7 @@ export default async function SharedAccountsPage({ searchParams }: { searchParam
                     ) : held !== null ? (
                       <>
                         <Badge variant={held >= HOLD_REVIEW_DAYS ? "warning" : "info"}>On hold</Badge>
-                        <p className={held >= HOLD_REVIEW_DAYS ? "mt-0.5 text-xs text-warning" : "mt-0.5 text-xs text-muted-foreground"}>
+                        <p className={held >= HOLD_REVIEW_DAYS ? "one-line mt-0.5 whitespace-nowrap text-xs text-warning" : "one-line mt-0.5 whitespace-nowrap text-xs text-muted-foreground"}>
                           {held === 0 ? "Since today" : `${held} day${held === 1 ? "" : "s"}`}
                         </p>
                       </>

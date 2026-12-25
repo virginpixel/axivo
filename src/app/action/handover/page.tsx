@@ -71,7 +71,7 @@ export default async function HandoverActionPage({
           {/* Desktop keeps the full table; phones get one stacked card per asset
               so every detail is readable without horizontal scrolling. */}
           <div className="hidden sm:block">
-            <Table>
+            <Table pageSize={false}>
               <THead>
                 <TR>
                   <TH>Asset</TH>

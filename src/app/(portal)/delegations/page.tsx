@@ -118,8 +118,8 @@ export default async function DelegationsPage({
                     </span>
                   </TD>
                   <TD className="text-xs">
-                    <span className="whitespace-nowrap">{formatDate(delegation.startDate, "UTC")} →</span>{" "}
-                    <span className="whitespace-nowrap">{formatDate(delegation.endDate, "UTC")}</span>
+                    <span className="one-line whitespace-nowrap">{formatDate(delegation.startDate, "UTC")} →</span>{" "}
+                    <span className="one-line whitespace-nowrap">{formatDate(delegation.endDate, "UTC")}</span>
                   </TD>
                   <TD><StatusBadge status={status} /></TD>
                   {canManage ? (

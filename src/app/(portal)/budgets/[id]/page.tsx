@@ -5,7 +5,7 @@ import { isGlobal } from "@/shared/auth/scope";
 import { db } from "@/shared/db";
 import { NameList } from "@/shared/ui/name-list";
 import { PageHeader } from "@/shared/ui/page";
-import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
+import { Table, THead, TBody, TFoot, TR, TH, TD, EmptyState } from "@/shared/ui/table";
 import { Badge } from "@/shared/ui/badge";
 import { CompanyPill } from "@/shared/ui/filter-pill";
 import { DeleteButton } from "@/shared/ui/delete-button";
@@ -245,12 +245,14 @@ export default async function BudgetPage({
                 <TD className="text-right text-sm font-medium tabular-nums">{usd(l.inView)}</TD>
               </TR>
             ))}
+          </TBody>
+          <TFoot>
             <TR>
               <TD className="font-semibold">Total</TD>
               {byMonth.map((m, i) => <TD key={i} className="text-right text-xs font-semibold tabular-nums">{usd(m)}</TD>)}
               <TD className="text-right font-semibold tabular-nums">{usd(total)}</TD>
             </TR>
-          </TBody>
+          </TFoot>
         </Table>
       ) : (
         <Table pinLast>

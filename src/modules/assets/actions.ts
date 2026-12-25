@@ -5,6 +5,7 @@ import { recordAudit } from "@/shared/audit/audit";
 import { assertInCompany, coversCompany, requireAllInScope, requireInScope } from "@/shared/auth/scope";
 import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/shared/auth/guard";
+import { db } from "@/shared/db";
 import { ok, toActionError, BusinessRuleError, NotFoundError, type ActionResult } from "@/shared/errors";
 import { parseInput as parse } from "@/shared/validation/common";
 import { z } from "zod";
@@ -77,6 +78,7 @@ export async function createAssetAction(raw: unknown): Promise<ActionResult<{ id
     const { audit, user } = await requirePermission("assets.manage");
     const input = parse(assetSchema, raw);
     assertInCompany(user, input.companyId, "Company");
+    if (input.locationId) await requireInScope(user, "location", input.locationId);
     const asset = await service.createAsset(audit, input);
     revalidatePath("/assets");
     return ok({ id: asset.id });
@@ -91,6 +93,9 @@ export async function updateAssetAction(id: string, raw: unknown): Promise<Actio
     await requireInScope(user, "asset", id);
     const input = parse(assetSchema, raw);
     assertInCompany(user, input.companyId, "Company");
+    // It may already sit somewhere this user does not cover; that may stay.
+    const { locationId: current } = await db.asset.findUniqueOrThrow({ where: { id }, select: { locationId: true } });
+    if (input.locationId && input.locationId !== current) await requireInScope(user, "location", input.locationId);
     const asset = await service.updateAsset(audit, id, input);
     revalidatePath("/assets");
     revalidatePath(`/assets/${id}`);
@@ -167,7 +172,11 @@ export async function assignAssetAction(raw: unknown): Promise<ActionResult<{ id
     // Manual assignment does not auto-generate/email the handover: assign as many
     // assets as needed, then use "Generate handover form" to send one email.
     const input = parse(assetAssignmentSchema, raw);
+    // The holder may work at another property than the asset's, as long as the
+    // user covers both.
     await requireInScope(user, "asset", input.assetId);
+    if (input.personId) await requireInScope(user, "person", input.personId);
+    if (input.departmentId) await requireInScope(user, "department", input.departmentId);
     const result = await service.assignAsset(audit, input, { skipHandover: true });
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");
@@ -493,8 +502,10 @@ export async function transferAssetAction(raw: unknown): Promise<ActionResult<{ 
   try {
     const { audit, user } = await requirePermission("assets.manage");
     const input = parse(assetTransferSchema, raw);
-    // The asset leaves your property; it has to start there.
     await requireInScope(user, "asset", input.assetId);
+    if (input.companyId) assertInCompany(user, input.companyId, "Company");
+    if (input.locationId) await requireInScope(user, "location", input.locationId);
+    if (input.personId) await requireInScope(user, "person", input.personId);
     const result = await service.transferAsset(audit, input);
     revalidatePath("/assets", "layout");
     revalidatePath("/people", "layout");

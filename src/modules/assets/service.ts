@@ -249,6 +249,18 @@ async function assertAssetIdentifiersAreFree(
   if (Object.keys(errors).length > 0) throw new ValidationError(undefined, errors);
 }
 
+/**
+ * An asset may sit at a location of any company: what one property owns is
+ * often used at another. Whether the user covers that company is checked by the
+ * action. The location the asset already has may stay, even when disabled.
+ */
+async function assertUsableLocation(locationId: string | null | undefined, currentId: string | null = null) {
+  if (!locationId || locationId === currentId) return;
+  const location = await db.location.findFirst({ where: { id: locationId, deletedAt: null } });
+  if (!location) throw new ValidationError(undefined, { locationId: "Location not found." });
+  if (!location.isActive) throw new ValidationError(undefined, { locationId: "This location is disabled. Pick another one." });
+}
+
 export async function createAsset(context: AuditContext, input: AssetInput) {
   const category = await db.assetCategory.findFirst({
     where: { id: input.categoryId, deletedAt: null },
@@ -256,12 +268,7 @@ export async function createAsset(context: AuditContext, input: AssetInput) {
   if (!category) throw new BusinessRuleError("Asset category not found.");
   if (!category.isActive) throw new BusinessRuleError("Disabled categories cannot receive new assets.");
   await assertAssetIdentifiersAreFree(input);
-  if (input.locationId) {
-    const location = await db.location.findFirst({
-      where: { id: input.locationId, companyId: input.companyId, deletedAt: null },
-    });
-    if (!location) throw new BusinessRuleError("The location must belong to the same company.");
-  }
+  await assertUsableLocation(input.locationId);
   const customFields = await normalizeAssetCustomFields(input.model, input.customFields);
   return db.$transaction(async (tx) => {
     const asset = await tx.asset.create({
@@ -293,6 +300,7 @@ export async function updateAsset(context: AuditContext, id: string, input: Asse
     throw new BusinessRuleError("Assets cannot be moved between companies unless explicitly transferred.");
   }
   await assertAssetIdentifiersAreFree(input, existing);
+  await assertUsableLocation(input.locationId, existing.locationId);
   const customFields = await normalizeAssetCustomFields(input.model, input.customFields);
   return db.$transaction(async (tx) => {
     const asset = await tx.asset.update({
@@ -379,7 +387,7 @@ export async function setAssetStatus(context: AuditContext, id: string, status: 
 export async function assignAsset(
   context: AuditContext,
   input: AssetAssignmentInput,
-  options: { requestItemId?: string; skipHandover?: boolean; allowCrossCompany?: boolean } = {},
+  options: { requestItemId?: string; skipHandover?: boolean } = {},
   client?: DbClient,
 ) {
   const run = async (tx: DbClient) => {
@@ -1702,12 +1710,7 @@ export async function transferAsset(context: AuditContext, input: AssetTransferI
     const company = await db.company.findFirst({ where: { id: input.companyId, deletedAt: null, isActive: true } });
     if (!company) throw new BusinessRuleError("The destination company is not available.");
   }
-  if (input.locationId) {
-    const location = await db.location.findFirst({
-      where: { id: input.locationId, deletedAt: null, isActive: true, companyId: targetCompanyId },
-    });
-    if (!location) throw new BusinessRuleError("The destination location must belong to the destination company.");
-  }
+  await assertUsableLocation(input.locationId, asset.locationId);
 
   const activeAssignment = await db.assetAssignment.findFirst({
     where: { assetId: input.assetId, status: { in: ["PENDING", "ASSIGNED"] }, deletedAt: null },
@@ -1725,7 +1728,7 @@ export async function transferAsset(context: AuditContext, input: AssetTransferI
     if (input.companyId && input.companyId !== asset.companyId) {
       data.companyId = input.companyId;
       changes.push("company");
-      // A location belongs to a single company, so a stale one must not survive.
+      // The old property's location is dropped unless one was picked.
       data.locationId = input.locationId ?? null;
     }
     if (input.locationId && input.locationId !== asset.locationId) {
@@ -1757,13 +1760,7 @@ export async function transferAsset(context: AuditContext, input: AssetTransferI
   });
 
   if (input.personId) {
-    // Cross-company holding is intentional here: the transfer is the explicit
-    // approval that assignAsset's same-company rule normally asks for.
-    await assignAsset(
-      context,
-      { assetId: input.assetId, personId: input.personId, notes: input.notes },
-      { allowCrossCompany: true },
-    );
+    await assignAsset(context, { assetId: input.assetId, personId: input.personId, notes: input.notes });
     changes.push("holder");
   }
   return { id: input.assetId, changes };

@@ -8,6 +8,7 @@ import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle, Section } from "@/shared/ui/card";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/shared/ui/table";
+import { Breakable } from "@/shared/ui/breakable";
 import { formatDate, formatDateTime, formatDateTimeWithZone, fullName } from "@/shared/utils";
 import { SignatureDetails } from "./signature-details";
 import { DocumentDelete } from "../../documents/document-delete";
@@ -372,7 +373,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
       ? db.asset.findMany({
           // Any available asset can be assigned to any employee (e.g. an HRH
           // laptop given to a CXR staff member); assets are not company-locked.
-          where: { deletedAt: null, status: "AVAILABLE" },
+          where: { deletedAt: null, status: "AVAILABLE", ...companyWhere(user) },
           orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
           select: { id: true, name: true, assetTag: true, model: true, company: { select: { name: true } } },
         })
@@ -834,7 +835,7 @@ export default async function PersonDetailPage({ params }: { params: Promise<{ i
                   <TR key={account.id}>
                     <TD>
                       <p className="font-medium">{account.name}</p>
-                      <p className="text-xs text-muted-foreground">{account.email}</p>
+                      <p className="text-xs text-muted-foreground"><Breakable text={account.email} /></p>
                     </TD>
                     <TD>{account.company.name}</TD>
                     <TD><NameList title="Also used by" empty="Nobody" items={account.users.map((row) => fullName(row.person))} /></TD>

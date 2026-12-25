@@ -1,4 +1,4 @@
-import { isGlobal } from "@/shared/auth/scope";
+import { coversCompany, isGlobal } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -77,7 +77,7 @@ export default async function AssetsPage({
         include: {
           company: { select: { name: true } },
           category: true,
-          location: { select: { name: true } },
+          location: { select: { name: true, companyId: true, company: { select: { name: true } } } },
           // A shared asset can have several current holders, so take them all.
           assignments: {
             where: { status: { in: ["ASSIGNED", "PENDING"] }, deletedAt: null },
@@ -105,14 +105,14 @@ export default async function AssetsPage({
       db.location.findMany({
         where: { deletedAt: null, isActive: true, ...companyScope },
         orderBy: [{ parent: { name: "asc" } }, { name: "asc" }],
-        select: { id: true, name: true, companyId: true, parent: { select: { name: true } } },
+        select: { id: true, name: true, companyId: true, company: { select: { name: true } }, parent: { select: { name: true } } },
       }),
       db.person.findMany({
         where: { deletedAt: null, isActive: true, ...companyScope },
         orderBy: { lastName: "asc" },
         select: {
           id: true, firstName: true, lastName: true, companyId: true, employeeId: true,
-          isThirdParty: true, externalCompanyName: true,
+          isThirdParty: true, externalCompanyName: true, company: { select: { name: true } },
         },
       }),
       db.department.findMany({
@@ -146,19 +146,19 @@ export default async function AssetsPage({
   const locationOptions = locations.map((location) => ({
     id: location.id,
     companyId: location.companyId,
+    companyName: location.company.name,
     name: location.parent ? `${location.parent.name} → ${location.name}` : location.name,
   }));
   const locationLabels = new Map(locationOptions.map((location) => [location.id, location.name]));
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const counts = Object.fromEntries(statusCounts.map((entry) => [entry.status, entry._count]));
-  const peopleByCompany: Record<string, { id: string; name: string; hint?: string }[]> = {};
-  for (const person of people) {
-    (peopleByCompany[person.companyId] ??= []).push({
-      id: person.id,
-      name: fullName(person),
-      hint: personHint(person),
-    });
-  }
+  // An asset may be given to somebody of another company, so everyone the user
+  // covers is offered, with their company named.
+  const peopleOptions = people.map((person) => ({
+    id: person.id,
+    name: fullName(person),
+    hint: `${personHint(person)} · ${person.company.name}`,
+  }));
   // A department of any company may hold an asset, just as an employee of
   // another company may. Department names repeat across companies ("IT" exists
   // in each), so every option names its owning company.
@@ -204,12 +204,7 @@ export default async function AssetsPage({
               categories={categoryOptions}
               locations={locationOptions}
               catalogs={catalogs}
-              people={people.map((person) => ({
-                id: person.id,
-                name: fullName(person),
-                hint: personHint(person),
-                companyId: person.companyId,
-              }))}
+              people={peopleOptions}
               departments={departmentOptions}
             />
           ) : undefined
@@ -320,11 +315,16 @@ export default async function AssetsPage({
                                     : `${assignment.department.name} (${assignment.department.company.name})`,
                                 tag: "Dept",
                               }
-                            : { id: assignment.person!.id, name: fullName(assignment.person!), href: `/people/${assignment.person!.id}` },
+                            : { id: assignment.person!.id, name: fullName(assignment.person!), href: coversCompany(user, assignment.person!.companyId) ? `/people/${assignment.person!.id}` : undefined },
                         )}
                       />
                     </TD>
-                    <TD className="text-xs">{asset.locationId ? (locationLabels.get(asset.locationId) ?? asset.location?.name ?? "None") : "None"}</TD>
+                    <TD className="text-xs">
+                      {asset.locationId ? (locationLabels.get(asset.locationId) ?? asset.location?.name ?? "None") : "None"}
+                      {asset.location && asset.location.companyId !== asset.companyId ? (
+                        <p className="text-muted-foreground">{asset.location.company.name}</p>
+                      ) : null}
+                    </TD>
                     <TD><StatusBadge status={asset.status} /></TD>
                     <TD className="text-right">
                       <AssetRowActions
@@ -338,6 +338,7 @@ export default async function AssetsPage({
                           manufacturer: asset.manufacturer,
                           model: asset.model,
                           locationId: asset.locationId,
+                          locationName: asset.location ? `${asset.location.name} (${asset.location.company.name})` : null,
                           vendorId: asset.vendorId,
                           purchaseDate: asset.purchaseDate?.toISOString().slice(0, 10) ?? null,
                           purchasePrice: asset.purchasePrice === null ? null : Number(asset.purchasePrice),
@@ -365,7 +366,7 @@ export default async function AssetsPage({
                         categories={categoryOptions}
                         locations={locationOptions}
                         catalogs={catalogs}
-                        people={peopleByCompany[asset.companyId] ?? []}
+                        people={peopleOptions}
                         departments={departmentOptions}
                         permissions={{ canManage, canAssign, canMaintain, canDispose }}
                       />

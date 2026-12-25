@@ -130,7 +130,7 @@ export function CatalogSection({
             <Plus className="h-4 w-4" /> Add
           </Button>
         </div>
-        <Table pinLast empty={items.length === 0 ? "Nothing added yet." : null}>
+        <Table pinLast pageParam="page" empty={items.length === 0 ? "Nothing added yet." : null}>
           <THead>
             <TR>
               {manufacturers ? <TH>Manufacturer</TH> : null}

@@ -138,7 +138,7 @@ export default async function AuditPage({
         <EmptyState noMatch={params.q || params.module || params.outcome || params.actor || params.from || params.to ? { what: "events", clearHref: "/audit" } : null} title="No events yet" description="What people and the system do in Axivo is recorded here." />
       ) : (
         <>
-          <Table>
+          <Table pageSize={false}>
             <THead>
               <TR>
                 <TH>Occurred (UTC)</TH><TH>Module</TH><TH>Action</TH><TH>Actor</TH><TH>IP</TH><TH>Outcome</TH>

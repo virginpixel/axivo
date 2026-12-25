@@ -63,7 +63,7 @@ function useCreateHandler() {
 
 interface Company { id: string; name: string; currency?: string }
 interface Category { id: string; name: string }
-interface LocationOption { id: string; name: string; companyId: string }
+interface LocationOption { id: string; name: string; companyId: string; companyName: string }
 interface PersonOption { id: string; name: string; hint?: string }
 interface DepartmentOption { id: string; name: string; companyId: string; companyName: string }
 
@@ -234,6 +234,8 @@ export interface AssetFormRecord {
   manufacturer: string | null;
   model: string | null;
   locationId: string | null;
+  /** Named here because the list may leave it out: disabled, or not a company the user covers. */
+  locationName: string | null;
   vendorId: string | null;
   purchaseDate: string | null;
   purchasePrice: number | null;
@@ -276,7 +278,7 @@ export function AssetDialog({
   categories: Category[];
   locations: LocationOption[];
   catalogs: AssetCatalogs;
-  people?: { id: string; name: string; hint?: string; companyId: string }[];
+  people?: PersonOption[];
   departments?: DepartmentOption[];
   asset?: AssetFormRecord;
   cloneFrom?: AssetFormRecord;
@@ -307,7 +309,8 @@ export function AssetDialog({
     serialNumber: asset?.serialNumber ?? "",
     manufacturer: base?.manufacturer ?? "",
     model: base?.model ?? "",
-    locationId: base?.locationId ?? "",
+    // A copy is a new asset, so it cannot take a location that is not offered.
+    locationId: asset?.locationId ?? (locations.some((l) => l.id === cloneFrom?.locationId) ? cloneFrom!.locationId! : ""),
     vendorId: base?.vendorId ?? "",
     purchaseDate: base?.purchaseDate ?? "",
     purchasePrice: base?.purchasePrice != null ? String(base.purchasePrice) : "",
@@ -337,7 +340,17 @@ export function AssetDialog({
     setFieldErrors({});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
-  const companyLocations = locations.filter((location) => location.companyId === form.companyId);
+  // Any location the user covers, the asset's own company first. The others name
+  // their company: "IT" exists in every property.
+  const locationChoices = [...locations]
+    .sort((a, b) => Number(b.companyId === form.companyId) - Number(a.companyId === form.companyId))
+    .map((location) => ({
+      value: location.id,
+      label: location.companyId === form.companyId ? location.name : `${location.name} (${location.companyName})`,
+    }));
+  if (asset?.locationId && asset.locationName && !locations.some((location) => location.id === asset.locationId)) {
+    locationChoices.push({ value: asset.locationId, label: asset.locationName });
+  }
   const manufacturerModels = catalogs.models.filter(
     (model) => !form.manufacturer || model.manufacturer === form.manufacturer || !model.manufacturer,
   );
@@ -496,11 +509,12 @@ export function AssetDialog({
             <Combobox
               id="asset-location" value={form.locationId}
               placeholder="No location" emptyLabel="No location"
-              options={companyLocations.map((location) => ({ value: location.id, label: location.name }))}
+              options={locationChoices}
               onChange={(value) => setForm({ ...form, locationId: value })}
               onCreate={form.companyId ? createHandler((label) => quickCreateLocationAction(form.companyId, label)) : undefined}
               createNoun="location"
             />
+            <FieldError message={fieldErrors.locationId} />
           </div>
           {!asset && !cloneFrom ? (
             <div className="sm:col-span-2">
@@ -514,9 +528,7 @@ export function AssetDialog({
                     id="asset-assign"
                     value={assignPersonId}
                     companyId={form.companyId}
-                    people={people
-                      .filter((person) => person.companyId === form.companyId)
-                      .map((person) => ({ id: person.id, name: person.name, ...(person.hint ? { hint: person.hint } : {}) }))}
+                    people={people}
                     placeholder="Leave unassigned"
                     onChange={setAssignPersonId}
                   />

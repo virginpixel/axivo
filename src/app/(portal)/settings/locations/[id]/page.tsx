@@ -26,9 +26,10 @@ export default async function LocationDetailPage({ params }: { params: Promise<{
   if (!location) notFound();
 
   const assets = await db.asset.findMany({
-    where: { deletedAt: null, locationId: location.id },
+    // Assets of other companies may sit here too: only those the user covers.
+    where: { deletedAt: null, locationId: location.id, ...companyWhere(user) },
     orderBy: { name: "asc" },
-    include: { category: { select: { name: true } } },
+    include: { category: { select: { name: true } }, company: { select: { name: true } } },
   });
 
   return (
@@ -40,13 +41,14 @@ export default async function LocationDetailPage({ params }: { params: Promise<{
       />
       <AssetListCard
         title="Assets"
+        showCompany
         assets={assets.map((asset) => ({
           id: asset.id,
           name: asset.name,
           assetTag: asset.assetTag,
           status: asset.status,
           category: asset.category?.name ?? null,
-          location: location.name,
+          company: asset.company.name,
         }))}
       />
     </div>

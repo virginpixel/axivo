@@ -5,6 +5,7 @@ import Link from "next/link";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 import { Badge } from "@/shared/ui/badge";
 import { cn } from "@/shared/utils";
+import { Breakable } from "@/shared/ui/breakable";
 
 export interface NameItem {
   id: string;
@@ -23,7 +24,7 @@ const SHOWN = 2;
 function Name({ item, className }: { item: NameItem; className?: string }) {
   const content = (
     <>
-      {item.name}
+      <Breakable text={item.name} />
       {item.tag ? (
         <Badge variant={item.tagWarns ? "warning" : "default"} className="ml-1.5">{item.tag}</Badge>
       ) : null}
@@ -38,7 +39,8 @@ function Name({ item, className }: { item: NameItem; className?: string }) {
 
 /**
  * Several names on one line: the first two, then a "+N" chip that shows the
- * rest. Listing them all would stretch a table row out of shape.
+ * rest. Listing them all would stretch a table row out of shape. In a table
+ * too narrow for that the line may wrap ("name-list" in globals.css).
  *
  * The chip opens when pointed at, and on a tap or key press where there is no
  * pointer.
@@ -86,7 +88,7 @@ export function NameList({
   };
 
   return (
-    <span className={cn("inline-flex max-w-full items-center gap-1.5 whitespace-nowrap align-middle", className)}>
+    <span className={cn("name-list inline-flex max-w-full items-center gap-1.5 whitespace-nowrap align-middle", className)}>
       <span className="truncate">
         {all.slice(0, SHOWN).map((item, index) => (
           <Fragment key={item.id}>

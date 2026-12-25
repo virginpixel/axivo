@@ -237,7 +237,7 @@ Examples:
 
 ### Relationships
 
-Each Location belongs to one Company.
+Each Location belongs to one Company. An asset of another company may still sit there (Document 11, Chapter 2).
 
 A Location may contain:
 - Many People

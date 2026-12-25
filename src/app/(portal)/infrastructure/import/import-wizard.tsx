@@ -357,7 +357,7 @@ export function ImportWizard({ companies, types, canImportLogins }: Props) {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="max-h-[32rem] overflow-auto scrollbar-thin">
+          <div>
             <Table>
               <THead>
                 <TR>

@@ -157,9 +157,10 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
   ).map((position) => position.name);
 
   const availableAssets = await db.asset.findMany({
-    where: { companyId: request.companyId, status: "AVAILABLE", deletedAt: null },
-    orderBy: { assetTag: "asc" },
-    select: { id: true, assetTag: true, model: true, categoryId: true },
+    // Another property's asset may be given too, where the user covers it.
+    where: { ...companyWhere(user), status: "AVAILABLE", deletedAt: null },
+    orderBy: [{ company: { name: "asc" } }, { name: "asc" }],
+    select: { id: true, name: true, assetTag: true, model: true, categoryId: true, company: { select: { name: true } } },
   });
 
   return (
@@ -468,7 +469,7 @@ export default async function RequestDetailPage({ params }: { params: Promise<{ 
                         .map((license) => ({ id: license.id, name: license.name }))}
                       assets={availableAssets
                         .filter((asset) => !item.assetCategoryId || asset.categoryId === item.assetCategoryId)
-                        .map((asset) => ({ id: asset.id, label: `${asset.assetTag}${asset.model ? ` · ${asset.model}` : ""}` }))}
+                        .map((asset) => ({ id: asset.id, label: [asset.assetTag ?? asset.name, asset.model, asset.company.name].filter(Boolean).join(" · ") }))}
                     />
                   ) : null}
                 </CardContent>

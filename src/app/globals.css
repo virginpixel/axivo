@@ -262,22 +262,88 @@ input:is([type="checkbox"], [type="radio"])[aria-invalid="true"] {
 }
 
 /*
+ * How a table makes its columns fit (TableFrame sets data-fit). Roomy is the
+ * normal look. Tight closes up the cells and lets headings, names and dates
+ * wrap. Tighter is for small laptops and tablets. Only after that does it
+ * scroll sideways.
+ */
+.table-frame {
+  overflow-x: auto;
+}
+.table-frame[data-fit]:not([data-fit="scroll"]) {
+  overflow: clip;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] :is(th, td) {
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] th {
+  white-space: normal;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] td.whitespace-nowrap,
+.table-frame:not([data-fit="roomy"])[data-fit] td .whitespace-nowrap:not(button, .rounded-full, .one-line) {
+  white-space: normal;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] td.truncate,
+.table-frame:not([data-fit="roomy"])[data-fit] td .truncate {
+  max-width: 11rem;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] td .name-list {
+  white-space: normal;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] td .name-list .truncate {
+  max-width: none;
+  overflow: visible;
+  white-space: normal;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] td .gap-2.justify-end {
+  gap: 0.125rem;
+}
+.table-frame[data-fit]:is([data-fit="tighter"], [data-fit="scroll"]) :is(th, td) {
+  padding-left: 0.3125rem;
+  padding-right: 0.3125rem;
+}
+.table-frame[data-fit]:is([data-fit="tighter"], [data-fit="scroll"]) td {
+  font-size: 0.8125rem;
+}
+.table-frame[data-fit]:is([data-fit="tighter"], [data-fit="scroll"]) th {
+  letter-spacing: 0;
+}
+.table-frame[data-fit]:is([data-fit="tighter"], [data-fit="scroll"]) td.truncate,
+.table-frame[data-fit]:is([data-fit="tighter"], [data-fit="scroll"]) td .truncate {
+  max-width: 8rem;
+}
+/* It scrolls anyway, so what the row is about stays readable. */
+.table-frame[data-fit="scroll"] td:first-child:not(:has(input)) {
+  min-width: 9rem;
+}
+/* The outer edges keep some air at every step. */
+.table-frame:not([data-fit="roomy"])[data-fit] :is(th, td):first-child {
+  padding-left: 0.875rem;
+}
+.table-frame:not([data-fit="roomy"])[data-fit] :is(th, td):last-child {
+  padding-right: 0.875rem;
+}
+
+/*
  * A table wider than the screen keeps its last column, the actions, at the
  * right edge while the rest scrolls. Not on phones, where it would cover half
  * of what is being read.
  */
 @media (min-width: 768px) {
-  .pin-last tr > :last-child {
+  .table-frame[data-pin-last][data-fit="scroll"] tr > :last-child {
     position: sticky;
     right: 0;
     z-index: 1;
     background-color: hsl(var(--card));
     box-shadow: -1px 0 0 hsl(var(--border));
   }
-  .pin-last thead tr > :last-child {
+  .table-frame[data-pin-last][data-fit="scroll"] thead tr > :last-child {
     background-color: color-mix(in srgb, hsl(var(--muted)) 70%, hsl(var(--card)));
   }
-  .pin-last tbody tr:hover > :last-child {
+  .table-frame[data-pin-last][data-fit="scroll"] tbody tr:hover > :last-child {
     background-color: color-mix(in srgb, hsl(var(--accent)) 50%, hsl(var(--card)));
   }
 }

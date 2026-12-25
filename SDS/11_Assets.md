@@ -110,6 +110,9 @@ An Asset may have:
 ### Business Rules
 
 - Asset Tag must be unique within the Company.
+- An asset may sit at a location of any company, and be held by an employee or a department of any company. It still belongs to its own Company; only a transfer changes that.
+- A user can only pick locations, employees and departments of the companies they have access to. This is checked on the server when an asset is created, edited, assigned or transferred.
+- A location shows only the assets of the companies the user has access to.
 - Serial Number should be unique where available.
 - Disabled or disposed assets cannot receive new assignments.
 - Historical records remain unchanged.

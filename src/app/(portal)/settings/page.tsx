@@ -1,4 +1,4 @@
-import { isGlobal, isSystemAdministrator } from "@/shared/auth/scope";
+import { companyWhere, isGlobal, isSystemAdministrator } from "@/shared/auth/scope";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
@@ -108,11 +108,11 @@ export default async function SettingsPage({
         </nav>
         <div className="min-w-0 flex-1">
           {tab === "general" ? <GeneralTab canManage={canManage} /> : null}
-          {tab === "manufacturers" ? <ManufacturersTab canManage={canManage} /> : null}
-          {tab === "models" ? <ModelsTab canManage={canManage} /> : null}
-          {tab === "vendors" ? <VendorsTab canManage={canManage} /> : null}
+          {tab === "manufacturers" ? <ManufacturersTab canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "models" ? <ModelsTab canManage={canManage} scope={companyWhere(user)} /> : null}
+          {tab === "vendors" ? <VendorsTab canManage={canManage} scope={companyWhere(user)} /> : null}
           {tab === "custom-fields" ? <CustomFieldsTab canManage={canManage} /> : null}
-          {tab === "asset-categories" ? <AssetCategoriesTab canManage={canManage} /> : null}
+          {tab === "asset-categories" ? <AssetCategoriesTab canManage={canManage} scope={companyWhere(user)} /> : null}
           {tab === "locations" ? <LocationsTab canManage={canManage} isGlobalAdmin={isGlobal(user)} companyIds={user.companyIds} /> : null}
           {tab === "contract-categories" ? <ContractCategoriesTab canManage={canManage} /> : null}
           {tab === "integration-types" ? <IntegrationTypesTab /> : null}
@@ -137,7 +137,7 @@ export default async function SettingsPage({
   );
 }
 
-async function ManufacturersTab({ canManage }: { canManage: boolean }) {
+async function ManufacturersTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
   const manufacturers = await db.manufacturer.findMany({
     where: { deletedAt: null },
     orderBy: { name: "asc" },
@@ -145,7 +145,7 @@ async function ManufacturersTab({ canManage }: { canManage: boolean }) {
   });
   const assetCounts = await db.asset.groupBy({
     by: ["manufacturer"],
-    where: { deletedAt: null, manufacturer: { not: null } },
+    where: { deletedAt: null, manufacturer: { not: null }, ...scope },
     _count: { _all: true },
   });
   const countFor = (name: string) => assetCounts.find((row) => row.manufacturer === name)?._count._all ?? 0;
@@ -155,7 +155,7 @@ async function ManufacturersTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Click a manufacturer to see its assets.</p>
         {canManage ? <ManufacturerDialog /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead><TR><TH>Name</TH><TH>Models</TH><TH>Assets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {manufacturers.map((manufacturer) => (
@@ -182,7 +182,7 @@ async function ManufacturersTab({ canManage }: { canManage: boolean }) {
   );
 }
 
-async function ModelsTab({ canManage }: { canManage: boolean }) {
+async function ModelsTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
   const [models, manufacturers, fieldSets] = await Promise.all([
     db.assetModel.findMany({
       where: { deletedAt: null },
@@ -194,7 +194,7 @@ async function ModelsTab({ canManage }: { canManage: boolean }) {
   ]);
   const assetCounts = await db.asset.groupBy({
     by: ["model"],
-    where: { deletedAt: null, model: { not: null } },
+    where: { deletedAt: null, model: { not: null }, ...scope },
     _count: { _all: true },
   });
   const countFor = (name: string) => assetCounts.find((row) => row.model === name)?._count._all ?? 0;
@@ -204,7 +204,7 @@ async function ModelsTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Click a model to see its assets.</p>
         {canManage ? <AssetModelDialog manufacturers={manufacturers} fieldSets={fieldSets} /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead><TR><TH>Model</TH><TH>Manufacturer</TH><TH>Fieldset</TH><TH>Assets</TH><TH>Image</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {models.map((model) => (
@@ -237,11 +237,11 @@ async function ModelsTab({ canManage }: { canManage: boolean }) {
   );
 }
 
-async function VendorsTab({ canManage }: { canManage: boolean }) {
+async function VendorsTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
   const vendors = await db.vendor.findMany({ where: { deletedAt: null }, orderBy: { name: "asc" } });
   const [assetCounts, contractCounts] = await Promise.all([
-    db.asset.groupBy({ by: ["vendorId"], where: { deletedAt: null, vendorId: { not: null } }, _count: { _all: true } }),
-    db.contract.groupBy({ by: ["vendorId"], where: { deletedAt: null }, _count: { _all: true } }),
+    db.asset.groupBy({ by: ["vendorId"], where: { deletedAt: null, vendorId: { not: null }, ...scope }, _count: { _all: true } }),
+    db.contract.groupBy({ by: ["vendorId"], where: { deletedAt: null, ...scope }, _count: { _all: true } }),
   ]);
   const assetFor = (id: string) => assetCounts.find((row) => row.vendorId === id)?._count._all ?? 0;
   // Contracts reference the vendor, so these count by id rather than by name.
@@ -252,7 +252,7 @@ async function VendorsTab({ canManage }: { canManage: boolean }) {
         <p className="text-sm text-muted-foreground">Suppliers of assets and contracts.</p>
         {canManage ? <VendorDialog /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead><TR><TH>Name</TH><TH>Logo</TH><TH>Contact</TH><TH>Assets</TH><TH>Contracts</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {vendors.map((vendor) => (
@@ -312,7 +312,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <CustomFieldDialog /> : null}
         </div>
-        <Table pinLast>
+        <Table pinLast pageParam="page">
           <THead><TR><TH>Name</TH><TH>Format</TH><TH>Help text</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fields.map((field) => (
@@ -343,7 +343,7 @@ async function CustomFieldsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <FieldSetDialog customFields={activeFields} /> : null}
         </div>
-        <Table pinLast>
+        <Table pinLast pageParam="page">
           <THead><TR><TH>Fieldset</TH><TH>Fields</TH><TH>Models</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {fieldSets.map((fieldSet) => (
@@ -427,7 +427,7 @@ async function TicketsTab({ canManage }: { canManage: boolean }) {
           </div>
           {canManage ? <TicketCategoryDialog /> : null}
         </div>
-        <Table pinLast>
+        <Table pinLast pageParam="page">
           <THead><TR><TH>Category</TH><TH>Tickets</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
           <TBody>
             {categories.map((category, index) => (
@@ -523,7 +523,7 @@ async function DeviceTypesTab({ canManage }: { canManage: boolean }) {
         </div>
         {canManage ? <DeviceTypeDialog /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead><TR><TH>Type</TH><TH>Listed under</TH><TH>Devices</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {types.map((type) => (
@@ -573,7 +573,7 @@ async function CurrenciesTab({ canManage }: { canManage: boolean }) {
           <BaseCurrencyForm current={base} currencies={currencies.filter((c) => c.isActive).map((c) => ({ code: c.code, name: c.name }))} />
         </div>
       ) : null}
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead><TR><TH>Code</TH><TH>Name</TH><TH>Rate to base</TH><TH>Base</TH><TH>Status</TH>{canManage ? <TH className="text-right">Actions</TH> : null}</TR></THead>
         <TBody>
           {currencies.map((currency) => (
@@ -600,12 +600,12 @@ async function CurrenciesTab({ canManage }: { canManage: boolean }) {
 }
 
 /** Asset categories are global, so this tab is not company-scoped. */
-async function AssetCategoriesTab({ canManage }: { canManage: boolean }) {
+async function AssetCategoriesTab({ canManage, scope }: { canManage: boolean; scope: ReturnType<typeof companyWhere> }) {
   const [categories, workflows] = await Promise.all([
     db.assetCategory.findMany({
       where: { deletedAt: null },
       orderBy: { name: "asc" },
-      include: { _count: { select: { assets: { where: { deletedAt: null } } } } },
+      include: { _count: { select: { assets: { where: { deletedAt: null, ...scope } } } } },
     }),
     db.workflow.findMany({
       where: { deletedAt: null, isActive: true },
@@ -618,7 +618,7 @@ async function AssetCategoriesTab({ canManage }: { canManage: boolean }) {
       <div className="mb-3 flex justify-end">
         {canManage ? <CategoryDialog workflows={workflows} /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead>
           <TR>
             <TH>Category</TH><TH>Approval chain</TH><TH>Handover ack.</TH><TH>Clearance</TH><TH>Assets</TH><TH>Status</TH>
@@ -684,7 +684,8 @@ async function LocationsTab({
       include: {
         company: { select: { name: true } },
         parent: { select: { name: true } },
-        _count: { select: { assets: { where: { deletedAt: null } } } },
+        // Assets of other companies may sit here; count only those the user covers.
+        _count: { select: { assets: { where: { deletedAt: null, ...(isGlobalAdmin ? {} : { companyId: { in: companyIds } }) } } } },
       },
     }),
     db.company.findMany({
@@ -705,7 +706,7 @@ async function LocationsTab({
       <div className="mb-3 flex justify-end">
         {canManage ? <OrgEntityDialog entity="location" companies={companies} parents={parentOptions} /> : null}
       </div>
-      <Table pinLast>
+      <Table pinLast pageParam="page">
         <THead>
           <TR>
             <TH>Location</TH><TH>Company</TH><TH>Assets</TH><TH>Status</TH>
@@ -979,7 +980,7 @@ async function SessionsTab({ canManage, currentSessionId }: { canManage: boolean
     take: 100,
   });
   return (
-    <Table pinLast>
+    <Table pinLast pageParam="page">
       <THead>
         <TR>
           <TH>User</TH><TH>IP address</TH><TH>Signed in</TH><TH>Last activity</TH><TH>Expires</TH>

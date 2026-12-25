@@ -2,6 +2,7 @@ import * as React from "react";
 import { cn } from "@/shared/utils";
 import { buttonVariants } from "./button";
 import { TableFrame } from "./table-frame";
+import { PagedRows, ROWS_PER_PAGE, TablePager } from "./table-pager";
 
 /** Data table primitives per SDS Doc 03 Ch6: sticky headers, responsive overflow. */
 
@@ -9,19 +10,32 @@ import { TableFrame } from "./table-frame";
  * A table keeps its header and frame when it has no rows: pass `empty` and the
  * message shows inside the frame, under the header. `pinLast` keeps the last
  * column (the actions) in view when the others have to scroll sideways.
+ *
+ * Past 25 rows a table splits into pages by itself. `pageParam` keeps the page
+ * in the address, for the main list of a page, so Back returns to it. Lists
+ * paged by the server hold one page of rows already. `pageSize={false}` shows
+ * every row: for forms and matrices, and where the server's pages are longer.
  */
 export function Table({
   className,
   empty,
   pinLast,
+  pageSize = ROWS_PER_PAGE,
+  pageParam,
   ...props
-}: React.HTMLAttributes<HTMLTableElement> & { empty?: React.ReactNode; pinLast?: boolean }) {
-  return (
+}: React.HTMLAttributes<HTMLTableElement> & {
+  empty?: React.ReactNode;
+  pinLast?: boolean;
+  pageSize?: number | false;
+  pageParam?: string;
+}) {
+  const frame = (
     <TableFrame pinLast={pinLast}>
       <table className={cn("w-full caption-bottom text-sm", className)} {...props} />
       {empty ? <p className="px-5 py-8 text-center text-sm text-muted-foreground">{empty}</p> : null}
     </TableFrame>
   );
+  return pageSize ? <TablePager pageSize={pageSize} param={pageParam}>{frame}</TablePager> : frame;
 }
 
 export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
@@ -39,8 +53,17 @@ export function THead({ className, ...props }: React.HTMLAttributes<HTMLTableSec
   );
 }
 
-export function TBody({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props} />;
+export function TBody({ className, children, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
+  return (
+    <tbody className={cn("[&_tr:last-child]:border-0", className)} {...props}>
+      <PagedRows>{children}</PagedRows>
+    </tbody>
+  );
+}
+
+/** Totals: under the rows of every page, not only the last. */
+export function TFoot({ className, ...props }: React.HTMLAttributes<HTMLTableSectionElement>) {
+  return <tfoot className={cn("border-t-[1.5px] border-border", className)} {...props} />;
 }
 
 export function TR({ className, ...props }: React.HTMLAttributes<HTMLTableRowElement>) {
@@ -67,8 +90,21 @@ export function TH({ className, ...props }: React.ThHTMLAttributes<HTMLTableCell
   );
 }
 
-export function TD({ className, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-5 py-3.5 align-middle max-2xl:px-3.5 max-2xl:first:pl-5", className)} {...props} />;
+/** A date, or a date and time, may go onto two lines but never breaks inside. */
+const DATE = /^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}.*))?$/;
+
+export function TD({ className, children, ...props }: React.TdHTMLAttributes<HTMLTableCellElement>) {
+  const date = typeof children === "string" ? DATE.exec(children) : null;
+  return (
+    <td className={cn("px-5 py-3.5 align-middle max-2xl:px-3.5 max-2xl:first:pl-5", className)} {...props}>
+      {date ? (
+        <>
+          <span className="one-line whitespace-nowrap">{date[1]}</span>
+          {date[2] ? <> <span className="one-line whitespace-nowrap">{date[2]}</span></> : null}
+        </>
+      ) : children}
+    </td>
+  );
 }
 
 /**

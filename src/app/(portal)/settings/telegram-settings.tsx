@@ -263,7 +263,7 @@ export function TelegramChatsForm({
           A property can post to its own group, or to its own topic in one group, instead of the default chat.
         </p>
         {canManage ? <TopicsCreator groups={available.filter((chat) => chat.type === "supergroup" || chat.type === "group")} /> : null}
-        <Table>
+        <Table pageSize={false}>
           <THead>
             <TR>
               <TH>Property</TH>

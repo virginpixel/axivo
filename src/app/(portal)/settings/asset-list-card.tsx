@@ -14,7 +14,12 @@ export interface AssetListRow {
 }
 
 /** Reusable card that lists assets for a catalog drill-down (manufacturer/model/vendor/category/location). */
-export function AssetListCard({ title, assets }: { title: string; assets: AssetListRow[] }) {
+export function AssetListCard({ title, assets, showCompany }: {
+  title: string;
+  assets: AssetListRow[];
+  /** Name the owning company instead of the location: on a location's own page. */
+  showCompany?: boolean;
+}) {
   return (
     <Section title={<>{title} ({assets.length})</>}>
         {assets.length === 0 ? (
@@ -22,7 +27,7 @@ export function AssetListCard({ title, assets }: { title: string; assets: AssetL
         ) : (
           <Table>
             <THead>
-              <TR><TH>Asset</TH><TH>Tag</TH><TH>Category</TH><TH>Location</TH><TH>Status</TH></TR>
+              <TR><TH>Asset</TH><TH>Tag</TH><TH>Category</TH><TH>{showCompany ? "Company" : "Location"}</TH><TH>Status</TH></TR>
             </THead>
             <TBody>
               {assets.map((asset) => (
@@ -32,7 +37,7 @@ export function AssetListCard({ title, assets }: { title: string; assets: AssetL
                   </TD>
                   <TD>{asset.assetTag ?? "None"}</TD>
                   <TD>{asset.category ?? "None"}</TD>
-                  <TD>{asset.location ?? "None"}</TD>
+                  <TD>{(showCompany ? asset.company : asset.location) ?? "None"}</TD>
                   <TD><StatusBadge status={asset.status} /></TD>
                 </TR>
               ))}

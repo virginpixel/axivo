@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/shared/auth/guard";
 import { PageHeader } from "@/shared/ui/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/shared/ui/card";
+import { Breakable } from "@/shared/ui/breakable";
 import { SortableTable, type SortableRow } from "@/shared/ui/sortable-table";
 import { Badge } from "@/shared/ui/badge";
 import { DeleteButton } from "@/shared/ui/delete-button";
@@ -238,7 +239,7 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
                       sortValue: a.hostname,
                       node: (
                         <>
-                          <span className="text-sm">{a.hostname ?? ""}</span>
+                          <span className="text-sm"><Breakable text={a.hostname ?? ""} /></span>
                           {a.description ? <p className="text-xs text-muted-foreground">{a.description}</p> : null}
                         </>
                       ),
@@ -264,7 +265,8 @@ export default async function SubnetPage({ params }: { params: Promise<{ id: str
                           {a.switchName ? `${a.switchName}${a.switchPort ? ` ${a.switchPort}` : ""}` : ""}
                           {a.lastSeenAt ? (
                             <p className="text-muted-foreground">
-                              {stale(a) ? `Not seen since ${formatDate(a.lastSeenAt)}` : `Last seen ${formatDate(a.lastSeenAt)}`}
+                              {stale(a) ? "Not seen since " : "Last seen "}
+                              <span className="one-line whitespace-nowrap">{formatDate(a.lastSeenAt)}</span>
                             </p>
                           ) : null}
                         </>

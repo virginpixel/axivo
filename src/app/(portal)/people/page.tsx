@@ -5,6 +5,7 @@ import { requirePermission } from "@/shared/auth/guard";
 import { db } from "@/shared/db";
 import { PageHeader, Pagination } from "@/shared/ui/page";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/shared/ui/table";
+import { Breakable } from "@/shared/ui/breakable";
 import { StatusBadge, Badge } from "@/shared/ui/badge";
 import { Input, Select } from "@/shared/ui/input";
 import { LiveSearch } from "@/shared/ui/live-search";
@@ -209,7 +210,7 @@ export default async function PeoplePage({
                         Third party
                       </span>
                     ) : null}
-                    <p className="text-xs text-muted-foreground">{person.email}</p>
+                    <p className="text-xs text-muted-foreground"><Breakable text={person.email} /></p>
                   </TD>
                   <TD className="font-register text-muted-foreground">{person.employeeId}</TD>
                   <TD>

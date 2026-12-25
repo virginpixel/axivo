@@ -1,5 +1,5 @@
 import { recordTitle } from "@/shared/auth/record-title";
-import { companyWhere, isGlobal } from "@/shared/auth/scope";
+import { companyWhere, coversCompany, isGlobal } from "@/shared/auth/scope";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { requirePermission } from "@/shared/auth/guard";
@@ -36,7 +36,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
       category: true,
       vendor: { select: { id: true, name: true } },
       infraDevice: { select: { id: true, name: true, ipAddress: true, kind: true, deletedAt: true } },
-      location: true,
+      location: { include: { company: { select: { name: true } } } },
       assignments: {
         where: { deletedAt: null },
         include: { person: true, department: { select: { id: true, name: true, companyId: true, company: { select: { name: true } } } } },
@@ -73,7 +73,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
     db.location.findMany({
       where: { deletedAt: null, isActive: true, ...companyScope },
       orderBy: [{ parent: { name: "asc" } }, { name: "asc" }],
-      select: { id: true, name: true, companyId: true, parent: { select: { name: true } } },
+      select: { id: true, name: true, companyId: true, company: { select: { name: true } }, parent: { select: { name: true } } },
     }),
     db.person.findMany({
       where: { deletedAt: null, isActive: true, ...companyScope },
@@ -144,6 +144,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
   const locationOptions = locations.map((location) => ({
     id: location.id,
     companyId: location.companyId,
+    companyName: location.company.name,
     name: location.parent ? `${location.parent.name} → ${location.name}` : location.name,
   }));
   const catalogs = {
@@ -259,6 +260,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                 manufacturer: asset.manufacturer,
                 model: asset.model,
                 locationId: asset.locationId,
+                locationName: asset.location ? `${asset.location.name} (${asset.location.company.name})` : null,
                 vendorId: asset.vendorId,
                 purchaseDate: asset.purchaseDate?.toISOString().slice(0, 10) ?? null,
                 purchasePrice: asset.purchasePrice === null ? null : Number(asset.purchasePrice),
@@ -289,7 +291,7 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
               people={peopleOptions.map((person) => ({
                 id: person.id,
                 name: person.name,
-                hint: personHint(person),
+                hint: `${personHint(person)} · ${person.companyName}`,
               }))}
               departments={departmentOptions}
               permissions={{ canManage, canAssign, canMaintain, canDispose }}
@@ -320,7 +322,17 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                 value={assetModel ? catalogLink(`/settings/models/${assetModel.id}`, assetModel.name) : asset.model ?? "None"}
               />
               <Row label="Vendor" value={asset.vendor ? catalogLink(`/settings/vendors/${asset.vendor.id}`, asset.vendor.name) : "None"} />
-              <Row label="Location" value={asset.location ? catalogLink(`/settings/locations/${asset.location.id}`, asset.location.name) : "None"} />
+              <Row label="Location" value={
+                  asset.location ? (
+                    <>
+                      {coversCompany(user, asset.location.companyId)
+                        ? catalogLink(`/settings/locations/${asset.location.id}`, asset.location.name)
+                        : asset.location.name}
+                      {asset.location.companyId !== asset.companyId ? ` (${asset.location.company.name})` : null}
+                    </>
+                  ) : "None"
+                }
+              />
               {asset.infraDevice && !asset.infraDevice.deletedAt ? (
                 <Row
                   label={asset.infraDevice.kind === "NETWORK" ? "Network device" : "Server"}
@@ -439,10 +451,12 @@ export default async function AssetDetailPage({ params }: { params: Promise<{ id
                           Dept
                         </span>
                       </span>
-                    ) : (
+                    ) : coversCompany(user, assignment.person!.companyId) ? (
                       <Link href={`/people/${assignment.personId}`} className="font-medium text-foreground hover:underline">
                         {fullName(assignment.person!)}
                       </Link>
+                    ) : (
+                      <span className="font-medium text-foreground">{fullName(assignment.person!)}</span>
                     )}
                     {/* The asset keeps the correction its holder's profile does
                         not, so the reason belongs here rather than only in the

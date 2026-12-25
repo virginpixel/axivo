@@ -474,6 +474,13 @@ Global search:
 
 ---
 
+### Paging and Fit
+
+- Every list of more than 25 rows is split into pages. This is built into the shared table; only matrices and short forms turn it off.
+- A table fits the width it has. When space is short the cells close up, and headings, names and dates wrap. Sideways scrolling is the last resort on small screens.
+
+---
+
 ### Empty Tables
 
 Display:

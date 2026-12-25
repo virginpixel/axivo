@@ -32,7 +32,7 @@ export function AssetTransferDialog({
 }: {
   asset: { id: string; name: string; companyId: string; locationId: string | null };
   companies: { id: string; name: string }[];
-  locations: { id: string; name: string; companyId: string }[];
+  locations: { id: string; name: string; companyId: string; companyName: string }[];
   people: TransferPerson[];
   currentHolder: { assignmentId: string; name: string } | null;
 }) {
@@ -44,7 +44,8 @@ export function AssetTransferDialog({
   const [returnCurrent, setReturnCurrent] = useState(false);
   const [notes, setNotes] = useState("");
 
-  const targetLocations = locations.filter((location) => location.companyId === companyId);
+  // It may be moved to a location of any company; the owner's come first.
+  const targetLocations = [...locations].sort((a, b) => Number(b.companyId === companyId) - Number(a.companyId === companyId));
   const companyChanged = companyId !== asset.companyId;
   const changed = companyChanged || !!locationId || !!personId;
   // Handing the asset to someone new requires closing the current assignment.
@@ -99,9 +100,13 @@ export function AssetTransferDialog({
               id="transfer-location" value={locationId}
               placeholder="Keep current location"
               emptyLabel="Keep current location"
-              options={targetLocations.map((location) => ({ value: location.id, label: location.name }))}
+              options={targetLocations.map((location) => ({
+                value: location.id,
+                label: location.companyId === companyId ? location.name : `${location.name} (${location.companyName})`,
+              }))}
               onChange={setLocationId}
             />
+            <FieldError message={fieldErrors.locationId} />
           </div>
           <div>
             <Label htmlFor="transfer-person">Hand over to</Label>

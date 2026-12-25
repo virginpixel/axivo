@@ -62,7 +62,7 @@ export function RolePermissionsMatrix({ roles, groups, canManage }: { roles: Rol
           </div>
         </div>
       ) : null}
-      <Table>
+      <Table pageSize={false}>
         <THead>
           <TR>
             <TH className="sticky left-0 z-[1] min-w-[11rem] bg-card">Permission</TH>

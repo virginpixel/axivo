@@ -190,7 +190,8 @@ export default async function ContractsPage({
                 </TD>
                 <TD>{contract.company.name}</TD>
                 <TD className="whitespace-nowrap text-xs">
-                  {contract.startDate ? formatDate(contract.startDate) : "None"} → {contract.endDate ? formatDate(contract.endDate) : "None"}
+                  <span className="one-line whitespace-nowrap">{contract.startDate ? formatDate(contract.startDate) : "None"} →</span>{" "}
+                  <span className="one-line whitespace-nowrap">{contract.endDate ? formatDate(contract.endDate) : "None"}</span>
                   <p className="text-muted-foreground">
                     {contract.renewalDate ? `Renews ${formatDate(contract.renewalDate)} · ` : ""}
                     {enumLabel(contract.renewalType)} renewal

@@ -6,13 +6,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/shared/utils";
 import { Table, THead, TBody, TR, TH, TD } from "./table";
-import { Button } from "./button";
+import { PagerFooter, ROWS_PER_PAGE } from "./table-pager";
 
 /**
  * Client-side sortable data table (SDS Doc 03 Ch6). Server components pass
  * pre-rendered cell nodes plus a primitive `sortValue`; clicking a header
- * toggles ascending/descending sort without a round-trip. With `pageSize`
- * the sorted rows are paged locally, so sorting always covers every row,
+ * toggles ascending/descending sort without a round-trip. The sorted rows are
+ * paged locally, so sorting always covers every row,
  * not only the page on screen. With `syncUrl` the sort and the page live in
  * the address, so Back, a refresh and a shared link keep them.
  */
@@ -53,7 +53,7 @@ export function SortableTable({
   rows,
   initialSort,
   className,
-  pageSize,
+  pageSize = ROWS_PER_PAGE,
   resetKey,
   emptyMessage,
   noun = "record",
@@ -63,7 +63,7 @@ export function SortableTable({
   rows: SortableRow[];
   initialSort?: Sort;
   className?: string;
-  /** Rows per page; leave out to show every row. */
+  /** Rows per page, 25 when left out. */
   pageSize?: number;
   /** Back to page 1 when this changes (a new search, say). */
   resetKey?: string;
@@ -92,20 +92,19 @@ export function SortableTable({
     return [...rows].sort((a, b) => compareSortValues(a.cells[sort.key]?.sortValue, b.cells[sort.key]?.sortValue, sort.dir));
   }, [rows, sort]);
 
-  const pageCount = pageSize ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
+  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   // A refresh can shrink the list under the reader: stay on the last real page.
   const current = Math.min(page, pageCount);
-  const visible = pageSize ? sorted.slice((current - 1) * pageSize, current * pageSize) : sorted;
+  const visible = sorted.slice((current - 1) * pageSize, current * pageSize);
 
   function toggle(key: string) {
     const next: Sort | null = sort?.key !== key ? { key, dir: "asc" } : sort.dir === "asc" ? { key, dir: "desc" } : null;
     state.setSortAndPage(next, 1);
   }
-  const setPage = (next: number) => state.setPage(next);
 
   return (
     <div>
-      <Table className={className} pinLast={columns.at(-1)?.key === "actions"} empty={visible.length === 0 ? emptyMessage : undefined}>
+      <Table pageSize={false} className={className} pinLast={columns.at(-1)?.key === "actions"} empty={visible.length === 0 ? emptyMessage : undefined}>
         <THead>
           <TR>
             {columns.map((column) => {
@@ -162,25 +161,8 @@ export function SortableTable({
           ))}
         </TBody>
       </Table>
-      {pageSize && sorted.length > 0 ? (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <p className="text-xs tabular-nums text-muted-foreground">
-            {pageCount > 1
-              ? `${(current - 1) * pageSize + 1} to ${Math.min(current * pageSize, sorted.length)} of ${sorted.length}`
-              : `${sorted.length} ${sorted.length === 1 ? noun : noun.endsWith("s") ? `${noun}es` : `${noun}s`}`}
-          </p>
-          {pageCount > 1 ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs tabular-nums text-muted-foreground">Page {current} of {pageCount}</span>
-              <Button variant="outline" size="sm" disabled={current === 1} onClick={() => setPage(current - 1)}>
-                Previous
-              </Button>
-              <Button variant="outline" size="sm" disabled={current === pageCount} onClick={() => setPage(current + 1)}>
-                Next
-              </Button>
-            </div>
-          ) : null}
-        </div>
+      {sorted.length > 0 ? (
+        <PagerFooter page={current} pageSize={pageSize} count={sorted.length} noun={noun} onPage={state.setPage} />
       ) : null}
     </div>
   );
